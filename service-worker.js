@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261129nsfw2'; // Inappropriate-content note sits in the center and leaves after 5 seconds
+  const CACHE_NAME = 'sos-cache-v20261129nsfw3'; // Share check is less strict so ordinary portraits are not blocked
   const PRECACHE_URLS = [
     './',
     './videos.html',

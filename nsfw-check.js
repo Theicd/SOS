@@ -6,7 +6,7 @@
   const BLOCKED_MESSAGE = 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
   const FAILED_MESSAGE = 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
   const CHECKING_MESSAGE = 'בודקים את התוכן…';
-  const LIB_VERSION = '20261129nsfw1';
+  const LIB_VERSION = '20261129nsfw3';
 
   const cache = new WeakMap();
   let modelPromise = null;
@@ -169,11 +169,19 @@
       (frame.predictions || []).forEach((item) => {
         scores[item.className] = Number(item.probability) || 0;
       });
+      let topLabel = '';
+      let topValue = -1;
+      Object.keys(scores).forEach((name) => {
+        if (scores[name] > topValue) {
+          topValue = scores[name];
+          topLabel = name;
+        }
+      });
       Object.keys(thresholds).forEach((label) => {
         const cfg = thresholds[label];
         if (!cfg || !cfg.enabled) return;
         const value = scores[label] || 0;
-        if (value >= cfg.value) {
+        if (label === topLabel && value >= cfg.value) {
           const reason = { at: frame.at, label, value, threshold: cfg.value };
           reasons.push(reason);
           if (!worst || value > worst.value) worst = reason;
