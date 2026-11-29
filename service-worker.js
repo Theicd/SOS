@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261110cam54'; // Caption publish and close use the same edge tabs
+  const CACHE_NAME = 'sos-cache-v20261129nsfw1'; // Share media is checked in the background before it can be posted
   const PRECACHE_URLS = [
     './',
     './videos.html',

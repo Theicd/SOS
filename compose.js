@@ -88,7 +88,8 @@
     if (!elements.publishButton) return;
     const text = String(elements.textarea?.value || '').trim();
     const ack = !!(elements.termsAck && elements.termsAck.checked);
-    const ready = ack && text.length > 0;
+    const mediaWaiting = !!(state.media && state.mediaNsfw !== 'ok');
+    const ready = ack && text.length > 0 && !mediaWaiting;
     elements.publishButton.disabled = !ready;
     elements.publishButton.classList.toggle('is-ready', ready);
   }
@@ -319,6 +320,8 @@
 
   function clearMediaPreview() {
     state.media = null;
+    state.mediaNsfw = null;
+    state.mediaNsfwToken = (state.mediaNsfwToken || 0) + 1;
     // איפוס קלט הקובץ כדי לאפשר בחירה חוזרת של אותו קובץ | HYPER CORE TECH
     if (elements.mediaInput) {
       elements.mediaInput.value = '';
@@ -443,6 +446,25 @@
     });
   }
 
+  function contentCheckMessage(result) {
+    const Check = window.SosNsfwCheck;
+    if (result && result.error) return (Check && Check.FAILED_MESSAGE) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.';
+    return (Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף';
+  }
+
+  async function screenMediaFile(file) {
+    const Check = window.SosNsfwCheck;
+    if (!Check || typeof Check.checkMedia !== 'function') {
+      return { ok: false, error: true, message: 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.' };
+    }
+    try { Check.ensureModel(); } catch (_) {}
+    try {
+      return await Check.checkMedia(file);
+    } catch (err) {
+      return { ok: false, error: true, message: (err && err.message) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.' };
+    }
+  }
+
   async function handleMediaInput(event) {
     const [file] = event.target.files || [];
     console.log('[COMPOSE] handleMediaInput called with:', {
@@ -503,9 +525,23 @@
         return;
       }
 
+      const checkToken = (state.mediaNsfwToken || 0) + 1;
+      state.mediaNsfwToken = checkToken;
+      state.mediaNsfw = 'checking';
       state.media = { type: 'image', dataUrl };
       showMediaPreview(state.media);
       showComposeStep('editor');
+      setStatus((window.SosNsfwCheck && window.SosNsfwCheck.CHECKING_MESSAGE) || 'בודקים את התוכן…');
+      updateComposeLegalState();
+      const verdict = await screenMediaFile(file);
+      if (checkToken !== state.mediaNsfwToken) return;
+      if (!verdict || !verdict.ok) {
+        clearMediaPreview();
+        setStatus(contentCheckMessage(verdict), 'error');
+        return;
+      }
+      state.mediaNsfw = 'ok';
+      updateComposeLegalState();
       if (state.composeMode === 'camera') resetStatus();
       else setStatus('המדיה נוספה. לחיצה על התצוגה תסיר אותה.');
     } catch (err) {
@@ -548,8 +584,22 @@
         mimeType: file.type || 'video/mp4'
       };
 
+      const checkToken = (state.mediaNsfwToken || 0) + 1;
+      state.mediaNsfwToken = checkToken;
+      state.mediaNsfw = 'checking';
       showMediaPreview(state.media);
       showComposeStep('editor');
+      setStatus((window.SosNsfwCheck && window.SosNsfwCheck.CHECKING_MESSAGE) || 'בודקים את התוכן…');
+      updateComposeLegalState();
+      const verdict = await screenMediaFile(file);
+      if (checkToken !== state.mediaNsfwToken) return;
+      if (!verdict || !verdict.ok) {
+        clearMediaPreview();
+        setStatus(contentCheckMessage(verdict), 'error');
+        return;
+      }
+      state.mediaNsfw = 'ok';
+      updateComposeLegalState();
       setStatus(`וידאו מוכן (${(file.size / (1024 * 1024)).toFixed(1)}MB) — אפשר לפרסם`);
       console.log('[COMPOSE] Video preview ready, processing will happen on publish');
     } catch (err) {
@@ -931,6 +981,7 @@
     });
     const dataUrl = exportCanvasUnderLimitLocal(canvas);
     state.media = { type: 'image', dataUrl };
+    state.mediaNsfw = 'ok';
     showMediaPreview(state.media);
   }
 
@@ -1025,6 +1076,7 @@
       app.closeProfilePanel();
     }
     
+    try { window.SosNsfwCheck?.ensureModel(); } catch (_) {}
     syncProfileDetails();
     resetStatus();
     ensureMediaInputBound();
@@ -1616,6 +1668,7 @@
           state.media = { type: 'image', dataUrl: mediaDataUrl };
         }
         if (state.media) {
+          state.mediaNsfw = 'ok';
           showMediaPreview(state.media);
         } else {
           clearMediaPreview();
@@ -1710,6 +1763,17 @@
 
     try {
       resetStatus();
+      if (state.media && state.mediaNsfw !== 'ok') {
+        const Check = window.SosNsfwCheck;
+        setStatus(
+          state.mediaNsfw === 'checking'
+            ? ((Check && Check.CHECKING_MESSAGE) || 'בודקים את התוכן…')
+            : ((Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף'),
+          'error'
+        );
+        stopAnim();
+        return;
+      }
 
       // קריטי: וידאו ממתין תמיד עובר דחיסה+העלאה לפני בניית ה-payload | HYPER CORE TECH
       if (state.media?.type === 'video' && state.media.pendingProcessing && state.media.originalFile) {
@@ -1856,8 +1920,27 @@
 
   async function handleImageAlbum(files, options = {}) {
     const seconds = Math.max(1, Math.min(15, Number(options?.seconds) || 5));
-    const list = (files || []).filter((file) => file && String(file.type || '').startsWith('image/'));
-    if (!list.length) return;
+    const incoming = (files || []).filter((file) => file && String(file.type || '').startsWith('image/'));
+    if (!incoming.length) return;
+    const list = [];
+    let blocked = false;
+    let failed = false;
+    for (const file of incoming) {
+      const verdict = await screenMediaFile(file);
+      if (!verdict || !verdict.ok) {
+        if (verdict && verdict.error) failed = true;
+        else blocked = true;
+        continue;
+      }
+      list.push(file);
+    }
+    if (!list.length) {
+      setStatus(failed && !blocked
+        ? contentCheckMessage({ error: true })
+        : contentCheckMessage({ ok: false }), 'error');
+      return;
+    }
+    if (blocked || failed) setStatus(contentCheckMessage({ ok: false }), 'error');
     setProgressWithIcon('מעבד תמונות...', '🖼️');
     let dataUrls = [];
     for (const file of list) {
@@ -1886,8 +1969,14 @@
       album: dataUrls,
       albumSeconds: seconds,
     };
+    state.mediaNsfw = 'ok';
     showMediaPreview(state.media);
     showComposeStep('editor');
+    updateComposeLegalState();
+    if (blocked || failed) {
+      setStatus(contentCheckMessage({ ok: false }), 'error');
+      return;
+    }
     if (options.fromCamera) resetStatus();
     else setStatus(dataUrls.length > 1 ? `${dataUrls.length} תמונות מוכנות לפרסום` : 'המדיה נוספה. לחיצה על התצוגה תסיר אותה.');
   }

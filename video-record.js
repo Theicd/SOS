@@ -17,6 +17,7 @@ class VideoRecorder {
     this.pendingFile = null;
     this.pendingObjectUrl = null;
     this.slides = [];
+    this._nsfwPending = new Set();
     this.slideIndex = 0;
     this.slideSeconds = 5;
     this._slideTimer = 0;
@@ -116,6 +117,7 @@ class VideoRecorder {
     this.closeBtn = document.getElementById('videoRecordCloseBtn');
     this.reviewBackBtn = document.getElementById('videoRecordReviewBackBtn');
     this.nextBtn = document.getElementById('videoRecordNextBtn');
+    this.contentNote = document.getElementById('videoRecordContentNote');
     this.bgStrip = document.getElementById('videoRecordBgStrip');
     this.bgFrame = document.getElementById('videoRecordBgFrame');
     this.shutterRow = document.getElementById('videoRecordShutterRow');
@@ -498,12 +500,14 @@ class VideoRecorder {
     this.showCameraStage();
     this.captureMode = '10';
     this.setCaptureMode('10');
+    try { window.SosNsfwCheck?.ensureModel(); } catch (_) {}
     this.restoreToolsExpanded();
     this.restoreGalleryThumb();
     this.startCamera();
     this.scheduleBackgroundStrip();
     this._swipeHintShown = false;
     this.hideSwipeHint(false);
+    this.hideContentNote();
   }
 
   closeModal(options = {}) {
@@ -560,6 +564,7 @@ class VideoRecorder {
   showCameraStage() {
     if (this.stageCamera) this.stageCamera.hidden = false;
     if (this.stageReview) this.stageReview.hidden = true;
+    if (this.contentNote && this.contentNote.dataset.state === 'checking') this.hideContentNote();
   }
 
   showReviewStage() {
@@ -742,6 +747,9 @@ class VideoRecorder {
     if (!added) return;
     this.renderSlideRow();
     this.startSlideShow();
+    files.forEach((file) => {
+      if (file && this.slides.some((slide) => slide.file === file)) this.queueContentCheck(file);
+    });
   }
 
   renderSlideRow() {
@@ -913,6 +921,99 @@ class VideoRecorder {
     if (this.slideSecondsEl) this.slideSecondsEl.textContent = String(this.slideSeconds || 5);
   }
 
+  contentFiles() {
+    if (this.slides && this.slides.length) {
+      return this.slides.map((slide) => slide && slide.file).filter(Boolean);
+    }
+    return this.pendingFile ? [this.pendingFile] : [];
+  }
+
+  showContentNote(message, state) {
+    if (!this.contentNote) return;
+    this.contentNote.hidden = false;
+    this.contentNote.removeAttribute('hidden');
+    this.contentNote.dataset.state = state || 'checking';
+    this.contentNote.classList.toggle('is-bad', state === 'bad');
+    this.contentNote.textContent = message || '';
+  }
+
+  hideContentNote() {
+    if (!this.contentNote) return;
+    this.contentNote.hidden = true;
+    this.contentNote.setAttribute('hidden', '');
+    this.contentNote.dataset.state = '';
+    this.contentNote.classList.remove('is-bad');
+    this.contentNote.textContent = '';
+  }
+
+  syncShareGate() {
+    const onReview = this.stageReview && !this.stageReview.hidden;
+    if (!onReview || !this.nextBtn) return;
+    const files = this.contentFiles();
+    const pending = files.some((file) => this._nsfwPending && this._nsfwPending.has(file));
+    this.nextBtn.disabled = pending;
+    if (!pending && this.contentNote && this.contentNote.dataset.state === 'checking') {
+      this.hideContentNote();
+    }
+  }
+
+  queueContentCheck(file) {
+    const Check = window.SosNsfwCheck;
+    if (!file || !Check) {
+      this.syncShareGate();
+      return;
+    }
+    if (!this._nsfwPending) this._nsfwPending = new Set();
+    this._nsfwPending.add(file);
+    this.showContentNote(Check.CHECKING_MESSAGE, 'checking');
+    this.syncShareGate();
+    Check.checkMedia(file).then((result) => {
+      this._nsfwPending.delete(file);
+      const stillHere = this.pendingFile === file || (this.slides || []).some((slide) => slide.file === file);
+      if (stillHere && (!result || !result.ok)) this.rejectCheckedFile(file, !!(result && result.error));
+      this.syncShareGate();
+    }).catch(() => {
+      this._nsfwPending.delete(file);
+      if (this.pendingFile === file || (this.slides || []).some((slide) => slide.file === file)) {
+        this.rejectCheckedFile(file, true);
+      }
+      this.syncShareGate();
+    });
+  }
+
+  rejectCheckedFile(file, failed) {
+    const Check = window.SosNsfwCheck;
+    const message = failed
+      ? (Check && Check.FAILED_MESSAGE) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.'
+      : (Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף';
+    this.showContentNote(message, 'bad');
+    const index = (this.slides || []).findIndex((slide) => slide.file === file);
+    if (index >= 0) {
+      this.removeSlide(index);
+      return;
+    }
+    if (this.pendingFile === file) this.backToCamera();
+  }
+
+  async awaitContentGate() {
+    const Check = window.SosNsfwCheck;
+    if (!Check) {
+      this.showContentNote('לא ניתן לבדוק את התוכן. נסו קובץ אחר.', 'bad');
+      return false;
+    }
+    const files = this.contentFiles();
+    if (!files.length) return false;
+    await Promise.all(files.map((file) => Check.checkMedia(file)));
+    const remaining = this.contentFiles();
+    if (!remaining.length) return false;
+    const results = await Promise.all(remaining.map((file) => Check.checkMedia(file)));
+    return results.every((result) => result && result.ok);
+  }
+
+  carryContentCheck(from, to) {
+    if (from && to && from !== to) window.SosNsfwCheck?.carry(from, to);
+  }
+
   showReview(file) {
     if (!file) return;
     const isVideo = String(file.type || '').startsWith('video/');
@@ -942,6 +1043,7 @@ class VideoRecorder {
       this.renderSlideRow();
       this.showReviewStage();
       this.startSlideShow();
+      this.queueContentCheck(file);
       this.scheduleHideShellFilePickLoading();
       return;
     }
@@ -967,6 +1069,7 @@ class VideoRecorder {
     }
     this.renderTextLayer();
     this.showReviewStage();
+    this.queueContentCheck(file);
     this.scheduleHideShellFilePickLoading();
   }
 
@@ -984,6 +1087,8 @@ class VideoRecorder {
     if (this._confirming || !this.pendingFile) return;
     this._confirming = true;
     try {
+      const allowed = await this.awaitContentGate();
+      if (!allowed || !this.pendingFile) return;
       try { document.getElementById('composeKeyboardHold')?.focus(); } catch (_) {}
       if (this._studioOpen) this.closeTextStudio();
       this.stopSlideShow();
@@ -1005,7 +1110,10 @@ class VideoRecorder {
           const burned = String(this.overlayText).trim()
             ? await this.burnTextOntoImage(slide.file)
             : slide.file;
-          if (burned) files.push(burned);
+          if (burned) {
+            this.carryContentCheck(slide.file, burned);
+            files.push(burned);
+          }
         }
         const seconds = this.slideSeconds || 5;
         this._composeOverlayText = '';
@@ -1025,7 +1133,10 @@ class VideoRecorder {
       const text = String(this.overlayText || '').trim();
       if (!isVideo && text) {
         const burned = await this.burnTextOntoImage(file);
-        if (burned) file = burned;
+        if (burned) {
+          this.carryContentCheck(file, burned);
+          file = burned;
+        }
         this._composeOverlayText = '';
       } else {
         this._composeOverlayText = text;
