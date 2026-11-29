@@ -930,14 +930,21 @@ class VideoRecorder {
 
   showContentNote(message, state) {
     if (!this.contentNote) return;
+    clearTimeout(this._contentNoteTimer);
+    this._contentNoteTimer = 0;
     this.contentNote.hidden = false;
     this.contentNote.removeAttribute('hidden');
     this.contentNote.dataset.state = state || 'checking';
     this.contentNote.classList.toggle('is-bad', state === 'bad');
     this.contentNote.textContent = message || '';
+    if (state === 'bad') {
+      this._contentNoteTimer = setTimeout(() => this.hideContentNote(), 5000);
+    }
   }
 
   hideContentNote() {
+    clearTimeout(this._contentNoteTimer);
+    this._contentNoteTimer = 0;
     if (!this.contentNote) return;
     this.contentNote.hidden = true;
     this.contentNote.setAttribute('hidden', '');
@@ -984,8 +991,8 @@ class VideoRecorder {
   rejectCheckedFile(file, failed) {
     const Check = window.SosNsfwCheck;
     const message = failed
-      ? (Check && Check.FAILED_MESSAGE) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.'
-      : (Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף';
+      ? (Check && Check.FAILED_MESSAGE) || 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.'
+      : (Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
     this.showContentNote(message, 'bad');
     const index = (this.slides || []).findIndex((slide) => slide.file === file);
     if (index >= 0) {
@@ -998,7 +1005,7 @@ class VideoRecorder {
   async awaitContentGate() {
     const Check = window.SosNsfwCheck;
     if (!Check) {
-      this.showContentNote('לא ניתן לבדוק את התוכן. נסו קובץ אחר.', 'bad');
+      this.showContentNote('לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.', 'bad');
       return false;
     }
     const files = this.contentFiles();

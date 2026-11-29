@@ -448,20 +448,20 @@
 
   function contentCheckMessage(result) {
     const Check = window.SosNsfwCheck;
-    if (result && result.error) return (Check && Check.FAILED_MESSAGE) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.';
-    return (Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף';
+    if (result && result.error) return (Check && Check.FAILED_MESSAGE) || 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
+    return (Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
   }
 
   async function screenMediaFile(file) {
     const Check = window.SosNsfwCheck;
     if (!Check || typeof Check.checkMedia !== 'function') {
-      return { ok: false, error: true, message: 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.' };
+      return { ok: false, error: true, message: 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.' };
     }
     try { Check.ensureModel(); } catch (_) {}
     try {
       return await Check.checkMedia(file);
     } catch (err) {
-      return { ok: false, error: true, message: (err && err.message) || 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.' };
+      return { ok: false, error: true, message: (err && err.message) || 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.' };
     }
   }
 
@@ -1768,7 +1768,7 @@
         setStatus(
           state.mediaNsfw === 'checking'
             ? ((Check && Check.CHECKING_MESSAGE) || 'בודקים את התוכן…')
-            : ((Check && Check.BLOCKED_MESSAGE) || 'התוכן לא ראוי לשיתוף'),
+            : ((Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.'),
           'error'
         );
         stopAnim();

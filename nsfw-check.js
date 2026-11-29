@@ -3,8 +3,8 @@
  * Loads the model only when a photo or video is added. Returns { ok, reasons }.
  */
 (function initSosNsfwCheck(global) {
-  const BLOCKED_MESSAGE = 'התוכן לא ראוי לשיתוף';
-  const FAILED_MESSAGE = 'לא ניתן לבדוק את התוכן. נסו קובץ אחר.';
+  const BLOCKED_MESSAGE = 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
+  const FAILED_MESSAGE = 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
   const CHECKING_MESSAGE = 'בודקים את התוכן…';
   const LIB_VERSION = '20261129nsfw1';
 
