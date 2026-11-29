@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261129nsfw4'; // Blocked-content note explains itself and stays for 7 seconds
+  const CACHE_NAME = 'sos-cache-v20261130cap1'; // Video captions start in the background and finish after the user returns to the feed
   const PRECACHE_URLS = [
     './',
     './videos.html',

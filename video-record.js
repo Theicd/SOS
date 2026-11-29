@@ -501,6 +501,7 @@ class VideoRecorder {
     this.captureMode = '10';
     this.setCaptureMode('10');
     try { window.SosNsfwCheck?.ensureModel(); } catch (_) {}
+    try { window.SosCaptions?.warmup(); } catch (_) {}
     this.restoreToolsExpanded();
     this.restoreGalleryThumb();
     this.startCamera();

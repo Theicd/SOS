@@ -1,0 +1,235 @@
+.vr-cap-dock {
+  display: none;
+  position: absolute;
+  top: calc(62px + var(--safe-top, 0px));
+  right: 0;
+  z-index: 7;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.video-record-stage--review:not(.is-image) .vr-cap-dock {
+  display: flex;
+}
+
+.vr-cap-btn,
+.vr-cap-info {
+  height: 44px;
+  border: none;
+  border-radius: 22px 0 0 22px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+
+.vr-cap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 16px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.vr-cap-glyph {
+  width: 26px;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.vr-cap-dock.is-collapsed .vr-cap-label {
+  display: none;
+}
+
+.vr-cap-info {
+  position: relative;
+  width: 58px;
+  min-width: 58px;
+  padding: 0;
+}
+
+.vr-cap-info__mark {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: block;
+  margin: 0 auto;
+}
+
+.vr-cap-info__arrow,
+.vr-cap-info__i {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vr-cap-info__i {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.vr-cap-info:not(.is-open) .vr-cap-info__arrow {
+  animation: vrMarkArrow 3.2s ease-in-out infinite;
+}
+
+.vr-cap-info:not(.is-open) .vr-cap-info__i {
+  animation: vrMarkInfo 3.2s ease-in-out infinite;
+}
+
+.vr-cap-info.is-open .vr-cap-info__i {
+  opacity: 0;
+}
+
+.vr-cap-info.is-open .vr-cap-info__arrow {
+  opacity: 1;
+  animation: none;
+}
+
+#sosCaptionToast {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10040;
+  width: min(340px, calc(100% - 48px));
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: rgba(18, 18, 18, 0.88);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+}
+
+#sosCaptionToast[hidden] {
+  display: none !important;
+}
+
+#sosCaptionEditor {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: #000;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+#sosCaptionEditor[hidden] {
+  display: none !important;
+}
+
+.sos-cap-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
+}
+
+.sos-cap-go,
+.sos-cap-x {
+  pointer-events: auto;
+  height: 44px;
+  border: none;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.sos-cap-go {
+  border-radius: 0 22px 22px 0;
+  padding: 0 16px 0 calc(14px + env(safe-area-inset-left, 0px));
+  box-shadow: inset -3px 0 0 #f2a93b, 0 2px 12px rgba(0, 0, 0, 0.22);
+  font-size: 15px;
+}
+
+.sos-cap-x {
+  width: 58px;
+  border-radius: 22px 0 0 22px;
+  box-shadow: inset 3px 0 0 #f2a93b, 0 2px 12px rgba(0, 0, 0, 0.22);
+  font-size: 18px;
+}
+
+.sos-cap-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+}
+
+.sos-cap-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.sos-cap-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 12%;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.sos-cap-list {
+  flex: 0 0 auto;
+  max-height: 34%;
+  overflow: auto;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, 0.92);
+}
+
+.sos-cap-cue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.sos-cap-cue__time {
+  width: 42px;
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sos-cap-cue input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+}
