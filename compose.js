@@ -449,7 +449,7 @@
   function contentCheckMessage(result) {
     const Check = window.SosNsfwCheck;
     if (result && result.error) return (Check && Check.FAILED_MESSAGE) || 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
-    return (Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
+    return (Check && Check.BLOCKED_MESSAGE) || 'עמכם הסליחה, אי אפשר לשתף את זה. יש כאן תוכן לא הולם. בחרו תמונה או סרטון אחר.';
   }
 
   async function screenMediaFile(file) {
@@ -1768,7 +1768,7 @@
         setStatus(
           state.mediaNsfw === 'checking'
             ? ((Check && Check.CHECKING_MESSAGE) || 'בודקים את התוכן…')
-            : ((Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.'),
+            : ((Check && Check.BLOCKED_MESSAGE) || 'עמכם הסליחה, אי אפשר לשתף את זה. יש כאן תוכן לא הולם. בחרו תמונה או סרטון אחר.'),
           'error'
         );
         stopAnim();

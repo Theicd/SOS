@@ -1178,7 +1178,7 @@ body.video-record-open .videos-feed iframe {
   top: 50%;
   bottom: auto;
   transform: translate(-50%, -50%);
-  max-width: min(300px, calc(100% - 48px));
+  max-width: min(340px, calc(100% - 48px));
   padding: 18px 20px;
   border-radius: 20px;
   background: rgba(18, 18, 18, 0.84);

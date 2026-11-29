@@ -938,7 +938,7 @@ class VideoRecorder {
     this.contentNote.classList.toggle('is-bad', state === 'bad');
     this.contentNote.textContent = message || '';
     if (state === 'bad') {
-      this._contentNoteTimer = setTimeout(() => this.hideContentNote(), 5000);
+      this._contentNoteTimer = setTimeout(() => this.hideContentNote(), 7000);
     }
   }
 
@@ -992,7 +992,7 @@ class VideoRecorder {
     const Check = window.SosNsfwCheck;
     const message = failed
       ? (Check && Check.FAILED_MESSAGE) || 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.'
-      : (Check && Check.BLOCKED_MESSAGE) || 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
+      : (Check && Check.BLOCKED_MESSAGE) || 'עמכם הסליחה, אי אפשר לשתף את זה. יש כאן תוכן לא הולם. בחרו תמונה או סרטון אחר.';
     this.showContentNote(message, 'bad');
     const index = (this.slides || []).findIndex((slide) => slide.file === file);
     if (index >= 0) {

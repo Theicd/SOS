@@ -3,10 +3,10 @@
  * Loads the model only when a photo or video is added. Returns { ok, reasons }.
  */
 (function initSosNsfwCheck(global) {
-  const BLOCKED_MESSAGE = 'את זה אי אפשר לשתף כאן. בחרו משהו אחר ונמשיך.';
+  const BLOCKED_MESSAGE = 'עמכם הסליחה, אי אפשר לשתף את זה. יש כאן תוכן לא הולם. בחרו תמונה או סרטון אחר.';
   const FAILED_MESSAGE = 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
   const CHECKING_MESSAGE = 'בודקים את התוכן…';
-  const LIB_VERSION = '20261129nsfw3';
+  const LIB_VERSION = '20261129nsfw4';
 
   const cache = new WeakMap();
   let modelPromise = null;
