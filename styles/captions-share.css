@@ -1,11 +1,12 @@
 .vr-cap-dock {
   display: none;
   position: absolute;
-  top: calc(62px + var(--safe-top, 0px));
-  right: 0;
+  top: calc(78px + var(--safe-top, 0px));
+  left: 0;
+  right: auto;
   z-index: 7;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 10px;
 }
 
@@ -17,20 +18,20 @@
 .vr-cap-info {
   height: 44px;
   border: none;
-  border-radius: 22px 0 0 22px;
+  border-radius: 0 22px 22px 0;
   background: rgba(0, 0, 0, 0.4);
   color: #fff;
   cursor: pointer;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  box-shadow: inset 3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
+  box-shadow: inset -3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
 }
 
 .vr-cap-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 16px;
+  padding: 0 16px 0 calc(12px + env(safe-area-inset-left, 0px));
   font-size: 15px;
   font-weight: 800;
 }
@@ -48,17 +49,19 @@
 
 .vr-cap-info {
   position: relative;
-  width: 58px;
-  min-width: 58px;
-  padding: 0;
+  width: auto;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px 0 calc(12px + env(safe-area-inset-left, 0px));
 }
 
 .vr-cap-info__mark {
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   display: block;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .vr-cap-info__arrow,
@@ -92,6 +95,7 @@
 
 .vr-cap-info.is-open .vr-cap-info__arrow {
   opacity: 1;
+  transform: scaleX(-1);
   animation: none;
 }
 

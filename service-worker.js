@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261130cap1'; // Video captions start in the background and finish after the user returns to the feed
+  const CACHE_NAME = 'sos-cache-v20261130cap2'; // Caption CC and i sit under Next on the left
   const PRECACHE_URLS = [
     './',
     './videos.html',
