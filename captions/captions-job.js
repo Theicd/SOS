@@ -1,11 +1,10 @@
 /**
- * Background caption jobs for the share flow.
- * The model download and transcription stay here, not in the camera page.
+ * Share-flow captions: wizard choices first, then background job, then editor.
  */
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261130cap1';
+  const VERSION = '20261130cap3';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -14,6 +13,8 @@
     'captions/asr-main.js',
     'captions/translate-main.js'
   ];
+  const STYLES = ['classic', 'boxed', 'karaoke', 'neon', 'minimal'];
+  const SIZES = ['sm', 'md', 'lg', 'xl'];
 
   const byFile = new WeakMap();
   let loadPromise = null;
@@ -21,6 +22,21 @@
   let toastTimer = 0;
   let activeJob = null;
   let clockTimer = 0;
+  let wizardMode = 'onboarding';
+  let wizardFile = null;
+  let translateBusy = false;
+  const opts = {
+    style: 'classic',
+    fontSize: 'md',
+    displayMode: 'movie',
+    position: 'bottom',
+    sourceLang: '',
+    targetLang: 'he'
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
 
   function loadScript(src) {
     const selector = 'script[data-sos-captions="' + src + '"]';
@@ -66,9 +82,7 @@
       if (!global.CaptionsAsr || typeof global.CaptionsAsr.ensure !== 'function') {
         throw new Error('מנוע הכתוביות לא נטען');
       }
-      return global.CaptionsAsr.ensure({
-        onLog: function () {}
-      });
+      return global.CaptionsAsr.ensure({ onLog: function () {} });
     }).catch(function (err) {
       warmPromise = null;
       throw err;
@@ -77,7 +91,7 @@
   }
 
   function showToast(message) {
-    const toast = document.getElementById('sosCaptionToast');
+    const toast = $('sosCaptionToast');
     if (!toast) return;
     toast.textContent = message || '';
     toast.hidden = false;
@@ -95,39 +109,175 @@
     return code || 'he';
   }
 
-  async function buildCues(file) {
+  function isRtl(code) {
+    const policy = global.CaptionsPolicy;
+    const list = (policy && policy.rtlLanguages) || ['he', 'ar', 'fa', 'yi'];
+    return list.indexOf(String(code || '').slice(0, 2)) >= 0;
+  }
+
+  function cloneCues(cues) {
+    return (cues || []).map(function (cue) {
+      const copy = Object.assign({}, cue);
+      if (cue.words) copy.words = cue.words.map(function (w) { return Object.assign({}, w); });
+      return copy;
+    });
+  }
+
+  function setChipGroup(root, attr, value) {
+    if (!root) return;
+    root.querySelectorAll('.sos-cap-chip').forEach(function (btn) {
+      const on = btn.getAttribute(attr) === value;
+      btn.classList.toggle('is-on', on);
+      if (btn.getAttribute('role') === 'radio') btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
+  function syncPreview() {
+    const box = $('sosCapPreview');
+    const sample = $('sosCapPreviewSample');
+    if (!box) return;
+    STYLES.forEach(function (name) { box.classList.remove('cap-style-' + name); });
+    box.classList.add('cap-style-' + opts.style);
+    box.setAttribute('data-cap-size', opts.fontSize);
+    if (sample) sample.textContent = opts.displayMode === 'typing' ? 'Aa דוגמ|' : 'Aa דוגמה';
+  }
+
+  function syncWizardControls() {
+    setChipGroup($('sosCapSizeChips'), 'data-size', opts.fontSize);
+    setChipGroup($('sosCapModeChips'), 'data-display', opts.displayMode);
+    setChipGroup($('sosCapStyleChips'), 'data-style', opts.style);
+    const pos = $('sosCapPosSelect');
+    if (pos) pos.value = opts.position;
+    const src = $('sosCapSourceLang');
+    if (src && opts.sourceLang) src.value = opts.sourceLang;
+    const tgt = $('sosCapTargetLang');
+    if (tgt) tgt.value = opts.targetLang || 'he';
+    const processBtn = $('sosCapWizProcess');
+    if (processBtn) processBtn.disabled = !(src && src.value);
+    const nextBtn = $('sosCapWizToLangs');
+    if (nextBtn) nextBtn.textContent = wizardMode === 'retouch' ? 'סיום' : 'המשך';
+    syncPreview();
+  }
+
+  function applyLook(job) {
+    const settings = (job && job.options) || opts;
+    const stage = $('sosCaptionStage');
+    const line = $('sosCaptionLine');
+    if (stage) {
+      STYLES.forEach(function (name) { stage.classList.remove('cap-style-' + name); });
+      stage.classList.add('cap-style-' + (settings.style || 'classic'));
+      stage.setAttribute('data-cap-size', settings.fontSize || 'md');
+      stage.setAttribute('data-cap-pos', settings.position || 'bottom');
+      stage.setAttribute('data-display', settings.displayMode || 'movie');
+    }
+    if (line) {
+      line.setAttribute('data-position', settings.position || 'bottom');
+      line.dir = isRtl(settings.targetLang || job && job.displayLang || 'he') ? 'rtl' : 'ltr';
+    }
+  }
+
+  function showWizardStep(step) {
+    ['sosCapWizStyle', 'sosCapWizLangs', 'sosCapWizProcessStep'].forEach(function (id) {
+      const node = $(id);
+      if (!node) return;
+      const on = node.getAttribute('data-step') === step;
+      node.hidden = !on;
+      node.classList.toggle('is-active', on);
+      if (on) node.removeAttribute('hidden');
+      else node.setAttribute('hidden', '');
+    });
+  }
+
+  function openWizard(file, mode) {
+    wizardFile = file || wizardFile;
+    wizardMode = mode || 'onboarding';
+    const root = $('sosCaptionWizard');
+    if (!root) return;
+    syncWizardControls();
+    showWizardStep('style');
+    root.hidden = false;
+    root.removeAttribute('hidden');
+    document.body.classList.add('sos-caption-wizard-open');
+  }
+
+  function closeWizard() {
+    const root = $('sosCaptionWizard');
+    if (root) {
+      root.hidden = true;
+      root.setAttribute('hidden', '');
+    }
+    document.body.classList.remove('sos-caption-wizard-open');
+  }
+
+  function readWizardOptions() {
+    const src = $('sosCapSourceLang');
+    const tgt = $('sosCapTargetLang');
+    const pos = $('sosCapPosSelect');
+    opts.sourceLang = src ? String(src.value || '') : opts.sourceLang;
+    opts.targetLang = tgt ? String(tgt.value || 'he') : opts.targetLang;
+    opts.position = pos ? String(pos.value || 'bottom') : opts.position;
+    return Object.assign({}, opts);
+  }
+
+  async function buildCues(file, options) {
     await warmup();
     const audio = await global.CaptionsAudio.extractMono16kFromFile(file);
-    const result = await global.CaptionsAsr.transcribe(audio, { sourceLang: 'auto' });
+    const sourceLang = (options && options.sourceLang) || 'auto';
+    const targetLang = (options && options.targetLang) || 'he';
+    const result = await global.CaptionsAsr.transcribe(audio, { sourceLang: sourceLang });
     const duration = audio.length / 16000;
     let cues = global.CaptionsTiming.asrResultToCues(result, duration);
     if (global.CaptionsTiming.clampTrackToMedia) {
       cues = global.CaptionsTiming.clampTrackToMedia(cues, duration);
     }
     const detected = detectedCode(result);
-    if (detected && detected !== 'he' && global.CaptionsTranslate && global.CaptionsTranslate.translateCues) {
+    const fromLang = sourceLang && sourceLang !== 'auto' ? sourceLang : detected;
+    const original = cloneCues(cues);
+    if (targetLang && fromLang && targetLang !== fromLang && global.CaptionsTranslate && global.CaptionsTranslate.translateCues) {
       try {
-        cues = await global.CaptionsTranslate.translateCues(cues, detected, 'he');
+        cues = await global.CaptionsTranslate.translateCues(cues, fromLang, targetLang);
       } catch (_) {}
     }
-    return { cues: cues || [], detected: detected };
+    return {
+      cues: cues || [],
+      originalCues: original || [],
+      detected: detected,
+      fromLang: fromLang,
+      displayLang: targetLang
+    };
+  }
+
+  function setProcessProgress(label, title, sub) {
+    const pct = $('sosCapProcessPct');
+    const t = $('sosCapProcessTitle');
+    const s = $('sosCapProcessSub');
+    if (pct) pct.textContent = label || '…';
+    if (t && title) t.textContent = title;
+    if (s && sub) s.textContent = sub;
   }
 
   function run(job) {
-    buildCues(job.file).then(function (out) {
+    setProcessProgress('…', 'מתמלל את הסרטון', 'שפת סרטון: ' + (job.options.sourceLang || 'auto') + ' · כתוביות: ' + (job.options.targetLang || 'he'));
+    buildCues(job.file, job.options).then(function (out) {
       if (!out.cues.length) throw new Error('empty transcript');
       job.status = 'done';
       job.cues = out.cues;
+      job.originalCues = out.originalCues;
       job.detected = out.detected;
+      job.fromLang = out.fromLang;
+      job.displayLang = out.displayLang;
+      setProcessProgress('100%', 'הכתוביות מוכנות', 'אפשר לערוך עיצוב, גודל ותרגום');
       showToast('הכתוביות מוכנות. אפשר לערוך אותן ולאשר לשיתוף.');
+      closeWizard();
       openEditor(job);
     }).catch(function () {
       job.status = 'error';
+      setProcessProgress('!', 'לא הצלחנו להכין כתוביות', 'אפשר לשתף את הסרטון גם בלי');
       showToast('לא הצלחנו להכין כתוביות הפעם. אפשר לשתף את הסרטון גם בלי.');
     });
   }
 
-  function request(file) {
+  function startJob(file, options) {
     if (!file) return null;
     const existing = byFile.get(file);
     if (existing && existing.status === 'running') {
@@ -135,6 +285,7 @@
       return existing;
     }
     if (existing && existing.status === 'done') {
+      existing.options = Object.assign({}, existing.options, options || {});
       openEditor(existing);
       return existing;
     }
@@ -142,10 +293,11 @@
       file: file,
       status: 'running',
       cues: [],
+      originalCues: [],
+      options: Object.assign({}, options || opts),
       url: URL.createObjectURL(file)
     };
     byFile.set(file, job);
-    showToast('מכינים את הכתוביות ברקע. אפשר לחזור לפיד, ונודיע כשיהיו מוכנות.');
     try { warmup(); } catch (_) {}
     run(job);
     return job;
@@ -154,13 +306,13 @@
   function activeCue(cues, time) {
     const t = Number(time) || 0;
     for (let i = 0; i < cues.length; i += 1) {
-      if (t >= cues[i].start && t <= cues[i].end) return cues[i];
+      if (t >= cues[i].start && t < cues[i].end) return cues[i];
     }
     return null;
   }
 
   function readEdits(job) {
-    const root = document.getElementById('sosCaptionCues');
+    const root = $('sosCaptionCues');
     if (!root) return job.cues || [];
     const inputs = root.querySelectorAll('[data-cue-id]');
     const next = (job.cues || []).map(function (cue) { return Object.assign({}, cue); });
@@ -173,8 +325,7 @@
   }
 
   function renderCues(job) {
-    const root = document.getElementById('sosCaptionCues');
-    const line = document.getElementById('sosCaptionLine');
+    const root = $('sosCaptionCues');
     if (!root) return;
     root.innerHTML = '';
     (job.cues || []).forEach(function (cue) {
@@ -195,15 +346,29 @@
       row.appendChild(input);
       root.appendChild(row);
     });
-    if (line && !(job.cues || []).length) line.textContent = '';
   }
 
   function paintLine(job) {
-    const video = document.getElementById('sosCaptionVideo');
-    const line = document.getElementById('sosCaptionLine');
-    if (!video || !line) return;
-    const cue = activeCue(job.cues || [], video.currentTime || 0);
-    line.textContent = cue ? cue.text : '';
+    const video = $('sosCaptionVideo');
+    const line = $('sosCaptionLine');
+    if (!video || !line || !job) return;
+    const t = video.currentTime || 0;
+    const cue = activeCue(job.cues || [], t);
+    const mode = (job.options && job.options.displayMode) || opts.displayMode;
+    let text = '';
+    let typing = false;
+    if (cue) {
+      if (mode === 'typing' && global.CaptionsTiming && global.CaptionsTiming.typedTextForTime) {
+        text = global.CaptionsTiming.typedTextForTime(cue, t) || '';
+        typing = text.length < String(cue.text || '').length && t < cue.end;
+      } else {
+        text = cue.text || '';
+      }
+    }
+    line.textContent = text;
+    line.classList.toggle('is-visible', !!text);
+    line.classList.toggle('is-typing', !!typing);
+    line.classList.toggle('empty', !text);
   }
 
   function formatTime(seconds) {
@@ -214,8 +379,8 @@
   }
 
   function closeEditor() {
-    const editor = document.getElementById('sosCaptionEditor');
-    const video = document.getElementById('sosCaptionVideo');
+    const editor = $('sosCaptionEditor');
+    const video = $('sosCaptionVideo');
     clearInterval(clockTimer);
     clockTimer = 0;
     if (video) {
@@ -229,28 +394,66 @@
   }
 
   function openEditor(job) {
-    const editor = document.getElementById('sosCaptionEditor');
-    const video = document.getElementById('sosCaptionVideo');
+    const editor = $('sosCaptionEditor');
+    const video = $('sosCaptionVideo');
+    const lang = $('sosCaptionLangSelect');
     if (!editor || !video || !job) return;
     activeJob = job;
+    if (job.options) Object.assign(opts, job.options);
     try { global.closeVideoRecordModal && global.closeVideoRecordModal(); } catch (_) {}
+    closeWizard();
     video.src = job.url;
     video.currentTime = 0;
+    if (lang) lang.value = job.displayLang || (job.options && job.options.targetLang) || 'he';
+    applyLook(job);
     renderCues(job);
     paintLine(job);
     editor.hidden = false;
     editor.removeAttribute('hidden');
     document.body.classList.add('sos-caption-open');
     clearInterval(clockTimer);
-    clockTimer = setInterval(function () { paintLine(job); }, 200);
+    clockTimer = setInterval(function () { paintLine(job); }, 80);
     video.play && video.play().catch(function () {});
+  }
+
+  async function retranslate(job, targetLang) {
+    if (!job || translateBusy) return;
+    const from = job.fromLang || job.detected || 'en';
+    const want = String(targetLang || 'he');
+    if (!job.originalCues || !job.originalCues.length) return;
+    translateBusy = true;
+    showToast('מתרגם את הכתוביות…');
+    try {
+      let cues = cloneCues(job.originalCues);
+      if (want !== from && global.CaptionsTranslate && global.CaptionsTranslate.translateCues) {
+        cues = await global.CaptionsTranslate.translateCues(cues, from, want);
+      }
+      job.cues = cues;
+      job.displayLang = want;
+      if (!job.options) job.options = {};
+      job.options.targetLang = want;
+      opts.targetLang = want;
+      applyLook(job);
+      renderCues(job);
+      paintLine(job);
+    } catch (_) {
+      showToast('התרגום לא הצליח הפעם. אפשר להשאיר את השפה הקודמת.');
+    } finally {
+      translateBusy = false;
+    }
   }
 
   async function approve() {
     if (!activeJob || !activeJob.file) return;
     activeJob.cues = readEdits(activeJob);
     const app = global.NostrApp || {};
-    if (app.composeState) app.composeState.captionTrack = activeJob.cues.slice();
+    if (app.composeState) {
+      app.composeState.captionTrack = activeJob.cues.slice();
+      app.composeState.captionMeta = Object.assign({}, activeJob.options || opts, {
+        displayLang: activeJob.displayLang || opts.targetLang,
+        detected: activeJob.detected || ''
+      });
+    }
     const file = activeJob.file;
     closeEditor();
     if (typeof global.handleMediaInput === 'function') {
@@ -261,16 +464,72 @@
     }
   }
 
-  function bind() {
-    const cc = document.getElementById('videoCaptionBtn');
-    const info = document.getElementById('videoCaptionInfo');
-    const dock = document.getElementById('videoCaptionDock');
-    const closeBtn = document.getElementById('sosCaptionClose');
-    const goBtn = document.getElementById('sosCaptionApprove');
-    cc && cc.addEventListener('click', function () {
-      const file = global.videoRecorder && global.videoRecorder.pendingFile;
-      request(file);
+  function onCcClick() {
+    const file = global.videoRecorder && global.videoRecorder.pendingFile;
+    if (!file) {
+      showToast('קודם מקליטים או בוחרים סרטון.');
+      return;
+    }
+    const existing = byFile.get(file);
+    if (existing && existing.status === 'running') {
+      openWizard(file, 'onboarding');
+      showWizardStep('process');
+      setProcessProgress('…', 'ממשיכים להכין כתוביות', 'אפשר לחכות כאן או לחזור לפיד');
+      return;
+    }
+    if (existing && existing.status === 'done') {
+      openEditor(existing);
+      return;
+    }
+    openWizard(file, 'onboarding');
+  }
+
+  function bindChips() {
+    const size = $('sosCapSizeChips');
+    const mode = $('sosCapModeChips');
+    const style = $('sosCapStyleChips');
+    size && size.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-size]');
+      if (!btn) return;
+      opts.fontSize = SIZES.indexOf(btn.getAttribute('data-size')) >= 0 ? btn.getAttribute('data-size') : 'md';
+      syncWizardControls();
     });
+    mode && mode.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-display]');
+      if (!btn) return;
+      opts.displayMode = btn.getAttribute('data-display') === 'typing' ? 'typing' : 'movie';
+      syncWizardControls();
+    });
+    style && style.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-style]');
+      if (!btn) return;
+      const value = btn.getAttribute('data-style');
+      opts.style = STYLES.indexOf(value) >= 0 ? value : 'classic';
+      syncWizardControls();
+    });
+    const pos = $('sosCapPosSelect');
+    pos && pos.addEventListener('change', function () {
+      opts.position = pos.value || 'bottom';
+      syncPreview();
+    });
+    const src = $('sosCapSourceLang');
+    src && src.addEventListener('change', function () {
+      opts.sourceLang = src.value || '';
+      const processBtn = $('sosCapWizProcess');
+      if (processBtn) processBtn.disabled = !src.value;
+    });
+    const tgt = $('sosCapTargetLang');
+    tgt && tgt.addEventListener('change', function () {
+      opts.targetLang = tgt.value || 'he';
+    });
+  }
+
+  function bind() {
+    bindChips();
+    const cc = $('videoCaptionBtn');
+    const info = $('videoCaptionInfo');
+    const dock = $('videoCaptionDock');
+    cc && cc.addEventListener('click', onCcClick);
     info && info.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -281,14 +540,63 @@
       info.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) info.classList.remove('is-hint');
     });
-    closeBtn && closeBtn.addEventListener('click', closeEditor);
-    goBtn && goBtn.addEventListener('click', function () { approve(); });
+
+    $('sosCapWizCloseStyle') && $('sosCapWizCloseStyle').addEventListener('click', closeWizard);
+    $('sosCapWizCloseLangs') && $('sosCapWizCloseLangs').addEventListener('click', closeWizard);
+    $('sosCapWizCancel') && $('sosCapWizCancel').addEventListener('click', closeWizard);
+    $('sosCapWizLeave') && $('sosCapWizLeave').addEventListener('click', function () {
+      closeWizard();
+      showToast('מכינים את הכתוביות ברקע. נודיע כשיהיו מוכנות.');
+    });
+    $('sosCapWizBack') && $('sosCapWizBack').addEventListener('click', function () {
+      showWizardStep('style');
+    });
+    $('sosCapWizToLangs') && $('sosCapWizToLangs').addEventListener('click', function () {
+      readWizardOptions();
+      if (wizardMode === 'retouch' && activeJob) {
+        activeJob.options = Object.assign({}, activeJob.options, readWizardOptions());
+        Object.assign(opts, activeJob.options);
+        applyLook(activeJob);
+        paintLine(activeJob);
+        closeWizard();
+        return;
+      }
+      showWizardStep('langs');
+      const processBtn = $('sosCapWizProcess');
+      const src = $('sosCapSourceLang');
+      if (processBtn) processBtn.disabled = !(src && src.value);
+    });
+    $('sosCapWizProcess') && $('sosCapWizProcess').addEventListener('click', function () {
+      const options = readWizardOptions();
+      if (!options.sourceLang) return;
+      const file = wizardFile || (global.videoRecorder && global.videoRecorder.pendingFile);
+      if (!file) {
+        showToast('קודם מקליטים או בוחרים סרטון.');
+        return;
+      }
+      showWizardStep('process');
+      setProcessProgress('0%', 'מתמלל את הסרטון', 'שפת סרטון: ' + options.sourceLang + ' · כתוביות: ' + options.targetLang);
+      startJob(file, options);
+    });
+
+    $('sosCaptionClose') && $('sosCaptionClose').addEventListener('click', closeEditor);
+    $('sosCaptionApprove') && $('sosCaptionApprove').addEventListener('click', function () { approve(); });
+    $('sosCaptionStyleBtn') && $('sosCaptionStyleBtn').addEventListener('click', function () {
+      if (!activeJob) return;
+      if (activeJob.options) Object.assign(opts, activeJob.options);
+      openWizard(activeJob.file, 'retouch');
+    });
+    $('sosCaptionLangSelect') && $('sosCaptionLangSelect').addEventListener('change', function () {
+      if (!activeJob) return;
+      retranslate(activeJob, $('sosCaptionLangSelect').value);
+    });
   }
 
   global.SosCaptions = {
     warmup: warmup,
-    request: request,
-    openEditor: openEditor
+    request: function (file) { return startJob(file, readWizardOptions()); },
+    openEditor: openEditor,
+    openWizard: openWizard
   };
 
   if (document.readyState === 'loading') {

@@ -262,7 +262,7 @@
       }
     </style>
     <link rel="stylesheet" href="./styles/video-record.css?v=20261129nsfw4">
-    <link rel="stylesheet" href="./styles/captions-share.css?v=20261130cap2">
+    <link rel="stylesheet" href="./styles/captions-share.css?v=20261130cap3">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
     <link rel="stylesheet" href="./guest-auth.css?v=20260830paste2">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
@@ -2465,8 +2465,8 @@
     <script src="./game-embed.js?v=20261019chess1" defer></script>
     <!-- חלק הקלטת וידאו (videos.html) — ממשק הקלטה עם טיימר | HYPER CORE TECH -->
     <script src="./nsfw-check.js?v=20261129nsfw4" defer></script>
-    <script src="./captions/captions-job.js?v=20261130cap2" defer></script>
-    <script src="./video-record.js?v=20261130cap2" defer></script>
+    <script src="./captions/captions-job.js?v=20261130cap3" defer></script>
+    <script src="./video-record.js?v=20261130cap3" defer></script>
     <!-- חלק דחיסת וידאו (videos.html) — מנוע הדחיסה | HYPER CORE TECH -->
     <script src="./video-compressor.js?v=20260911camopt1" defer></script>
     <script defer>
@@ -3348,16 +3348,180 @@
     </div>
 
     <div id="sosCaptionToast" hidden></div>
+
+    <div id="sosCaptionWizard" class="sos-cap-wizard" hidden aria-label="אשף כתוביות">
+      <div class="sos-cap-wizard__panel">
+        <div class="sos-cap-wiz-step is-active" data-step="style" id="sosCapWizStyle">
+          <header class="sos-cap-wiz-head">
+            <strong>עיצוב כתוביות</strong>
+            <span class="sos-cap-wiz-dot" dir="ltr">1 / 2</span>
+            <button type="button" class="sos-cap-wiz-x" id="sosCapWizCloseStyle" aria-label="סגירה">✕</button>
+          </header>
+          <div class="sos-cap-wiz-body">
+            <section class="sos-cap-wiz-sec">
+              <h3>תצוגה מקדימה</h3>
+              <div class="sos-cap-preview cap-style-classic" id="sosCapPreview" data-cap-size="md">
+                <span class="sos-cap-preview__sample" id="sosCapPreviewSample">Aa דוגמה</span>
+              </div>
+            </section>
+            <section class="sos-cap-wiz-sec">
+              <h3>גודל</h3>
+              <div class="sos-cap-chips" id="sosCapSizeChips" role="group" aria-label="גודל">
+                <button type="button" class="sos-cap-chip" data-size="sm">קטן</button>
+                <button type="button" class="sos-cap-chip is-on" data-size="md">בינוני</button>
+                <button type="button" class="sos-cap-chip" data-size="lg">גדול</button>
+                <button type="button" class="sos-cap-chip" data-size="xl">ענק</button>
+              </div>
+            </section>
+            <section class="sos-cap-wiz-sec">
+              <h3>אופן הצגה</h3>
+              <div class="sos-cap-chips" id="sosCapModeChips" role="radiogroup" aria-label="מצב הצגה">
+                <button type="button" class="sos-cap-chip is-on" data-display="movie" role="radio" aria-checked="true">רגיל · כמו בסרט</button>
+                <button type="button" class="sos-cap-chip" data-display="typing" role="radio" aria-checked="false">הכתבה</button>
+              </div>
+            </section>
+            <section class="sos-cap-wiz-sec">
+              <h3>סגנון</h3>
+              <div class="sos-cap-chips" id="sosCapStyleChips" role="listbox" aria-label="סגנונות">
+                <button type="button" class="sos-cap-chip is-on" data-style="classic">Classic</button>
+                <button type="button" class="sos-cap-chip" data-style="boxed">Boxed</button>
+                <button type="button" class="sos-cap-chip" data-style="karaoke">Karaoke</button>
+                <button type="button" class="sos-cap-chip" data-style="neon">Neon</button>
+                <button type="button" class="sos-cap-chip" data-style="minimal">Minimal</button>
+              </div>
+            </section>
+            <section class="sos-cap-wiz-sec">
+              <h3>מיקום על המסך</h3>
+              <select class="sos-cap-select" id="sosCapPosSelect" aria-label="מיקום">
+                <option value="bottom" selected>תחתון</option>
+                <option value="middle">אמצע</option>
+                <option value="top">עליון</option>
+              </select>
+            </section>
+          </div>
+          <footer class="sos-cap-wiz-foot">
+            <button type="button" class="sos-cap-btn-ghost" id="sosCapWizCancel">ביטול</button>
+            <button type="button" class="sos-cap-btn-primary" id="sosCapWizToLangs">המשך</button>
+          </footer>
+        </div>
+
+        <div class="sos-cap-wiz-step" data-step="langs" id="sosCapWizLangs" hidden>
+          <header class="sos-cap-wiz-head">
+            <strong>שפות</strong>
+            <span class="sos-cap-wiz-dot" dir="ltr">2 / 2</span>
+            <button type="button" class="sos-cap-wiz-x" id="sosCapWizCloseLangs" aria-label="סגירה">✕</button>
+          </header>
+          <div class="sos-cap-wiz-body">
+            <section class="sos-cap-wiz-sec">
+              <h3>שפת הסרטון <span class="sos-cap-req">*</span></h3>
+              <p class="sos-cap-hint">חובה — מאיץ את העיבוד ומשפר דיוק</p>
+              <select class="sos-cap-select" id="sosCapSourceLang" required>
+                <option value="" selected disabled>בחר שפת סרטון…</option>
+                <option value="auto">זיהוי אוטומטי (איטי יותר)</option>
+                <option value="he">עברית</option>
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+                <option value="ru">Русский</option>
+                <option value="de">Deutsch</option>
+                <option value="fr">Français</option>
+                <option value="es">Español</option>
+                <option value="uk">Українська</option>
+                <option value="it">Italiano</option>
+                <option value="pt">Português</option>
+                <option value="pl">Polski</option>
+                <option value="tr">Türkçe</option>
+                <option value="nl">Nederlands</option>
+                <option value="zh">中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="hi">हिन्दी</option>
+              </select>
+            </section>
+            <section class="sos-cap-wiz-sec">
+              <h3>שפת כתוביות / תרגום</h3>
+              <p class="sos-cap-hint">אם זהה לשפת הסרטון — בלי תרגום נוסף</p>
+              <select class="sos-cap-select" id="sosCapTargetLang">
+                <option value="he" selected>עברית</option>
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+                <option value="ru">Русский</option>
+                <option value="de">Deutsch</option>
+                <option value="fr">Français</option>
+                <option value="es">Español</option>
+                <option value="uk">Українська</option>
+                <option value="it">Italiano</option>
+                <option value="pt">Português</option>
+                <option value="pl">Polski</option>
+                <option value="tr">Türkçe</option>
+                <option value="nl">Nederlands</option>
+                <option value="zh">中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="hi">हिन्दी</option>
+              </select>
+            </section>
+          </div>
+          <footer class="sos-cap-wiz-foot">
+            <button type="button" class="sos-cap-btn-ghost" id="sosCapWizBack">חזרה</button>
+            <button type="button" class="sos-cap-btn-primary" id="sosCapWizProcess" disabled>המשך · עיבוד</button>
+          </footer>
+        </div>
+
+        <div class="sos-cap-wiz-step" data-step="process" id="sosCapWizProcessStep" hidden>
+          <header class="sos-cap-wiz-head">
+            <strong>מעבד…</strong>
+          </header>
+          <div class="sos-cap-wiz-body sos-cap-wiz-process">
+            <p class="sos-cap-process-pct" id="sosCapProcessPct">0%</p>
+            <div class="sos-cap-process-spin" aria-hidden="true"></div>
+            <p class="sos-cap-process-title" id="sosCapProcessTitle">מתמלל את הסרטון</p>
+            <p class="sos-cap-process-sub" id="sosCapProcessSub">אפשר להמתין או לחזור לפיד — נודיע כשיהיו מוכנות</p>
+          </div>
+          <footer class="sos-cap-wiz-foot">
+            <button type="button" class="sos-cap-btn-primary" id="sosCapWizLeave">חזרה לפיד</button>
+          </footer>
+        </div>
+      </div>
+    </div>
+
     <section id="sosCaptionEditor" hidden aria-label="עריכת כתוביות">
-      <div class="sos-cap-stage">
+      <div class="sos-cap-stage cap-style-classic" id="sosCaptionStage" data-cap-size="md" data-cap-pos="bottom" data-display="movie">
         <video id="sosCaptionVideo" playsinline controls></video>
         <div class="sos-cap-line" id="sosCaptionLine"></div>
         <div class="sos-cap-top">
           <button type="button" class="sos-cap-go" id="sosCaptionApprove">לשיתוף</button>
-          <button type="button" class="sos-cap-x" id="sosCaptionClose" aria-label="סגירה">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+          <div class="sos-cap-top-actions">
+            <button type="button" class="sos-cap-aa" id="sosCaptionStyleBtn" aria-label="עיצוב כתוביות">Aa</button>
+            <button type="button" class="sos-cap-x" id="sosCaptionClose" aria-label="סגירה">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
         </div>
+      </div>
+      <div class="sos-cap-editor-tools">
+        <label class="sos-cap-editor-lang">
+          <span>תרגום / תצוגה</span>
+          <select class="sos-cap-select" id="sosCaptionLangSelect" aria-label="שפת כתוביות">
+            <option value="he">עברית</option>
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+            <option value="ru">Русский</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="uk">Українська</option>
+            <option value="it">Italiano</option>
+            <option value="pt">Português</option>
+            <option value="pl">Polski</option>
+            <option value="tr">Türkçe</option>
+            <option value="nl">Nederlands</option>
+            <option value="zh">中文</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </label>
+        <p class="sos-cap-editor-hint">עריכת שורות למטה · עיצוב מחדש דרך Aa</p>
       </div>
       <div class="sos-cap-list" id="sosCaptionCues"></div>
     </section>

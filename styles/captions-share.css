@@ -122,6 +122,251 @@
   display: none !important;
 }
 
+.sos-cap-wizard {
+  position: fixed;
+  inset: 0;
+  z-index: 10045;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  direction: rtl;
+}
+
+.sos-cap-wizard[hidden] {
+  display: none !important;
+}
+
+.sos-cap-wizard__panel {
+  width: min(520px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: #121218;
+  color: #fff;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.sos-cap-wiz-step {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.sos-cap-wiz-step.is-active {
+  display: flex;
+}
+
+.sos-cap-wiz-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 8px;
+}
+
+.sos-cap-wiz-head strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.sos-cap-wiz-dot {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sos-cap-wiz-x {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+
+.sos-cap-wiz-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sos-cap-wiz-sec h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sos-cap-req {
+  color: #ff6b81;
+}
+
+.sos-cap-hint {
+  margin: -2px 0 8px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.sos-cap-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #1d1d28, #0d0d12 70%);
+}
+
+.sos-cap-preview__sample {
+  display: inline-block;
+  max-width: 100%;
+  text-align: center;
+  line-height: 1.25;
+  font-size: var(--cap-font-size, 24px);
+  font-weight: 800;
+}
+
+.sos-cap-preview[data-cap-size="sm"],
+.sos-cap-stage[data-cap-size="sm"] {
+  --cap-font-size: clamp(15px, 3.6vw, 20px);
+}
+
+.sos-cap-preview[data-cap-size="md"],
+.sos-cap-stage[data-cap-size="md"] {
+  --cap-font-size: clamp(20px, 5vw, 30px);
+}
+
+.sos-cap-preview[data-cap-size="lg"],
+.sos-cap-stage[data-cap-size="lg"] {
+  --cap-font-size: clamp(26px, 6.5vw, 38px);
+}
+
+.sos-cap-preview[data-cap-size="xl"],
+.sos-cap-stage[data-cap-size="xl"] {
+  --cap-font-size: clamp(32px, 8vw, 48px);
+}
+
+.sos-cap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sos-cap-chip {
+  min-height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sos-cap-chip.is-on {
+  background: #66ccff;
+  border-color: #66ccff;
+  color: #061018;
+}
+
+.sos-cap-select {
+  width: 100%;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sos-cap-wiz-foot {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sos-cap-btn-ghost,
+.sos-cap-btn-primary {
+  flex: 1 1 0;
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sos-cap-btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.sos-cap-btn-primary {
+  background: #66ccff;
+  color: #061018;
+}
+
+.sos-cap-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sos-cap-wiz-process {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  min-height: 280px;
+}
+
+.sos-cap-process-pct {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 800;
+}
+
+.sos-cap-process-spin {
+  width: 42px;
+  height: 42px;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #66ccff;
+  border-radius: 50%;
+  animation: sosCapSpin 0.85s linear infinite;
+}
+
+@keyframes sosCapSpin {
+  to { transform: rotate(360deg); }
+}
+
+.sos-cap-process-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.sos-cap-process-sub {
+  margin: 0;
+  max-width: 280px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 #sosCaptionEditor {
   position: fixed;
   inset: 0;
@@ -149,8 +394,16 @@
   padding-top: calc(6px + env(safe-area-inset-top, 0px));
 }
 
+.sos-cap-top-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  pointer-events: auto;
+}
+
 .sos-cap-go,
-.sos-cap-x {
+.sos-cap-x,
+.sos-cap-aa {
   pointer-events: auto;
   height: 44px;
   border: none;
@@ -167,6 +420,14 @@
   padding: 0 16px 0 calc(14px + env(safe-area-inset-left, 0px));
   box-shadow: inset -3px 0 0 #f2a93b, 0 2px 12px rgba(0, 0, 0, 0.22);
   font-size: 15px;
+}
+
+.sos-cap-aa {
+  width: 52px;
+  border-radius: 22px 0 0 22px;
+  margin-inline-end: 8px;
+  box-shadow: inset 3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
+  font-size: 16px;
 }
 
 .sos-cap-x {
@@ -195,16 +456,138 @@
   left: 8%;
   right: 8%;
   bottom: 12%;
+  top: auto;
   text-align: center;
-  font-size: 22px;
+  font-size: var(--cap-font-size, clamp(20px, 5vw, 30px));
   font-weight: 800;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.sos-cap-line.is-visible {
+  opacity: 1;
+}
+
+.sos-cap-line.empty {
+  opacity: 0 !important;
+}
+
+.sos-cap-line.is-typing::after {
+  content: '';
+  display: inline-block;
+  width: 0.08em;
+  height: 0.9em;
+  margin-inline-start: 2px;
+  background: currentColor;
+  vertical-align: -0.05em;
+  animation: sosCapCaret 0.7s step-end infinite;
+}
+
+@keyframes sosCapCaret {
+  50% { opacity: 0; }
+}
+
+.sos-cap-line[data-position="top"],
+.sos-cap-stage[data-cap-pos="top"] .sos-cap-line {
+  top: 14%;
+  bottom: auto;
+}
+
+.sos-cap-line[data-position="middle"],
+.sos-cap-stage[data-cap-pos="middle"] .sos-cap-line {
+  top: 42%;
+  bottom: auto;
+}
+
+.sos-cap-line[data-position="bottom"],
+.sos-cap-stage[data-cap-pos="bottom"] .sos-cap-line {
+  bottom: 14%;
+  top: auto;
+}
+
+.cap-style-classic .sos-cap-line,
+.cap-style-classic .sos-cap-preview__sample {
+  color: #fff;
+  text-shadow: 0 0 4px #000, 0 2px 0 #000, 2px 2px 0 #000, -1px -1px 0 #000;
+  font-weight: 800;
+}
+
+.cap-style-boxed .sos-cap-line,
+.cap-style-boxed .sos-cap-preview__sample {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-shadow: none;
+  font-weight: 700;
+}
+
+.cap-style-karaoke .sos-cap-line,
+.cap-style-karaoke .sos-cap-preview__sample {
+  color: #ffe566;
+  text-shadow: 0 0 8px rgba(255, 229, 102, 0.55), 0 2px 0 #000;
+  font-weight: 900;
+}
+
+.cap-style-neon .sos-cap-line,
+.cap-style-neon .sos-cap-preview__sample {
+  color: #fff;
+  text-shadow: 0 0 6px #ff2d55, 0 0 14px #ff2d55, 0 0 28px #5b8cff;
+  font-weight: 800;
+}
+
+.cap-style-minimal .sos-cap-line,
+.cap-style-minimal .sos-cap-preview__sample {
+  color: #f0f0f5;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.sos-cap-editor-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 0;
+  background: rgba(0, 0, 0, 0.92);
+  direction: rtl;
+}
+
+.sos-cap-editor-lang {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sos-cap-editor-lang span {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sos-cap-editor-lang .sos-cap-select {
+  max-width: 220px;
+  height: 38px;
+}
+
+.sos-cap-editor-hint {
+  margin: 0;
+  max-width: 42%;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
   line-height: 1.35;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  text-align: left;
 }
 
 .sos-cap-list {
   flex: 0 0 auto;
-  max-height: 34%;
+  max-height: 30%;
   overflow: auto;
   padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, 0.92);
