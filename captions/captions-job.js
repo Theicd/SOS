@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261130cap3';
+  const VERSION = '20261130cap4';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -90,17 +90,40 @@
     return warmPromise;
   }
 
-  function showToast(message) {
+  function showToast(message, onClick) {
     const toast = $('sosCaptionToast');
     if (!toast) return;
     toast.textContent = message || '';
     toast.hidden = false;
     toast.removeAttribute('hidden');
+    toast.onclick = typeof onClick === 'function' ? function () {
+      toast.onclick = null;
+      toast.style.pointerEvents = 'none';
+      toast.style.cursor = 'default';
+      onClick();
+    } : null;
+    toast.style.pointerEvents = typeof onClick === 'function' ? 'auto' : 'none';
+    toast.style.cursor = typeof onClick === 'function' ? 'pointer' : 'default';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       toast.hidden = true;
       toast.setAttribute('hidden', '');
+      toast.onclick = null;
+      toast.style.pointerEvents = 'none';
+      toast.style.cursor = 'default';
     }, 7000);
+  }
+
+  function leaveToFeed() {
+    if (activeJob) activeJob.openOnDone = false;
+    if (wizardFile) {
+      const job = byFile.get(wizardFile);
+      if (job) job.openOnDone = false;
+    }
+    closeWizard();
+    closeEditor();
+    try { global.closeVideoRecordModal && global.closeVideoRecordModal(); } catch (_) {}
+    showToast('מכינים את הכתוביות ברקע. נודיע כשיהיו מוכנות.');
   }
 
   function detectedCode(result) {
@@ -267,13 +290,20 @@
       job.fromLang = out.fromLang;
       job.displayLang = out.displayLang;
       setProcessProgress('100%', 'הכתוביות מוכנות', 'אפשר לערוך עיצוב, גודל ותרגום');
-      showToast('הכתוביות מוכנות. אפשר לערוך אותן ולאשר לשיתוף.');
       closeWizard();
+      if (job.openOnDone === false) {
+        showToast('הכתוביות מוכנות. לחצו כאן לעריכה.', function () {
+          openEditor(job);
+        });
+        return;
+      }
+      showToast('הכתוביות מוכנות. אפשר לערוך אותן ולאשר לשיתוף.');
       openEditor(job);
     }).catch(function () {
       job.status = 'error';
       setProcessProgress('!', 'לא הצלחנו להכין כתוביות', 'אפשר לשתף את הסרטון גם בלי');
       showToast('לא הצלחנו להכין כתוביות הפעם. אפשר לשתף את הסרטון גם בלי.');
+      closeWizard();
     });
   }
 
@@ -295,6 +325,7 @@
       cues: [],
       originalCues: [],
       options: Object.assign({}, options || opts),
+      openOnDone: true,
       url: URL.createObjectURL(file)
     };
     byFile.set(file, job);
@@ -544,10 +575,7 @@
     $('sosCapWizCloseStyle') && $('sosCapWizCloseStyle').addEventListener('click', closeWizard);
     $('sosCapWizCloseLangs') && $('sosCapWizCloseLangs').addEventListener('click', closeWizard);
     $('sosCapWizCancel') && $('sosCapWizCancel').addEventListener('click', closeWizard);
-    $('sosCapWizLeave') && $('sosCapWizLeave').addEventListener('click', function () {
-      closeWizard();
-      showToast('מכינים את הכתוביות ברקע. נודיע כשיהיו מוכנות.');
-    });
+    $('sosCapWizLeave') && $('sosCapWizLeave').addEventListener('click', leaveToFeed);
     $('sosCapWizBack') && $('sosCapWizBack').addEventListener('click', function () {
       showWizardStep('style');
     });

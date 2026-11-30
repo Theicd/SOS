@@ -390,14 +390,16 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  direction: ltr;
   pointer-events: none;
   padding-top: calc(6px + env(safe-area-inset-top, 0px));
 }
 
-.sos-cap-top-actions {
+.sos-cap-top-start {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 0;
+  gap: 10px;
   pointer-events: auto;
 }
 
@@ -423,10 +425,13 @@
 }
 
 .sos-cap-aa {
-  width: 52px;
-  border-radius: 22px 0 0 22px;
-  margin-inline-end: 8px;
-  box-shadow: inset 3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
+  width: auto;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px 0 calc(12px + env(safe-area-inset-left, 0px));
+  border-radius: 0 22px 22px 0;
+  box-shadow: inset -3px 0 0 #66ccff, 0 2px 12px rgba(0, 0, 0, 0.22);
   font-size: 16px;
 }
 
@@ -435,6 +440,7 @@
   border-radius: 22px 0 0 22px;
   box-shadow: inset 3px 0 0 #f2a93b, 0 2px 12px rgba(0, 0, 0, 0.22);
   font-size: 18px;
+  pointer-events: auto;
 }
 
 .sos-cap-stage {
