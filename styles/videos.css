@@ -3133,7 +3133,7 @@ body.global-stop .videos-feed__play-overlay {
   font-weight: 600;
 }
 
-/* חלק מידע (videos.css) – שם + תיאור בתחתית כמו טיקטוק | HYPER CORE TECH */
+/* חלק מידע (videos.css) – שם מעל תיאור, שניהם צמודים לימין כמו טיקטוק | HYPER CORE TECH */
 .videos-feed__info {
   position: absolute;
   bottom: 0;
@@ -3147,11 +3147,21 @@ body.global-stop .videos-feed__play-overlay {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: flex-end;
+  /* לא flex-end עם direction:rtl — זה זורק את השם לשמאל | HYPER CORE TECH */
+  align-items: flex-start;
   gap: 6px;
   text-align: right;
   direction: rtl;
   pointer-events: none; /* לא לחסום לחיצות על כפתורי נגן מתחת | HYPER CORE TECH */
+}
+
+.videos-feed__info > .videos-feed__name,
+.videos-feed__info > .videos-feed__content {
+  display: block;
+  width: fit-content;
+  max-width: min(78vw, 320px);
+  margin: 0 0 0 auto; /* פיזי לימין, אחד מעל השני | HYPER CORE TECH */
+  text-align: right;
 }
 
 /* אלמנטים קליקביליים בתוך ה-info צריכים לקבל pointer-events | HYPER CORE TECH */
@@ -3167,13 +3177,19 @@ body.global-stop .videos-feed__play-overlay {
     padding: 6px 14px 14px 72px;
     bottom: 2px;
     gap: 4px;
+    align-items: flex-start;
+  }
+
+  body:has(.videos-feed) .videos-feed__info > .videos-feed__name,
+  body:has(.videos-feed) .videos-feed__info > .videos-feed__content {
+    margin: 0 0 0 auto;
+    width: fit-content;
+    max-width: min(78vw, 320px);
   }
 
   body:has(.videos-feed) .videos-feed__info .videos-feed__name {
     display: block;
-    margin: 0;
     padding: 0;
-    max-width: min(78vw, 320px);
     border: 0;
     background: none;
     backdrop-filter: none;
@@ -3194,9 +3210,6 @@ body.global-stop .videos-feed__play-overlay {
   }
 
   body:has(.videos-feed) .videos-feed__info .videos-feed__content {
-    margin: 0;
-    width: 100%;
-    max-width: min(78vw, 320px);
     font-size: 14px;
     line-height: 1.35;
     max-height: 2.7em;
@@ -3459,24 +3472,18 @@ body.global-stop .videos-feed__play-overlay {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 6px;
     pointer-events: none;
     bottom: 28px;
   }
 
-  .videos-feed__info .videos-feed__name {
+  .videos-feed__info > .videos-feed__name,
+  .videos-feed__info > .videos-feed__content {
     pointer-events: auto;
-    margin: 0;
+    margin: 0 0 0 auto;
+    width: fit-content;
     max-width: 100%;
-  }
-
-  .videos-feed__info .videos-feed__content {
-    pointer-events: auto;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    margin: 0;
     text-align: right;
     direction: rtl;
   }
