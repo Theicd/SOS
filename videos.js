@@ -2,8 +2,51 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.23-video-fit';
+const VIDEOS_CODE_VERSION = '2.6.24-no-skip';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
+
+// הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
+function removeFeedSkipControls(root) {
+  const scope = root && root.querySelectorAll ? root : document;
+  try {
+    scope.querySelectorAll('.video-skip-btn, .video-skip-indicator').forEach((el) => {
+      try { el.remove(); } catch (_) {}
+    });
+  } catch (_) {}
+}
+try {
+  if (typeof document !== 'undefined') {
+    const scrub = () => removeFeedSkipControls(document);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scrub, { once: true });
+    } else {
+      scrub();
+    }
+    const startObserver = () => {
+      const feed = document.querySelector('.videos-feed') || document.body;
+      if (!feed || feed.__sosSkipScrub) return;
+      feed.__sosSkipScrub = true;
+      try {
+        new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            for (const node of m.addedNodes || []) {
+              if (!(node instanceof Element)) continue;
+              if (node.matches?.('.video-skip-btn, .video-skip-indicator') || node.querySelector?.('.video-skip-btn, .video-skip-indicator')) {
+                removeFeedSkipControls(node.parentElement || node);
+                return;
+              }
+            }
+          }
+        }).observe(feed, { childList: true, subtree: true });
+      } catch (_) {}
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startObserver, { once: true });
+    } else {
+      startObserver();
+    }
+  }
+} catch (_) {}
 
 // חלק מרכוז פליי (videos.js) – אינליין חזק; בלי inset shorthand שמאפס top/left | HYPER CORE TECH
 function centerPlayOverlayButton(playOverlay) {

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261201skip1'; // Remove feed player ±5s skip buttons
+  const CACHE_NAME = 'sos-cache-v20261201skip2'; // Hide feed ±5s skip buttons on desktop cache too
   const PRECACHE_URLS = [
     './',
     './videos.html',

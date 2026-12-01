@@ -1164,11 +1164,23 @@ body.global-stop .videos-feed__media[data-media-type="file"] video[poster] {
   opacity: 1;
 }
 
-/* כפתורי דילוג ±5 הוסרו מהנגן | HYPER CORE TECH */
-.video-skip-btn,
-.video-skip-indicator {
+/* כפתורי דילוג ±5 הוסרו מהנגן (דסקטופ+מובייל) | HYPER CORE TECH */
+html body .video-skip-btn,
+html body .video-skip-btn--left,
+html body .video-skip-btn--right,
+html body .video-skip-indicator,
+html body .videos-feed__media .video-skip-btn,
+html body .videos-feed__media button.video-skip-btn {
   display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
   pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
 }
 
 /* כפתור play overlay – להבטיח קליטת טאץ' במובייל | HYPER CORE TECH */

@@ -119,7 +119,7 @@
     <link rel="stylesheet" href="./styles/contract-dashboard-v2.css">
     <link rel="stylesheet" href="./styles/game-trivia.css">
     <link rel="stylesheet" href="./styles/game-doom-arena.css">
-    <link rel="stylesheet" href="./styles/videos.css?v=20261201skip1">
+    <link rel="stylesheet" href="./styles/videos.css?v=20261201skip2">
     <link rel="stylesheet" href="./styles/nzp-panel.css?v=20260916nzp15">
     <!-- סייבר אחרי videos.css — כדי שינצח בדסקטופ ובמובייל | HYPER CORE TECH -->
     <link rel="stylesheet" href="./styles/chat-desktop-sos-cyber.css?v=20260920rreadui1">
@@ -128,6 +128,21 @@
     <!-- LOADNUG — מד טעינה קולנועי חדש (מחליף את מסך ה-SOS הישן) | HYPER CORE TECH -->
     <link rel="stylesheet" href="./loadnug/loadnug-animation.css?v=20260822a">
     <style>
+      /* הסתרת כפתורי דילוג ±5 גם אם JS/CSS ישנים נשארו בקאש דסקטופ | HYPER CORE TECH */
+      .video-skip-btn,
+      .video-skip-btn--left,
+      .video-skip-btn--right,
+      .video-skip-indicator,
+      .videos-feed__media .video-skip-btn,
+      .videos-feed__media button.video-skip-btn {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
+      }
       /* דף טעינה מלא — עד קו התפריט התחתון, מסתיר כרטיסיה/כפתורי דילוג | HYPER CORE TECH */
       #videosLoadingOverlay.videos-loading-overlay {
         position: fixed !important;
@@ -2518,7 +2533,7 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261201skip1&pkg=899s" defer></script>
+    <script src="./videos.js?v=20261201skip2&pkg=899s" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
     <script src="./auth.js" defer></script>
     <script src="./invite-policy.js?pkg=899p4" defer></script>
