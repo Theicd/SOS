@@ -599,17 +599,28 @@ class VideoRecorder {
       cc.addEventListener('click', openCaptions, true);
       cc.addEventListener('touchend', openCaptions, { passive: false });
     }
+    const toggleReviewPlayback = (event) => {
+      if (event?.target?.closest?.('button, a, input, textarea, label, .vr-cap-dock, .vr-review-top, .vr-slide-dock')) return;
+      const video = this.reviewVideo;
+      if (!video || video.hidden) return;
+      // Ignore taps on native control chrome (progress/volume) when controls are live.
+      try {
+        const rect = video.getBoundingClientRect();
+        const y = event?.clientY;
+        if (typeof y === 'number' && rect.height > 0 && (y - rect.top) > rect.height * 0.82) return;
+      } catch (_) {}
+      try {
+        if (video.paused) video.play();
+        else video.pause();
+      } catch (_) {}
+    };
     if (guard && !guard.dataset.vrBound) {
       guard.dataset.vrBound = '1';
-      guard.addEventListener('click', (event) => {
-        if (event.target?.closest?.('button, a, input, textarea, label, .vr-cap-dock, .vr-review-top')) return;
-        const video = this.reviewVideo;
-        if (!video || video.hidden) return;
-        try {
-          if (video.paused) video.play();
-          else video.pause();
-        } catch (_) {}
-      });
+      guard.addEventListener('click', toggleReviewPlayback);
+    }
+    if (this.reviewVideo && !this.reviewVideo.dataset.vrTapBound) {
+      this.reviewVideo.dataset.vrTapBound = '1';
+      this.reviewVideo.addEventListener('click', toggleReviewPlayback);
     }
   }
 

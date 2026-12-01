@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261201cap6';
+  const VERSION = '20261201cap7';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -592,10 +592,8 @@
 
   function bind() {
     bindChips();
-    const cc = $('videoCaptionBtn');
     const info = $('videoCaptionInfo');
     const dock = $('videoCaptionDock');
-    cc && cc.addEventListener('click', onCcClick);
     info && info.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -659,7 +657,8 @@
     warmup: warmup,
     request: function (file) { return startJob(file, readWizardOptions()); },
     openEditor: openEditor,
-    openWizard: openWizard
+    openWizard: openWizard,
+    handleCcClick: onCcClick
   };
 
   if (document.readyState === 'loading') {

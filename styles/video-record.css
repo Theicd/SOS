@@ -1087,7 +1087,7 @@ body.video-record-open .videos-feed iframe {
   display: none;
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 4;
   pointer-events: auto;
   touch-action: manipulation;
   background: transparent;
@@ -1096,6 +1096,13 @@ body.video-record-open .videos-feed iframe {
 @media (max-width: 768px) {
   .video-record-stage--review:not(.is-image) .vr-review-hit-guard {
     display: block;
+  }
+}
+
+/* דסקטופ: לחיצה על הווידאו גם עוצרת/ממשיכה מעבר ל־controls | HYPER CORE TECH */
+@media (min-width: 769px) {
+  #videoRecordReviewVideo {
+    cursor: pointer;
   }
 }
 
