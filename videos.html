@@ -261,8 +261,8 @@
         }
       }
     </style>
-    <link rel="stylesheet" href="./styles/video-record.css?v=20261129nsfw4">
-    <link rel="stylesheet" href="./styles/captions-share.css?v=20261130cap4">
+    <link rel="stylesheet" href="./styles/video-record.css?v=20261201cap5">
+    <link rel="stylesheet" href="./styles/captions-share.css?v=20261201cap5">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
     <link rel="stylesheet" href="./guest-auth.css?v=20260830paste2">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
@@ -2465,8 +2465,8 @@
     <script src="./game-embed.js?v=20261019chess1" defer></script>
     <!-- חלק הקלטת וידאו (videos.html) — ממשק הקלטה עם טיימר | HYPER CORE TECH -->
     <script src="./nsfw-check.js?v=20261129nsfw4" defer></script>
-    <script src="./captions/captions-job.js?v=20261130cap4" defer></script>
-    <script src="./video-record.js?v=20261130cap4" defer></script>
+    <script src="./captions/captions-job.js?v=20261201cap5" defer></script>
+    <script src="./video-record.js?v=20261201cap5" defer></script>
     <!-- חלק דחיסת וידאו (videos.html) — מנוע הדחיסה | HYPER CORE TECH -->
     <script src="./video-compressor.js?v=20260911camopt1" defer></script>
     <script defer>
@@ -3206,6 +3206,8 @@
         <video id="videoRecordReviewVideo" playsinline controls></video>
         <img id="videoRecordReviewImage" alt="תצוגה מקדימה" hidden>
         <img id="videoRecordReviewImageB" alt="" hidden>
+        <!-- חוצץ מגע: במובייל video+controls גונב טאצ' משכבות מעל | HYPER CORE TECH -->
+        <div class="vr-review-hit-guard" aria-hidden="true"></div>
         <div class="vr-text-layer" id="videoRecordReviewTextLayer" data-pos="middle" data-style="classic" data-align="center" data-bg="0" hidden></div>
         <div class="vr-review-top">
           <div class="vr-review-actions">
