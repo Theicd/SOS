@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.26-tiktok-meta';
+const VIDEOS_CODE_VERSION = '2.6.27-text-sheet';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -6492,17 +6492,24 @@ function openCommentsPanel(eventId) {
 
 // חלק יאללה וידאו (videos.js) – פתיחת חלונית טקסט מלאה בסגנון משופר | HYPER CORE TECH
 function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
+  try {
+    document.querySelector('.videos-text-overlay')?.remove();
+  } catch (_) {}
+
   const overlay = document.createElement('div');
   overlay.className = 'videos-text-overlay';
-  
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', 'תיאור הסרטון');
+
   // עיבוד הטקסט לפורמט מסודר
   const formattedContent = formatPostContent(content || '');
-  
+
   // יצירת אוואטר
-  const avatarHtml = authorPicture 
+  const avatarHtml = authorPicture
     ? `<img src="${authorPicture}" alt="${authorName || ''}" class="videos-text-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="videos-text-avatar-fallback" style="display:none;">${getInitials(authorName)}</span>`
     : `<span class="videos-text-avatar-fallback">${getInitials(authorName)}</span>`;
-  
+
+  // מבנה כמו פאנל תגובות: עולה מלמטה, X + שם, תוכן | HYPER CORE TECH
   overlay.innerHTML = `
     <div class="videos-text-panel">
       <div class="videos-text-header">
@@ -6512,21 +6519,27 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
           </div>
           <span class="videos-text-author-name">${authorName || 'אנונימי'}</span>
         </div>
-        <button class="videos-text-close" aria-label="סגור">
+        <button type="button" class="videos-text-close" aria-label="סגור">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div class="videos-text-rainbow-bar"></div>
+      <div class="videos-text-rainbow-bar" aria-hidden="true"></div>
       <div class="videos-text-content">
-        ${formattedContent}
+        ${formattedContent || '<p class="videos-text-paragraph">אין תיאור לסרטון זה.</p>'}
       </div>
     </div>
   `;
   document.body.appendChild(overlay);
+  try { document.body.classList.add('videos-text-open'); } catch (_) {}
+
+  const closePanel = () => {
+    try { document.body.classList.remove('videos-text-open'); } catch (_) {}
+    try { overlay.remove(); } catch (_) {}
+  };
 
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay || e.target.closest('.videos-text-close')) {
-      overlay.remove();
+      closePanel();
     }
   });
 }
