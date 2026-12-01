@@ -3487,6 +3487,9 @@ function parseEventToVideoItem(event, currentApp) {
     hash: mediaHash || extractMediaHashFromEvent(event) || '',
     mirrors: mediaMirrors,
     fx: resolveFxValue(event, imageUrl),
+    captions: (window.SosCaptionsFeed && typeof window.SosCaptionsFeed.parseFromEvent === 'function')
+      ? window.SosCaptionsFeed.parseFromEvent(event)
+      : null,
     createdAt: event.created_at || 0,
     authorName: profileData.name || `משתמש ${String(event.pubkey || '').slice(0, 8)}`,
     authorPicture: profileData.picture || '',
@@ -4857,6 +4860,11 @@ function renderVideoCard(video) {
       videoEl.dataset.posterUrl = video.imageUrl;
     }
     mediaDiv.appendChild(videoEl);
+    try {
+      if (video.captions && window.SosCaptionsFeed && typeof window.SosCaptionsFeed.attach === 'function') {
+        window.SosCaptionsFeed.attach(mediaDiv, videoEl, video.captions);
+      }
+    } catch (_) {}
 
     const cleanup = () => {
       videoEl.removeEventListener('loadeddata', onLoadedData);
@@ -9234,6 +9242,9 @@ async function loadVideos() {
         hash: mediaHash || extractMediaHashFromEvent(event) || '',
         mirrors: mediaMirrors,
         fx: resolveFxValue(event, imageUrl),
+        captions: (window.SosCaptionsFeed && typeof window.SosCaptionsFeed.parseFromEvent === 'function')
+          ? window.SosCaptionsFeed.parseFromEvent(event)
+          : null,
         createdAt: event.created_at || 0,
       });
     }

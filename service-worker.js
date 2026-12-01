@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261201cap7'; // Restore tap-to-pause on review video under the CC controls
+  const CACHE_NAME = 'sos-cache-v20261201cap8'; // Publish caption tracks and overlay them on the feed by viewer language
   const PRECACHE_URLS = [
     './',
     './videos.html',

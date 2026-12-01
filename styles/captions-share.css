@@ -626,3 +626,94 @@
   font: inherit;
   font-size: 14px;
 }
+
+/* Feed overlay captions — synced to video.currentTime, never burned in | HYPER CORE TECH */
+.videos-feed__media {
+  position: relative;
+}
+
+.videos-feed__caption-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 14%;
+  top: auto;
+  z-index: 6;
+  text-align: center;
+  font-size: var(--cap-font-size, clamp(18px, 4.6vw, 28px));
+  font-weight: 800;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  transition: opacity 0.08s ease;
+}
+
+.videos-feed__caption-line.is-visible {
+  opacity: 1;
+}
+
+.videos-feed__caption-line.empty {
+  opacity: 0 !important;
+}
+
+.videos-feed__caption-line[data-position="top"] {
+  top: 12%;
+  bottom: auto;
+}
+
+.videos-feed__caption-line[data-position="middle"] {
+  top: 42%;
+  bottom: auto;
+}
+
+.videos-feed__caption-line[data-position="bottom"] {
+  bottom: 14%;
+  top: auto;
+}
+
+.videos-feed__caption-line[data-cap-size="sm"] {
+  --cap-font-size: clamp(14px, 3.4vw, 18px);
+}
+
+.videos-feed__caption-line[data-cap-size="md"] {
+  --cap-font-size: clamp(18px, 4.6vw, 28px);
+}
+
+.videos-feed__caption-line[data-cap-size="lg"] {
+  --cap-font-size: clamp(24px, 6vw, 36px);
+}
+
+.videos-feed__caption-line[data-cap-size="xl"] {
+  --cap-font-size: clamp(30px, 7.5vw, 44px);
+}
+
+.videos-feed__caption-line.cap-style-classic {
+  color: #fff;
+  text-shadow: 0 0 4px #000, 0 2px 0 #000, 2px 2px 0 #000, -1px -1px 0 #000;
+}
+
+.videos-feed__caption-line.cap-style-boxed {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-shadow: none;
+}
+
+.videos-feed__caption-line.cap-style-karaoke {
+  color: #ffe566;
+  text-shadow: 0 0 8px rgba(255, 229, 102, 0.55), 0 2px 0 #000;
+}
+
+.videos-feed__caption-line.cap-style-neon {
+  color: #fff;
+  text-shadow: 0 0 6px #ff2d55, 0 0 14px #ff2d55, 0 0 28px #5b8cff;
+}
+
+.videos-feed__caption-line.cap-style-minimal {
+  color: #f0f0f5;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}

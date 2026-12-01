@@ -321,6 +321,9 @@
   function clearMediaPreview() {
     state.media = null;
     state.mediaNsfw = null;
+    state.captionTrack = null;
+    state.captionSourceTrack = null;
+    state.captionMeta = null;
     state.mediaNsfwToken = (state.mediaNsfwToken || 0) + 1;
     // איפוס קלט הקובץ כדי לאפשר בחירה חוזרת של אותו קובץ | HYPER CORE TECH
     if (elements.mediaInput) {
@@ -1240,6 +1243,9 @@
     // חלק קומפוזר – איפוס מצב עריכה
     state.editingOriginalId = null;
     state.composeMode = 'text';
+    state.captionTrack = null;
+    state.captionSourceTrack = null;
+    state.captionMeta = null;
     // חלק רקעים – איפוס סטייט
     if (window.NostrApp?.bg && typeof window.NostrApp.bg.onReset === 'function') {
       window.NostrApp.bg.onReset();
@@ -1348,6 +1354,12 @@
       if (mediaSource) {
         mediaTags.push(['media', state.media.mimeType || 'video/webm', mediaSource, state.media.hash || '']);
       }
+      try {
+        const capTag = window.SosCaptionsFeed && typeof window.SosCaptionsFeed.buildPublishTag === 'function'
+          ? window.SosCaptionsFeed.buildPublishTag(state)
+          : null;
+        if (Array.isArray(capTag) && capTag.length >= 2) mediaTags.push(capTag);
+      } catch (_) {}
     } else if (state.media && state.media.type === 'image' && Array.isArray(state.media.album) && state.media.album.length > 1) {
       mediaTags.push(['album', String(state.media.albumSeconds || 5)]);
       mediaTags.push(['t', 'sos-album']);

@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261201cap7';
+  const VERSION = '20261201cap8';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -514,10 +514,17 @@
     activeJob.cues = readEdits(activeJob);
     const app = global.NostrApp || {};
     if (app.composeState) {
+      const source = (activeJob.originalCues && activeJob.originalCues.length)
+        ? activeJob.originalCues
+        : activeJob.cues;
       app.composeState.captionTrack = activeJob.cues.slice();
+      app.composeState.captionSourceTrack = source.slice();
       app.composeState.captionMeta = Object.assign({}, activeJob.options || opts, {
         displayLang: activeJob.displayLang || opts.targetLang,
-        detected: activeJob.detected || ''
+        targetLang: activeJob.displayLang || opts.targetLang,
+        sourceLang: activeJob.fromLang || activeJob.detected || opts.sourceLang || 'he',
+        detected: activeJob.detected || '',
+        fromLang: activeJob.fromLang || activeJob.detected || ''
       });
     }
     const file = activeJob.file;
