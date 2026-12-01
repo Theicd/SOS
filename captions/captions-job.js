@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261201cap8';
+  const VERSION = '20261201cap9';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -172,6 +172,7 @@
     const pos = $('sosCapPosSelect');
     if (pos) pos.value = opts.position;
     const src = $('sosCapSourceLang');
+    if (opts.sourceLang === 'he') opts.sourceLang = '';
     if (src && opts.sourceLang) src.value = opts.sourceLang;
     const tgt = $('sosCapTargetLang');
     if (tgt) tgt.value = opts.targetLang || 'he';
@@ -269,6 +270,8 @@
     const tgt = $('sosCapTargetLang');
     const pos = $('sosCapPosSelect');
     opts.sourceLang = src ? String(src.value || '') : opts.sourceLang;
+    // Hebrew source ASR is not reliable yet — never keep it as sourceLang | HYPER CORE TECH
+    if (opts.sourceLang === 'he') opts.sourceLang = '';
     opts.targetLang = tgt ? String(tgt.value || 'he') : opts.targetLang;
     opts.position = pos ? String(pos.value || 'bottom') : opts.position;
     return Object.assign({}, opts);

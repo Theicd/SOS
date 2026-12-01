@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261201fit1'; // Fit landscape and 4:3 videos correctly on mobile and desktop
+  const CACHE_NAME = 'sos-cache-v20261201cap9'; // Hide Hebrew as a video source language in the captions wizard
   const PRECACHE_URLS = [
     './',
     './videos.html',
