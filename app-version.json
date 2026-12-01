@@ -1,7 +1,7 @@
 {
   "callSignalGiftWrapRequired": true,
-  "version": "2026.12.01-cap8",
-  "buildTime": "2026-12-01T07:32:31+02:00",
+  "version": "2026.12.01-fit1",
+  "buildTime": "2026-12-01T07:53:33+02:00",
   "e2eeSendRequired": true,
   "minSecureChatEpoch": 2,
   "mediaServerE2eeRequired": true,

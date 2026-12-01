@@ -3512,9 +3512,30 @@ body.global-stop .videos-feed__play-overlay {
     order: 1;
   }
 
+  .videos-feed__media video,
+  .videos-feed__media img,
+  .videos-feed__media-video {
+    object-fit: contain !important;
+    background: #000;
+  }
+
   .videos-feed__card[data-video-ar="landscape"] .videos-feed__media,
-  .videos-feed__media[data-video-ar="landscape"] {
-    min-width: min(480px, var(--desktop-media-max-w));
+  .videos-feed__media[data-video-ar="landscape"],
+  .videos-feed__card.is-landscape .videos-feed__media {
+    /* 4:3 / 16:9 — תופסים יותר רוחב בדסקטופ | HYPER CORE TECH */
+    min-width: min(640px, var(--desktop-media-max-w));
+    width: min(
+      var(--desktop-media-max-w),
+      calc(var(--desktop-media-max-h) * var(--video-ar, 1.333))
+    );
+    height: auto;
+    max-height: var(--desktop-media-max-h);
+    aspect-ratio: var(--video-ar, 1.333);
+  }
+
+  .videos-feed__card[data-video-ar="portrait"] .videos-feed__media,
+  .videos-feed__card.is-portrait .videos-feed__media {
+    min-width: 280px;
   }
 
   /* תגובות פתוחות – הווידאו ממלא את המסגרת הפנויה וממורכז בגובה | HYPER CORE TECH */
@@ -6182,6 +6203,30 @@ body.videos-feed-mode-own-posts .videos-own-posts-back {
     max-height: none !important;
     object-fit: cover !important;
     object-position: center center !important;
+  }
+
+  /* נוף / 4:3 (כמו WhatsApp) — מציגים את כל הפריים בלי חיתוך במובייל | HYPER CORE TECH */
+  body:has(.videos-feed) .videos-feed__media[data-video-ar="landscape"] video,
+  body:has(.videos-feed) .videos-feed__media[data-video-ar="landscape"] img,
+  body:has(.videos-feed) .videos-feed__media[data-video-ar="landscape"] .videos-feed__media-video,
+  body:has(.videos-feed) .videos-feed__card[data-video-ar="landscape"] .videos-feed__media video,
+  body:has(.videos-feed) .videos-feed__card[data-video-ar="landscape"] .videos-feed__media img,
+  body:has(.videos-feed) .videos-feed__card[data-video-ar="landscape"] .videos-feed__media-video,
+  body:has(.videos-feed) .videos-feed__media.is-landscape video,
+  body:has(.videos-feed) .videos-feed__media.is-landscape img,
+  body:has(.videos-feed) .videos-feed__card.is-landscape .videos-feed__media video,
+  body:has(.videos-feed) .videos-feed__card.is-landscape .videos-feed__media img {
+    object-fit: contain !important;
+    object-position: center center !important;
+    background: #000 !important;
+  }
+
+  /* פורטרט/ריבוע נשארים cover כדי למלא את המסך כמו טיקטוק | HYPER CORE TECH */
+  body:has(.videos-feed) .videos-feed__media[data-video-ar="portrait"] video,
+  body:has(.videos-feed) .videos-feed__media[data-video-ar="square"] video,
+  body:has(.videos-feed) .videos-feed__card[data-video-ar="portrait"] .videos-feed__media video,
+  body:has(.videos-feed) .videos-feed__card[data-video-ar="square"] .videos-feed__media video {
+    object-fit: cover !important;
   }
 
   body:has(.videos-feed) .videos-feed__media .videos-p2p-live-chat-av img {

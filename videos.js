@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.22-chat-home-dbltap';
+const VIDEOS_CODE_VERSION = '2.6.23-video-fit';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // חלק מרכוז פליי (videos.js) – אינליין חזק; בלי inset shorthand שמאפס top/left | HYPER CORE TECH
@@ -20,14 +20,17 @@ function centerPlayOverlayButton(playOverlay) {
   return playOverlay;
 }
 
-// חלק דסקטופ (videos.js) – יחס גובה־רוחב אמיתי לכרטיס (CSS משתמש ב־--video-ar רק ב־min-width 769) | HYPER CORE TECH
-function applyDesktopVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
+// חלק יחס מדיה (videos.js) – portrait/square/landscape למובייל+דסקטופ | HYPER CORE TECH
+function applyVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
   if (!mediaEl) return;
   let w = 0;
   let h = 0;
   if (widthOrVideoEl && typeof widthOrVideoEl === 'object' && 'videoWidth' in widthOrVideoEl) {
     w = Number(widthOrVideoEl.videoWidth) || 0;
     h = Number(widthOrVideoEl.videoHeight) || 0;
+  } else if (widthOrVideoEl && typeof widthOrVideoEl === 'object' && 'naturalWidth' in widthOrVideoEl) {
+    w = Number(widthOrVideoEl.naturalWidth) || 0;
+    h = Number(widthOrVideoEl.naturalHeight) || 0;
   } else {
     w = Number(widthOrVideoEl) || 0;
     h = Number(heightMaybe) || 0;
@@ -35,16 +38,28 @@ function applyDesktopVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
   if (w < 2 || h < 2) return;
   const ar = w / h;
   if (!Number.isFinite(ar) || ar <= 0) return;
+  // landscape includes 4:3 WhatsApp clips — mobile must contain, not crop | HYPER CORE TECH
   const kind = ar > 1.05 ? 'landscape' : (ar < 0.95 ? 'portrait' : 'square');
   try {
     mediaEl.style.setProperty('--video-ar', String(ar));
     mediaEl.dataset.videoAr = kind;
+    mediaEl.classList.toggle('is-landscape', kind === 'landscape');
+    mediaEl.classList.toggle('is-portrait', kind === 'portrait');
+    mediaEl.classList.toggle('is-square', kind === 'square');
     const card = mediaEl.closest?.('.videos-feed__card');
     if (card) {
       card.style.setProperty('--video-ar', String(ar));
       card.dataset.videoAr = kind;
+      card.classList.toggle('is-landscape', kind === 'landscape');
+      card.classList.toggle('is-portrait', kind === 'portrait');
+      card.classList.toggle('is-square', kind === 'square');
     }
   } catch (_) {}
+}
+
+// Alias — existing call sites | HYPER CORE TECH
+function applyDesktopVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
+  return applyVideoAspect(mediaEl, widthOrVideoEl, heightMaybe);
 }
 
 // חלק דסקטופ (videos.js) – כרטיס תמונה לפי היחס האמיתי; במובייל --video-ar לא בשימוש | HYPER CORE TECH
