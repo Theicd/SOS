@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261201cap6';
+  const VERSION = '20261130cap5';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -25,7 +25,6 @@
   let wizardMode = 'onboarding';
   let wizardFile = null;
   let translateBusy = false;
-  let lastCcAt = 0;
   const opts = {
     style: 'classic',
     fontSize: 'md',
@@ -221,9 +220,7 @@
     showWizardStep('style');
     root.hidden = false;
     root.removeAttribute('hidden');
-    root.classList.add('is-open');
     document.body.classList.add('sos-caption-wizard-open');
-    try { root.scrollTop = 0; } catch (_) {}
   }
 
   function closeWizard() {
@@ -231,7 +228,6 @@
     if (root) {
       root.hidden = true;
       root.setAttribute('hidden', '');
-      root.classList.remove('is-open');
     }
     document.body.classList.remove('sos-caption-wizard-open');
   }
@@ -499,16 +495,7 @@
     }
   }
 
-  function onCcClick(event) {
-    if (event) {
-      try {
-        event.preventDefault();
-        event.stopPropagation();
-      } catch (_) {}
-    }
-    const now = Date.now();
-    if (now - lastCcAt < 450) return;
-    lastCcAt = now;
+  function onCcClick() {
     const file = global.videoRecorder && global.videoRecorder.pendingFile;
     if (!file) {
       showToast('קודם מקליטים או בוחרים סרטון.');
@@ -573,13 +560,7 @@
     const cc = $('videoCaptionBtn');
     const info = $('videoCaptionInfo');
     const dock = $('videoCaptionDock');
-    if (cc && !cc.dataset.sosCapBound) {
-      cc.dataset.sosCapBound = '1';
-      cc.addEventListener('click', onCcClick, true);
-      cc.addEventListener('touchend', function (event) {
-        onCcClick(event);
-      }, { passive: false });
-    }
+    cc && cc.addEventListener('click', onCcClick);
     info && info.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -643,8 +624,7 @@
     warmup: warmup,
     request: function (file) { return startJob(file, readWizardOptions()); },
     openEditor: openEditor,
-    openWizard: openWizard,
-    handleCcClick: onCcClick
+    openWizard: openWizard
   };
 
   if (document.readyState === 'loading') {
