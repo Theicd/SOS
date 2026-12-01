@@ -174,6 +174,7 @@ class VideoRecorder {
       }
       this.openDiscardSheet();
     });
+    this.bindCaptionControls();
     this.reviewTextBtn?.addEventListener('click', () => this.openTextStudio());
     this.reviewTextHint?.addEventListener('click', (event) => {
       event.preventDefault();
@@ -573,6 +574,43 @@ class VideoRecorder {
     if (this.stageCamera) this.stageCamera.hidden = true;
     if (this.stageReview) this.stageReview.hidden = false;
     if (wasHidden) this.restoreReviewTextHint();
+  }
+
+  bindCaptionControls() {
+    if (this._captionControlsBound) return;
+    this._captionControlsBound = true;
+    const cc = document.getElementById('videoCaptionBtn');
+    const guard = this.stageReview?.querySelector?.('.vr-review-hit-guard');
+    const openCaptions = (event) => {
+      try {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+      } catch (_) {}
+      const api = window.SosCaptions;
+      if (api && typeof api.handleCcClick === 'function') {
+        api.handleCcClick(event);
+        return;
+      }
+      if (api && typeof api.openWizard === 'function' && this.pendingFile) {
+        api.openWizard(this.pendingFile, 'onboarding');
+      }
+    };
+    if (cc) {
+      cc.addEventListener('click', openCaptions, true);
+      cc.addEventListener('touchend', openCaptions, { passive: false });
+    }
+    if (guard && !guard.dataset.vrBound) {
+      guard.dataset.vrBound = '1';
+      guard.addEventListener('click', (event) => {
+        if (event.target?.closest?.('button, a, input, textarea, label, .vr-cap-dock, .vr-review-top')) return;
+        const video = this.reviewVideo;
+        if (!video || video.hidden) return;
+        try {
+          if (video.paused) video.play();
+          else video.pause();
+        } catch (_) {}
+      });
+    }
   }
 
   clearPendingPreview() {

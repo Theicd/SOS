@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261130cap5';
+  const VERSION = '20261201cap6';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -575,10 +575,10 @@
     const dock = $('videoCaptionDock');
     if (cc && !cc.dataset.sosCapBound) {
       cc.dataset.sosCapBound = '1';
-      cc.addEventListener('click', onCcClick);
-      cc.addEventListener('pointerup', function (event) {
-        if (event.pointerType === 'touch' || event.pointerType === 'pen') onCcClick(event);
-      });
+      cc.addEventListener('click', onCcClick, true);
+      cc.addEventListener('touchend', function (event) {
+        onCcClick(event);
+      }, { passive: false });
     }
     info && info.addEventListener('click', function (event) {
       event.preventDefault();
@@ -643,7 +643,8 @@
     warmup: warmup,
     request: function (file) { return startJob(file, readWizardOptions()); },
     openEditor: openEditor,
-    openWizard: openWizard
+    openWizard: openWizard,
+    handleCcClick: onCcClick
   };
 
   if (document.readyState === 'loading') {
