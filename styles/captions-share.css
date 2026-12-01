@@ -104,7 +104,7 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  z-index: 100040;
+  z-index: 2147483000;
   width: min(340px, calc(100% - 48px));
   padding: 18px 20px;
   border-radius: 20px;
@@ -125,7 +125,7 @@
 .sos-cap-wizard {
   position: fixed;
   inset: 0;
-  z-index: 100045;
+  z-index: 2147483000;
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -370,7 +370,7 @@
 #sosCaptionEditor {
   position: fixed;
   inset: 0;
-  z-index: 100050;
+  z-index: 2147483000;
   background: #000;
   color: #fff;
   display: flex;

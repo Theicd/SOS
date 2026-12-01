@@ -4,7 +4,7 @@
 (function initSosCaptions(global) {
   'use strict';
 
-  const VERSION = '20261130cap5';
+  const VERSION = '20261201cap6';
   const SCRIPTS = [
     'captions/captions-policy.js',
     'captions/hf-env.js',
@@ -211,6 +211,35 @@
     });
   }
 
+  function elevateLayer(node) {
+    if (!node || !document.body) return;
+    if (node.parentElement !== document.body) document.body.appendChild(node);
+    else document.body.appendChild(node);
+    node.style.position = 'fixed';
+    node.style.inset = '0';
+    node.style.zIndex = '2147483000';
+  }
+
+  function pushCameraBehindCaptions() {
+    const modal = $('videoRecordModal');
+    if (!modal) return;
+    if (!('capPrevZ' in modal.dataset)) {
+      modal.dataset.capPrevZ = modal.style.zIndex || '';
+    }
+    modal.style.zIndex = '1';
+    modal.classList.add('is-behind-captions');
+  }
+
+  function restoreCameraLayer() {
+    if (document.body.classList.contains('sos-caption-wizard-open')) return;
+    if (document.body.classList.contains('sos-caption-open')) return;
+    const modal = $('videoRecordModal');
+    if (!modal || !('capPrevZ' in modal.dataset)) return;
+    modal.style.zIndex = modal.dataset.capPrevZ;
+    delete modal.dataset.capPrevZ;
+    modal.classList.remove('is-behind-captions');
+  }
+
   function openWizard(file, mode) {
     wizardFile = file || wizardFile;
     wizardMode = mode || 'onboarding';
@@ -218,6 +247,8 @@
     if (!root) return;
     syncWizardControls();
     showWizardStep('style');
+    elevateLayer(root);
+    pushCameraBehindCaptions();
     root.hidden = false;
     root.removeAttribute('hidden');
     document.body.classList.add('sos-caption-wizard-open');
@@ -230,6 +261,7 @@
       root.setAttribute('hidden', '');
     }
     document.body.classList.remove('sos-caption-wizard-open');
+    restoreCameraLayer();
   }
 
   function readWizardOptions() {
@@ -422,6 +454,7 @@
       editor.setAttribute('hidden', '');
     }
     document.body.classList.remove('sos-caption-open');
+    restoreCameraLayer();
   }
 
   function openEditor(job) {
@@ -433,6 +466,8 @@
     if (job.options) Object.assign(opts, job.options);
     try { global.closeVideoRecordModal && global.closeVideoRecordModal(); } catch (_) {}
     closeWizard();
+    elevateLayer(editor);
+    pushCameraBehindCaptions();
     video.src = job.url;
     video.currentTime = 0;
     if (lang) lang.value = job.displayLang || (job.options && job.options.targetLang) || 'he';

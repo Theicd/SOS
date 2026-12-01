@@ -262,7 +262,7 @@
       }
     </style>
     <link rel="stylesheet" href="./styles/video-record.css?v=20261129nsfw4">
-    <link rel="stylesheet" href="./styles/captions-share.css?v=20261201cap5">
+    <link rel="stylesheet" href="./styles/captions-share.css?v=20261201cap6">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
     <link rel="stylesheet" href="./guest-auth.css?v=20260830paste2">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
@@ -1838,11 +1838,6 @@
         }
       }
 
-      /* אשף/עורך כתוביות מעל מודאל המצלמה (99999) — במיוחד במובייל | HYPER CORE TECH */
-      #sosCaptionToast { z-index: 100040 !important; }
-      #sosCaptionWizard.sos-cap-wizard { z-index: 100045 !important; }
-      #sosCaptionEditor { z-index: 100050 !important; }
-
       /* ===== הבטחה שמודאל הקלטת וידיאו תמיד מעל ===== */
       .video-record-modal {
         z-index: 99999 !important;
@@ -1858,6 +1853,20 @@
         .video-record-modal {
           z-index: 99999 !important;
         }
+      }
+
+      /* אשף/עורך כתוביות מעל מודאל המצלמה — חייב אחרי כלל 99999 | HYPER CORE TECH */
+      #sosCaptionToast { z-index: 2147483000 !important; }
+      #sosCaptionWizard.sos-cap-wizard,
+      #sosCaptionEditor {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 2147483000 !important;
+      }
+      body.sos-caption-wizard-open .video-record-modal,
+      body.sos-caption-open .video-record-modal,
+      .video-record-modal.is-behind-captions {
+        z-index: 1 !important;
       }
 
       /* ===== כפתור ביטול בבחירת זמן ===== */
@@ -2470,8 +2479,8 @@
     <script src="./game-embed.js?v=20261019chess1" defer></script>
     <!-- חלק הקלטת וידאו (videos.html) — ממשק הקלטה עם טיימר | HYPER CORE TECH -->
     <script src="./nsfw-check.js?v=20261129nsfw4" defer></script>
-    <script src="./captions/captions-job.js?v=20261201cap5" defer></script>
-    <script src="./video-record.js?v=20261201cap5" defer></script>
+    <script src="./captions/captions-job.js?v=20261201cap6" defer></script>
+    <script src="./video-record.js?v=20261201cap6" defer></script>
     <!-- חלק דחיסת וידאו (videos.html) — מנוע הדחיסה | HYPER CORE TECH -->
     <script src="./video-compressor.js?v=20260911camopt1" defer></script>
     <script defer>

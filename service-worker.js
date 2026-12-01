@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261201cap5'; // Caption wizard stacks above the camera modal on mobile
+  const CACHE_NAME = 'sos-cache-v20261201cap6'; // Force caption wizard above camera by dropping modal stack on open
   const PRECACHE_URLS = [
     './',
     './videos.html',
