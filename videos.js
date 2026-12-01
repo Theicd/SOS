@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.25-scrub-time';
+const VIDEOS_CODE_VERSION = '2.6.26-tiktok-meta';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -4347,6 +4347,8 @@ function updateCardAuthorUi(video) {
   }
   if (video.authorName) {
     btn.setAttribute('aria-label', video.authorName);
+    const nameEl = card.querySelector('[data-author-name], .videos-feed__name');
+    if (nameEl) nameEl.textContent = video.authorName;
   }
   updateVideoLikeButton(video.id);
   const commentCount = getVisibleCommentCount(video.id);
@@ -5447,6 +5449,30 @@ function renderVideoCard(video) {
   const infoDiv = document.createElement('div');
   infoDiv.className = 'videos-feed__info';
 
+  const openAuthorProfile = () => {
+    const app = window.NostrApp;
+    if (app && typeof app.requireAuth === 'function') {
+      if (!app.requireAuth('כדי לצפות בפרופיל משתמש צריך להתחבר או להירשם.')) {
+        return;
+      }
+    }
+    if (video.pubkey && typeof window.openProfileByPubkey === 'function') {
+      window.openProfileByPubkey(video.pubkey);
+    }
+  };
+
+  // שם משתמש מעל התיאור כמו טיקטוק (בלי כרטיס/אווטאר כפול) | HYPER CORE TECH
+  const nameBtn = document.createElement('button');
+  nameBtn.type = 'button';
+  nameBtn.className = 'videos-feed__name';
+  nameBtn.setAttribute('data-author-name', '');
+  nameBtn.textContent = video.authorName || 'משתמש';
+  nameBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openAuthorProfile();
+  });
+
   const contentDiv = document.createElement('div');
   contentDiv.className = 'videos-feed__content';
   contentDiv.textContent = video.content || '';
@@ -5462,28 +5488,31 @@ function renderVideoCard(video) {
   contentDiv.addEventListener('click', openFullText);
 
   // בכרטיסי LIVE שם הערוץ מוצג ליד תג LIVE IPTV — לא חוזרים על אותו טקסט בתחתית | HYPER CORE TECH
-  if (video.content && !video.liveUrl) {
-    infoDiv.appendChild(contentDiv);
-    // בדיקת גלישת טקסט והוספת כפתור "עוד" לפתיחת חלונית טקסט מלאה | HYPER CORE TECH
-    setTimeout(() => {
-      try {
-        if (contentDiv.scrollHeight > (contentDiv.clientHeight + 2)) {
-          const moreBtn = document.createElement('button');
-          moreBtn.type = 'button';
-          moreBtn.className = 'videos-feed__more';
-          moreBtn.textContent = 'עוד';
-          moreBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            openFullText();
-          });
-          contentDiv.appendChild(moreBtn);
+  if (!video.liveUrl) {
+    infoDiv.appendChild(nameBtn);
+    if (video.content) {
+      infoDiv.appendChild(contentDiv);
+      // בדיקת גלישת טקסט והוספת כפתור "עוד" לפתיחת חלונית טקסט מלאה | HYPER CORE TECH
+      setTimeout(() => {
+        try {
+          if (contentDiv.scrollHeight > (contentDiv.clientHeight + 2)) {
+            const moreBtn = document.createElement('button');
+            moreBtn.type = 'button';
+            moreBtn.className = 'videos-feed__more';
+            moreBtn.textContent = 'עוד';
+            moreBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              openFullText();
+            });
+            contentDiv.appendChild(moreBtn);
 
-          // גם לחיצה על הטקסט עצמו תפתח את החלונית | HYPER CORE TECH
-          contentDiv.style.cursor = 'pointer';
-          contentDiv.addEventListener('click', openFullText, { once: false });
-        }
-      } catch (_) {}
-    }, 0);
+            // גם לחיצה על הטקסט עצמו תפתח את החלונית | HYPER CORE TECH
+            contentDiv.style.cursor = 'pointer';
+            contentDiv.addEventListener('click', openFullText, { once: false });
+          }
+        } catch (_) {}
+      }, 0);
+    }
   }
 
   article.appendChild(mediaDiv);

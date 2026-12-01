@@ -673,6 +673,14 @@
   top: auto;
 }
 
+/* מובייל: כתוביות מעל שם+תיאור כמו טיקטוק | HYPER CORE TECH */
+@media (max-width: 768px) {
+  .videos-feed__caption-line,
+  .videos-feed__caption-line[data-position="bottom"] {
+    bottom: max(118px, 20%);
+  }
+}
+
 .videos-feed__caption-line[data-cap-size="sm"] {
   --cap-font-size: clamp(14px, 3.4vw, 18px);
 }
