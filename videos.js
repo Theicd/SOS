@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.24-no-skip';
+const VIDEOS_CODE_VERSION = '2.6.25-scrub-time';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -5117,10 +5117,16 @@ function renderVideoCard(video) {
       return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
-    // תצוגת זמן - מרכז תחתון (בלי כפתורי דילוג ±5) | HYPER CORE TECH
+    // תצוגת זמן — נראית רק בזמן גרירת פס ההתקדמות | HYPER CORE TECH
     const timeDisplay = document.createElement('div');
     timeDisplay.className = 'video-time-display';
+    timeDisplay.setAttribute('aria-hidden', 'true');
     mediaDiv.appendChild(timeDisplay);
+
+    const setTimeDisplayScrubbing = (on) => {
+      timeDisplay.classList.toggle('is-scrubbing', !!on);
+      timeDisplay.setAttribute('aria-hidden', on ? 'false' : 'true');
+    };
     
     // עדכון פס התקדמות וזמן
     let progressTimeout = null;
@@ -5220,6 +5226,7 @@ function renderVideoCard(video) {
       isDragging = true;
       bindDragListeners();
       progressBar.classList.add('visible', 'dragging');
+      setTimeDisplayScrubbing(true);
       const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
       seekToPosition(clientX);
     };
@@ -5236,6 +5243,7 @@ function renderVideoCard(video) {
       if (!isDragging) return;
       isDragging = false;
       progressBar.classList.remove('dragging');
+      setTimeDisplayScrubbing(false);
       clearTimeout(progressTimeout);
       progressTimeout = setTimeout(() => {
         progressBar.classList.remove('visible');

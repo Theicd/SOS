@@ -1269,7 +1269,7 @@ html body .videos-feed__media button.video-skip-btn {
   bottom: 0;
 }
 
-/* תצוגת זמן - מרכז תחתון של הכרטיסייה | HYPER CORE TECH */
+/* תצוגת זמן — מוסתרת עד גרירת פס ההתקדמות | HYPER CORE TECH */
 .video-time-display {
   position: absolute;
   bottom: 20px;
@@ -1285,6 +1285,15 @@ html body .videos-feed__media button.video-skip-btn {
   border-radius: 16px;
   z-index: 100;
   pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.video-time-display.is-scrubbing,
+.videos-feed__media:has(.video-progress-bar.dragging) .video-time-display {
+  opacity: 1;
+  visibility: visible;
 }
 
 .videos-feed__media iframe {
