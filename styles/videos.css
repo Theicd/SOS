@@ -1164,64 +1164,24 @@ body.global-stop .videos-feed__media[data-media-type="file"] video[poster] {
   opacity: 1;
 }
 
-/* כפתורי דילוג - בצדדים ליד תצוגת הזמן בתחתית | HYPER CORE TECH */
-.video-skip-btn {
-  position: absolute;
-  bottom: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #fff;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-  pointer-events: auto !important;
-  z-index: 1200; /* הגבהה משמעותית במובייל מעל כל שכבות המדיה | HYPER CORE TECH */
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+/* כפתורי דילוג ±5 הוסרו מהנגן | HYPER CORE TECH */
+.video-skip-btn,
+.video-skip-indicator {
+  display: none !important;
+  pointer-events: none !important;
 }
 
 /* כפתור play overlay – להבטיח קליטת טאץ' במובייל | HYPER CORE TECH */
 .videos-feed__play-overlay {
   pointer-events: auto !important;
-  z-index: 1250 !important; /* מעל כפתורי דילוג | HYPER CORE TECH */
+  z-index: 1250 !important;
 }
 
 /* פס התקדמות צריך להישאר קליקבילי/מעל הווידאו במובייל | HYPER CORE TECH */
 .video-progress-bar,
 .video-progress-bar__fill {
   pointer-events: none; /* פס לא דורש קליק, רק שלא יחסום אחרים | HYPER CORE TECH */
-  z-index: 100; /* נמוך מהכפתורים כדי לא לחסום טאץ' | HYPER CORE TECH */
-}
-
-.video-skip-btn i {
-  font-size: 16px;
-}
-
-.video-skip-btn--left {
-  left: 16px;
-}
-
-.video-skip-btn--right {
-  right: 16px;
-}
-
-.video-skip-btn:hover {
-  background: rgba(0, 0, 0, 0.8);
-  border-color: rgba(255, 255, 255, 0.6);
-}
-
-.video-skip-btn:active {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(0.9);
+  z-index: 100;
 }
 
 /* פס התקדמות: קו דק חצי-שקוף צמוד לתפריט התחתון. העיגול רק בזמן גרירה | HYPER CORE TECH */
@@ -1313,66 +1273,6 @@ body.global-stop .videos-feed__media[data-media-type="file"] video[poster] {
   border-radius: 16px;
   z-index: 100;
   pointer-events: none;
-}
-
-/* אנימציית דילוג כמו נטפליקס - מספר + זמן במרכז המסך | HYPER CORE TECH */
-.video-skip-indicator {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px 30px;
-  background: rgba(0, 0, 0, 0.85);
-  border-radius: 16px;
-  pointer-events: none;
-  z-index: 10000;
-  opacity: 0;
-  transition: none;
-}
-
-.video-skip-indicator__seconds {
-  font-size: 48px;
-  font-weight: 700;
-  color: #fff;
-  line-height: 1;
-}
-
-.video-skip-indicator__time {
-  font-size: 16px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.video-skip-indicator.show {
-  animation: skipIndicatorPop 1s ease-out forwards;
-}
-
-@keyframes skipIndicatorPop {
-  0% {
-    transform: translate(-50%, -50%) scale(0.5);
-    opacity: 0;
-  }
-  15% {
-    transform: translate(-50%, -50%) scale(1.1);
-    opacity: 1;
-  }
-  30% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
-  80% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(0.9);
-    opacity: 0;
-  }
 }
 
 .videos-feed__media iframe {
@@ -1639,7 +1539,6 @@ body.videos-feed-mode-live-tv .videos-live-topbar {
 }
 
 .videos-feed__media[data-media-type="hls-live"] .video-progress-bar,
-.videos-feed__media[data-media-type="hls-live"] .video-skip-btn,
 .videos-feed__media[data-media-type="hls-live"] .video-time-display {
   display: none !important;
 }
@@ -6080,8 +5979,7 @@ body.videos-feed-mode-own-posts .videos-own-posts-back {
   /* ביטול transitions כבדים */
   .videos-feed__action,
   .videos-feed__avatar,
-  .videos-feed__name,
-  .video-skip-btn {
+  .videos-feed__name {
     transition: none !important;
   }
   
@@ -6554,8 +6452,7 @@ body.videos-feed-mode-own-posts .videos-own-posts-back {
   /* ביטול transitions כבדים */
   .videos-feed__action,
   .videos-feed__avatar,
-  .videos-feed__name,
-  .video-skip-btn {
+  .videos-feed__name {
     transition: none !important;
   }
   

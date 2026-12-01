@@ -1208,7 +1208,7 @@ function wireMediaControls(root = document) {
     // לחיצה על אזור המדיה תחליף בין ניגון להפסקה ידנית (ללא כפתור)
     mediaDiv.addEventListener('click', (event) => {
       // אם לחצו על כפתור ייעודי או דילוג או זמן, לא להפעיל את הטוגל
-      if (event.target.closest('[data-play-toggle]') || event.target.closest('.video-skip-btn') || event.target.closest('.video-time-display') || event.target.closest('.videos-live-fs-btn') || event.target.closest('.videos-live-fs-close') || event.target.closest('.videos-game-fs-btn') || event.target.closest('.videos-game-release-btn') || event.target.closest('.videos-game-fs-close') || event.target.closest('.videos-game-fs-edge') || event.target.closest('.videos-feed__game-scroll-shield') || event.target.closest('.videos-feed__game-scroll-lane') || event.target.closest('.videos-feed__game-stage') || event.target.closest('.videos-feed__game-iframe') || event.target.closest('[data-game-tap-zone]')) return;
+      if (event.target.closest('[data-play-toggle]') || event.target.closest('.video-time-display') || event.target.closest('.videos-live-fs-btn') || event.target.closest('.videos-live-fs-close') || event.target.closest('.videos-game-fs-btn') || event.target.closest('.videos-game-release-btn') || event.target.closest('.videos-game-fs-close') || event.target.closest('.videos-game-fs-edge') || event.target.closest('.videos-feed__game-scroll-shield') || event.target.closest('.videos-feed__game-scroll-lane') || event.target.closest('.videos-feed__game-stage') || event.target.closest('.videos-feed__game-iframe') || event.target.closest('[data-game-tap-zone]')) return;
       if (mediaDiv.dataset.state === 'playing') {
         pauseMedia(mediaDiv, { resetThumb: false, manual: true });
       } else {
@@ -5053,12 +5053,7 @@ function renderVideoCard(video) {
     playOverlay.style.display = 'none';
     centerPlayOverlayButton(playOverlay);
     mediaDiv.appendChild(playOverlay);
-    
-    // אינדיקטור דילוג במרכז המסך
-    const skipIndicator = document.createElement('div');
-    skipIndicator.className = 'video-skip-indicator';
-    mediaDiv.appendChild(skipIndicator);
-    
+
     // פס התקדמות כמו טיקטוק
     const progressBar = document.createElement('div');
     progressBar.className = 'video-progress-bar';
@@ -5070,7 +5065,7 @@ function renderVideoCard(video) {
     progressBar.appendChild(progressFill);
     progressBar.appendChild(progressThumb);
     mediaDiv.appendChild(progressBar);
-    
+
     // פורמט זמן mm:ss
     const formatTime = (sec) => {
       if (!isFinite(sec) || sec < 0) return '0:00';
@@ -5078,70 +5073,11 @@ function renderVideoCard(video) {
       const s = Math.floor(sec % 60);
       return `${m}:${s.toString().padStart(2, '0')}`;
     };
-    
-    // דילוג 5 שניות עם הודעה קופצת בסגנון נטפליקס | HYPER CORE TECH
-    const doSkip = (seconds) => {
-      console.log('[VIDEO] Skip:', seconds);
-      const current = isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
-      const duration = isFinite(videoEl.duration) ? videoEl.duration : null;
-      const target = current + seconds;
-      const newTime = duration ? Math.min(Math.max(0, target), duration) : Math.max(0, target);
-      if (typeof videoEl.fastSeek === 'function') {
-        try { videoEl.fastSeek(newTime); } catch (e) { videoEl.currentTime = newTime; }
-      } else {
-        videoEl.currentTime = newTime;
-      }
-      // אינדיקטור בסגנון נטפליקס - מספר שניות + זמן נוכחי | HYPER CORE TECH
-      const secondsText = seconds > 0 ? `+${seconds}` : `${seconds}`;
-      const timeText = formatTime(newTime);
-      skipIndicator.innerHTML = `
-        <span class="video-skip-indicator__seconds">${secondsText}</span>
-        <span class="video-skip-indicator__time">${timeText}</span>
-      `;
-      skipIndicator.classList.remove('show');
-      void skipIndicator.offsetWidth;
-      skipIndicator.classList.add('show');
-      updateProgress();
-    };
-    
-    // כפתורי דילוג - נצמדים למדיה עצמה כדי להישאר מיושרים לגבולות הווידאו | HYPER CORE TECH
-    const skipBackBtn = document.createElement('button');
-    skipBackBtn.type = 'button';
-    skipBackBtn.className = 'video-skip-btn video-skip-btn--left';
-    skipBackBtn.innerHTML = '<i class="fa-solid fa-backward"></i>';
-    skipBackBtn.setAttribute('aria-label', 'דילוג 5 שניות קדימה');
-    // תמיכה בטאץ' ולחיצה במובייל | HYPER CORE TECH
-    const handleSkipBack = (e) => { 
-      e.preventDefault(); 
-      e.stopPropagation();
-      doSkip(5); 
-    };
-    skipBackBtn.addEventListener('click', handleSkipBack);
-    skipBackBtn.addEventListener('touchend', handleSkipBack, { passive: false });
-    
-    // תצוגת זמן - מרכז תחתון
+
+    // תצוגת זמן - מרכז תחתון (בלי כפתורי דילוג ±5) | HYPER CORE TECH
     const timeDisplay = document.createElement('div');
     timeDisplay.className = 'video-time-display';
-    
-    // כפתור קדימה
-    const skipForwardBtn = document.createElement('button');
-    skipForwardBtn.type = 'button';
-    skipForwardBtn.className = 'video-skip-btn video-skip-btn--right';
-    skipForwardBtn.innerHTML = '<i class="fa-solid fa-forward"></i>';
-    skipForwardBtn.setAttribute('aria-label', 'דילוג 5 שניות אחורה');
-    // תמיכה בטאץ' ולחיצה במובייל | HYPER CORE TECH
-    const handleSkipForward = (e) => { 
-      e.preventDefault(); 
-      e.stopPropagation();
-      doSkip(-5); 
-    };
-    skipForwardBtn.addEventListener('click', handleSkipForward);
-    skipForwardBtn.addEventListener('touchend', handleSkipForward, { passive: false });
-    
-    // הוספה ל-mediaDiv כדי שמיקום הכפתורים יתיישר לגבולות הווידאו | HYPER CORE TECH
-    mediaDiv.appendChild(skipBackBtn);
     mediaDiv.appendChild(timeDisplay);
-    mediaDiv.appendChild(skipForwardBtn);
     
     // עדכון פס התקדמות וזמן
     let progressTimeout = null;
