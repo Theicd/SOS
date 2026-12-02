@@ -61,18 +61,8 @@
           if (pathWithoutQuery.match(/\.(png|jpe?g|gif|webp|avif)$/i)) {
             return `<div class="feed-media"><img src="${link}" alt="תמונה מצורפת"></div>`;
           }
-          let label = link;
-          try {
-            const parsed = new URL(link);
-            label = `${parsed.hostname}${parsed.pathname}` || link;
-          } catch (err) {
-            console.warn('External media link parsing failed', err);
-          }
-          if (label.length > 60) {
-            label = `${label.slice(0, 57)}...`;
-          }
-          const safeLabel = typeof App.escapeHtml === 'function' ? App.escapeHtml(label) : label;
-          return `<div class="feed-media feed-media--link"><a href="${link}" target="_blank" rel="noopener noreferrer">${safeLabel}</a></div>`;
+          // לא מציגים כרטיס לינק כחול ריק בתוך גריד הפוסטים | HYPER CORE TECH
+          return '';
         }
 
         return '';
@@ -234,13 +224,84 @@
     `;
   }
 
+  // סינון פוסטים לפיד הפרופיל: רק סרטונים ותמונות של הפיד (בלי ערוצי טלוויזיה/LIVE, משחקים או לינקים ריקים) | HYPER CORE TECH
+  function isVideoFeedPostEvent(event) {
+    if (!event || typeof event !== 'object') return false;
+    const content = String(event.content || '');
+    const tags = Array.isArray(event.tags) ? event.tags : [];
+
+    // שלילת ערוצי טלוויזיה / שידור חי / משחקים לפי תגיות | HYPER CORE TECH
+    const blockedTagKeys = new Set(['live', 'live-url', 'iptv', 'p2p-live', 'game', 'game-url', 'room']);
+    const blockedTagValues = new Set(['live', 'live-tv', 'iptv', 'p2p-live', 'game', 'games', 'tv-channel']);
+    for (let i = 0; i < tags.length; i++) {
+      const t = tags[i];
+      if (!Array.isArray(t) || !t.length) continue;
+      const k = String(t[0] || '').toLowerCase();
+      const v = String(t[1] || '').toLowerCase();
+      if (blockedTagKeys.has(k)) return false;
+      if (k === 't' && blockedTagValues.has(v)) return false;
+      if (k === 'url' && /\.m3u8(\?|$)/i.test(v)) return false;
+    }
+
+    // שלילת לינקי IPTV (.m3u8) או משחקי GitHub/Web embed | HYPER CORE TECH
+    if (/\.m3u8(\?|\s|$)/i.test(content)) return false;
+    if (/https?:\/\/[^\s]*github\.io\//i.test(content)) return false;
+
+    // איסוף כל הקישורים מתוכן הפוסט ומהתגיות | HYPER CORE TECH
+    const urls = [];
+    const lines = content.split(/\s+/);
+    for (let i = 0; i < lines.length; i++) {
+      const tok = lines[i].trim();
+      if (/^(https?:\/\/|data:image\/|data:video\/)/i.test(tok)) {
+        urls.push(tok);
+      }
+    }
+    let hasMediaHashTag = false;
+    for (let i = 0; i < tags.length; i++) {
+      const t = tags[i];
+      if (!Array.isArray(t) || t.length < 2) continue;
+      const k = String(t[0] || '').toLowerCase();
+      if (k === 'imeta') {
+        for (let j = 1; j < t.length; j++) {
+          const part = String(t[j] || '');
+          if (part.startsWith('url ')) urls.push(part.slice(4).trim());
+          if (/^m\s+(video|image)\//i.test(part)) hasMediaHashTag = true;
+        }
+      } else if ((k === 'url' || k === 'r') && /^https?:\/\//i.test(String(t[1] || ''))) {
+        urls.push(String(t[1]).trim());
+      } else if (k === 'm' && /^(video|image)\//i.test(String(t[1] || ''))) {
+        hasMediaHashTag = true;
+      } else if (k === 'x' && /^[a-f0-9]{64}$/i.test(String(t[1] || ''))) {
+        hasMediaHashTag = true;
+      }
+    }
+
+    const isNativeVideo = (u) => {
+      if (u.startsWith('data:video/')) return true;
+      const clean = u.split('?')[0].split('#')[0];
+      return /\.(mp4|webm|ogg|mov|m4v)$/i.test(clean);
+    };
+    const isNativeImage = (u) => {
+      if (u.startsWith('data:image/')) return true;
+      const clean = u.split('?')[0].split('#')[0];
+      return /\.(png|jpe?g|gif|webp|avif)$/i.test(clean);
+    };
+
+    for (let i = 0; i < urls.length; i++) {
+      if (isNativeVideo(urls[i]) || isNativeImage(urls[i])) return true;
+    }
+    return hasMediaHashTag && urls.length > 0;
+  }
+
   function renderProfilePosts(events, containerId = 'profileTimeline') {
     const container = ensureProfileContainer(containerId);
     if (!container) {
       return;
     }
     container.innerHTML = '';
-    const list = Array.isArray(events) ? events : [];
+    const isFeedPostsGrid = containerId === 'profileTimeline' || containerId === 'viewerTimeline';
+    const rawList = Array.isArray(events) ? events : [];
+    const list = isFeedPostsGrid ? rawList.filter(isVideoFeedPostEvent) : rawList;
     if (list.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'feed-post feed-post--empty';
@@ -541,4 +602,5 @@
   }
 
   App.renderProfilePosts = renderProfilePosts;
+  App.isVideoFeedPostEvent = isVideoFeedPostEvent;
 })(window);

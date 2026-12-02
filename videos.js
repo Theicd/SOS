@@ -10688,7 +10688,7 @@ function reopenPersonalProfilePanel() {
     if (typeof pauseAllFeedVideos === 'function') {
       pauseAllFeedVideos();
     }
-    profileFrame.src = './profile.html?embedded=1';
+    profileFrame.src = './profile.html?embedded=1&v=20261202prof4';
     profilePanel.hidden = false;
     return true;
   } catch (err) {
@@ -10717,7 +10717,7 @@ function reopenPublicProfilePanel(pubkey) {
     const publicFrame = document.getElementById('publicProfilePanelFrame');
     if (!publicPanel || !publicFrame) return false;
     const encoded = encodeURIComponent(key.toLowerCase());
-    publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20260803d`;
+    publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20261202prof4`;
     publicPanel.hidden = false;
     return true;
   } catch (err) {

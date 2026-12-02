@@ -715,14 +715,35 @@ body.profile-viewer-body .profile-shell {
   }
 }
 
-/* הסרה מוחלטת של כפתור ההכרויות מהתפריט (גובר על כל כלל אחר במובייל ובדסקטופ) | HYPER CORE TECH */
+/* הסרה מוחלטת של כפתור וכרטיסיית ההכרויות מהפרופיל האישי (מובייל + דסקטופ) | HYPER CORE TECH */
 html body #profileCoverDatingBtn,
 html body .profile-cover__chip--dating,
 html body .profile-body #profileCoverDatingBtn,
 html body .profile-body .profile-cover__chip--dating,
 html body #profileDatingHeartButton,
-html body .profile-dating-heart {
+html body .profile-dating-heart,
+html body #profileDatingCard,
+html body [data-profile-panel="dating"],
+html body #datingToggleTop {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
+}
+
+/* מניעת חצי גלילה מיותרים בתוך באנר ראש הפרופיל | HYPER CORE TECH */
+.profile-body .profile-cover__banner,
+.profile-viewer-body .profile-cover__banner,
+.profile-body .profile-cover__inner,
+.profile-viewer-body .profile-cover__inner {
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.profile-body .profile-cover__banner::-webkit-scrollbar,
+.profile-viewer-body .profile-cover__banner::-webkit-scrollbar,
+.profile-body .profile-cover__inner::-webkit-scrollbar,
+.profile-viewer-body .profile-cover__inner::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
