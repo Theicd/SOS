@@ -394,9 +394,9 @@ body.profile-viewer-body .profile-shell {
   font-size: 13px !important;
 }
 
-/* גריד סרטונים מאוזן בדסקטופ | HYPER CORE TECH */
-.profile-body .profile-timeline__list,
-.profile-viewer-body .profile-timeline__list {
+/* גריד סרטונים מאוזן בדסקטופ — רק לרשימת הפוסטים, לא ל"תגובות שהגבנו" | HYPER CORE TECH */
+.profile-body #profileTimeline.profile-timeline__list,
+.profile-viewer-body #viewerTimeline.profile-timeline__list {
   display: grid !important;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important;
   gap: 12px !important;
@@ -405,12 +405,34 @@ body.profile-viewer-body .profile-shell {
   list-style: none !important;
 }
 
-.profile-body .profile-timeline__list > *,
-.profile-viewer-body .profile-timeline__list > * {
+.profile-body #profileTimeline.profile-timeline__list > *,
+.profile-viewer-body #viewerTimeline.profile-timeline__list > * {
   border-radius: 12px !important;
   overflow: hidden !important;
   background: #0c0f17 !important;
   border: 1px solid var(--sos-prof-border) !important;
+}
+
+/* תגובות שהגבנו — תמיד עמודה אחת רחבה ומסודרת (דסקטופ + מובייל) | HYPER CORE TECH */
+.profile-body #profileTimelineComments.profile-timeline__list:not([hidden]) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 0 !important;
+  margin: 12px 0 0 !important;
+  list-style: none !important;
+  width: 100% !important;
+}
+
+.profile-body #profileTimelineComments.profile-timeline__list > * {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  border-radius: 14px !important;
+  background: var(--sos-prof-surface-2) !important;
+  border: 1px solid var(--sos-prof-border) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 
 /* כרטיסי סטטיסטיקה בתוך נתוני פעילות */
@@ -659,18 +681,30 @@ body.profile-viewer-body .profile-shell {
     display: none !important;
   }
 
-  /* גריד 3 עמודות צמוד בסגנון טיקטוק | HYPER CORE TECH */
-  .profile-body .profile-timeline__list,
-  .profile-viewer-body .profile-timeline__list {
+  /* גריד 3 עמודות צמוד בסגנון טיקטוק — רק לפוסטים, לא ל"תגובות שהגבנו" | HYPER CORE TECH */
+  .profile-body #profileTimeline.profile-timeline__list,
+  .profile-viewer-body #viewerTimeline.profile-timeline__list {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 2px !important;
   }
 
-  .profile-body .profile-timeline__list > *,
-  .profile-viewer-body .profile-timeline__list > * {
+  .profile-body #profileTimeline.profile-timeline__list > *,
+  .profile-viewer-body #viewerTimeline.profile-timeline__list > * {
     border-radius: 0 !important;
     border: 0 !important;
+  }
+
+  .profile-body #profileTimelineComments.profile-timeline__list:not([hidden]) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .profile-body #profileTimelineComments.profile-timeline__list > * {
+    width: 100% !important;
+    border-radius: 12px !important;
+    border: 1px solid var(--sos-prof-border) !important;
   }
 
   .profile-body .profile-card,
@@ -679,4 +713,16 @@ body.profile-viewer-body .profile-shell {
     border-radius: 16px !important;
     padding: 16px !important;
   }
+}
+
+/* הסרה מוחלטת של כפתור ההכרויות מהתפריט (גובר על כל כלל אחר במובייל ובדסקטופ) | HYPER CORE TECH */
+html body #profileCoverDatingBtn,
+html body .profile-cover__chip--dating,
+html body .profile-body #profileCoverDatingBtn,
+html body .profile-body .profile-cover__chip--dating,
+html body #profileDatingHeartButton,
+html body .profile-dating-heart {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
