@@ -6644,6 +6644,38 @@ body.videos-share-sheet-open {
   flex-shrink: 0;
 }
 
+/* דסקטופ: כרטיסיית שיתוף ממורכזת בחלק השמאלי של הווידאו (מחוץ לתפריט הימני) | HYPER CORE TECH */
+@media (min-width: 769px) {
+  .videos-share-sheet {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    padding-right: calc(var(--videos-desktop-nav-width, 220px) + 24px);
+    box-sizing: border-box;
+  }
+
+  .videos-share-sheet__panel {
+    max-width: 460px;
+    max-height: min(82vh, 560px);
+    border-radius: 20px;
+    border-bottom: 1px solid rgba(34, 211, 238, 0.22);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    padding-bottom: 16px;
+    transform: scale(0.96) translateY(8px);
+    opacity: 0;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+
+  .videos-share-sheet.is-open .videos-share-sheet__panel {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+
+  .videos-share-sheet__handle {
+    display: none;
+  }
+}
+
 .videos-share-sheet__header {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
