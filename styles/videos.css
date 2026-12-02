@@ -3455,18 +3455,23 @@ body.global-stop .videos-feed__play-overlay {
     padding-bottom: 0;
   }
 
-  /* יישור שם+תיאור לצמוד לתחתית הווידאו בדסקטופ כמו טיקטוק | HYPER CORE TECH */
+  /* יישור שם+תיאור לצמוד לפינה הימנית-תחתונה של הווידאו בדסקטופ כמו טיקטוק | HYPER CORE TECH */
   .videos-feed__info {
-    left: 50%;
+    /* עמודת הפעולות משמאל תופסת ~72px (60px + 20px gap - 8px margin), לכן מרכז המדיה הוא 50% + 36px | HYPER CORE TECH */
+    left: calc(50% + 36px);
     right: auto;
     transform: translateX(-50%);
-    width: auto;
+    width: min(
+      var(--desktop-media-max-w, 70vw),
+      calc(var(--desktop-media-max-h, calc(100vh - 40px)) * var(--video-ar, 0.5625))
+    );
     max-width: min(
       var(--desktop-media-max-w, 70vw),
       calc(var(--desktop-media-max-h, calc(100vh - 40px)) * var(--video-ar, 0.5625))
     );
-    min-width: 300px;
-    padding: 8px 16px 20px;
+    min-width: 280px;
+    box-sizing: border-box;
+    padding: 8px 18px 20px;
     text-align: right;
     direction: rtl;
     display: flex;
@@ -3475,7 +3480,7 @@ body.global-stop .videos-feed__play-overlay {
     align-items: flex-start;
     gap: 6px;
     pointer-events: none;
-    bottom: 28px;
+    bottom: 24px;
   }
 
   .videos-feed__info > .videos-feed__name,

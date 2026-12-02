@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261201text1'; // Description opens as comments-style bottom sheet
+  const CACHE_NAME = 'sos-cache-v20261202desk1'; // Align desktop username/description to right of video and raise captions
   const PRECACHE_URLS = [
     './',
     './videos.html',

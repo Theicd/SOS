@@ -636,7 +636,7 @@
   position: absolute;
   left: 8%;
   right: 8%;
-  bottom: 14%;
+  bottom: max(124px, 18%);
   top: auto;
   z-index: 6;
   text-align: center;
@@ -669,7 +669,7 @@
 }
 
 .videos-feed__caption-line[data-position="bottom"] {
-  bottom: 14%;
+  bottom: max(124px, 18%);
   top: auto;
 }
 
