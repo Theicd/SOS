@@ -9335,6 +9335,22 @@ async function loadVideos() {
   console.log('[videos] loadVideos: video events found', { count: videoEvents.length });
   
   // חלק מיזוג מטמון (videos.js) – מיזוג פוסטים חדשים עם קיימים במקום החלפה מלאה | HYPER CORE TECH
+  const existingById = new Map(state.videos.map(v => [v.id, v]));
+  videoEvents.forEach((fresh) => {
+    const existing = existingById.get(fresh.id);
+    if (!existing) return;
+    if (!existing.captions && fresh.captions) {
+      existing.captions = fresh.captions;
+      if (selectors.stream && window.SosCaptionsFeed && typeof window.SosCaptionsFeed.attach === 'function') {
+        const card = selectors.stream.querySelector(`.videos-feed__card[data-event-id="${fresh.id}"]`);
+        const mediaDiv = card && card.querySelector('.videos-feed__media');
+        const videoEl = mediaDiv && mediaDiv.querySelector('video');
+        if (mediaDiv && videoEl) {
+          window.SosCaptionsFeed.attach(mediaDiv, videoEl, fresh.captions);
+        }
+      }
+    }
+  });
   const existingIds = new Set(state.videos.map(v => v.id));
   const newVideos = videoEvents.filter(v => !existingIds.has(v.id));
   

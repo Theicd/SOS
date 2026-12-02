@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261202prof5'; // Exclude games/live from own-posts feed and prune dead 404 profile tiles
+  const CACHE_NAME = 'sos-cache-v20261202cap10'; // Hydrate captions onto cached desktop feed cards when relay events arrive
   const PRECACHE_URLS = [
     './',
     './videos.html',
