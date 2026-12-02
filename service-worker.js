@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261202prof2'; // Remove dating chip and restore mobile corner half-circle avatar
+  const CACHE_NAME = 'sos-cache-v20261202prof3'; // Single-column profile replies, iframe cache bust, hide dating chip
   const PRECACHE_URLS = [
     './',
     './videos.html',
