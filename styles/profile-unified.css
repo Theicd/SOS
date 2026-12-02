@@ -1,0 +1,658 @@
+/* חלק עיצוב מאוחד לפרופיל אישי וציבורי (profile-unified.css) – דסקטופ ומובייל | HYPER CORE TECH */
+:root {
+  --sos-prof-bg: #080a0f;
+  --sos-prof-surface: #10141f;
+  --sos-prof-surface-2: #161b29;
+  --sos-prof-border: rgba(255, 255, 255, 0.08);
+  --sos-prof-border-strong: rgba(255, 255, 255, 0.14);
+  --sos-prof-text: #f8fafc;
+  --sos-prof-muted: rgba(226, 232, 240, 0.68);
+  --sos-prof-accent: #fe2c55;
+  --sos-prof-accent-hover: #ff4268;
+  --sos-prof-teal: #25f4ee;
+}
+
+html,
+body.profile-body,
+body.profile-viewer-body,
+body:has(.profile-shell) {
+  background: var(--sos-prof-bg) !important;
+  color: var(--sos-prof-text) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+/* הסתרת אלמנטים מיותרים מתוך iframe (למנוע תפריטים כפולים) | HYPER CORE TECH */
+body:has(.profile-shell) .top-bar,
+body:has(.profile-shell) .primary-nav,
+body:has(.profile-shell) #connection-status {
+  display: none !important;
+}
+
+/* כפתור לב צף ישן — כבר קיים בתוך הפעולות/טאבים | HYPER CORE TECH */
+.profile-dating-heart {
+  display: none !important;
+}
+
+/* מעטפת ראשית מאוחדת — ממורכזת ומאוזנת בתוך החלק השמאלי בדסקטופ | HYPER CORE TECH */
+body.profile-body .profile-shell,
+body.profile-viewer-body .profile-shell {
+  width: 100% !important;
+  max-width: 1080px !important;
+  margin: 0 auto !important;
+  padding: 28px 32px 56px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 24px !important;
+  background: transparent !important;
+  min-height: 100dvh !important;
+}
+
+/* =========================================================
+   ראש פרופיל (Header) — אחיד לאישי ולציבורי
+========================================================= */
+.profile-body .profile-cover,
+.profile-viewer-body .profile-cover {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.profile-body .profile-cover__banner,
+.profile-viewer-body .profile-cover__banner {
+  position: relative !important;
+  min-height: 0 !important;
+  height: auto !important;
+  border-radius: 22px !important;
+  background:
+    radial-gradient(120% 100% at 85% 0%, rgba(254, 44, 85, 0.14) 0%, transparent 55%),
+    radial-gradient(90% 90% at 10% 100%, rgba(37, 244, 238, 0.1) 0%, transparent 55%),
+    var(--sos-prof-surface) !important;
+  border: 1px solid var(--sos-prof-border) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden !important;
+}
+
+/* תמונת רקע עדינה אם הוגדרה */
+.profile-body .profile-cover__banner-image,
+.profile-viewer-body .profile-cover__banner-image {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  opacity: 0.24 !important;
+  filter: blur(10px) saturate(1.15) !important;
+  transform: scale(1.06) !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+.profile-body .profile-cover__banner::after,
+.profile-viewer-body .profile-cover__banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 10, 15, 0.25) 0%, rgba(8, 10, 15, 0.72) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.profile-body .profile-cover__inner,
+.profile-viewer-body .profile-cover__inner {
+  position: relative !important;
+  z-index: 2 !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  column-gap: 24px !important;
+  row-gap: 18px !important;
+  align-items: center !important;
+  padding: 28px 32px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+}
+
+/* אווטאר עגול מלא — לא נחתך בפינה | HYPER CORE TECH */
+.profile-body .profile-cover__avatar,
+.profile-viewer-body .profile-cover__avatar {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  inset: auto !important;
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  width: 104px !important;
+  height: 104px !important;
+  min-width: 104px !important;
+  border-radius: 50% !important;
+  border: 2.5px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important;
+  background: linear-gradient(135deg, #1e293b, #0f172a) !important;
+  color: #fff !important;
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: 2 !important;
+}
+
+.profile-body .profile-cover__avatar img,
+.profile-viewer-body .profile-cover__avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  display: block !important;
+}
+
+.profile-body .profile-cover__info-block,
+.profile-viewer-body .profile-cover__info-block {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: right !important;
+  min-width: 0 !important;
+}
+
+.profile-body .profile-cover__info-center,
+.profile-viewer-body .profile-cover__info-center {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: right !important;
+  max-width: 100% !important;
+}
+
+.profile-body .profile-cover__name,
+.profile-viewer-body .profile-cover__name {
+  margin: 0 !important;
+  font-size: 26px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+  color: var(--sos-prof-text) !important;
+  text-shadow: none !important;
+}
+
+.profile-body .profile-cover__bio,
+.profile-viewer-body .profile-cover__bio {
+  margin: 0 !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  color: var(--sos-prof-muted) !important;
+  max-width: 560px !important;
+}
+
+/* שורת סטטיסטיקה אחת מאוזנת — עוקבים · נעקבים · לייקים | HYPER CORE TECH */
+.profile-body .profile-cover__stats-row,
+.profile-viewer-body .profile-cover__stats-row {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 20px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+}
+
+.profile-body .profile-cover__stat-box,
+.profile-viewer-body .profile-cover__stat-box {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 6px !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--sos-prof-text) !important;
+}
+
+.profile-body .profile-cover__stat-box--clickable:hover .profile-cover__stat-value {
+  color: var(--sos-prof-accent) !important;
+}
+
+.profile-body .profile-cover__stat-value,
+.profile-viewer-body .profile-cover__stat-value {
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  color: var(--sos-prof-text) !important;
+}
+
+.profile-body .profile-cover__stat-label,
+.profile-viewer-body .profile-cover__stat-label {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--sos-prof-muted) !important;
+}
+
+/* שורת פעולות אחידה | HYPER CORE TECH */
+.profile-body .profile-cover__actions,
+.profile-viewer-body .profile-cover__actions {
+  position: static !important;
+  inset: auto !important;
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.profile-body .profile-cover__chip,
+.profile-viewer-body .profile-cover__actions .profile-primary-button,
+.profile-viewer-body .profile-cover__actions .profile-secondary-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 18px !important;
+  border-radius: 10px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+/* כפתור ראשי (עריכת פרופיל / עקוב) */
+.profile-body .profile-cover__chip--edit,
+.profile-viewer-body .profile-cover__actions .profile-primary-button {
+  background: var(--sos-prof-accent) !important;
+  border: 1px solid var(--sos-prof-accent) !important;
+  color: #fff !important;
+}
+
+.profile-body .profile-cover__chip--edit:hover,
+.profile-viewer-body .profile-cover__actions .profile-primary-button:hover {
+  background: var(--sos-prof-accent-hover) !important;
+  border-color: var(--sos-prof-accent-hover) !important;
+}
+
+.profile-viewer-body .profile-follow__button.is-following {
+  background: rgba(34, 197, 94, 0.18) !important;
+  border: 1px solid rgba(34, 197, 94, 0.45) !important;
+  color: #86efac !important;
+}
+
+/* כפתורים משניים */
+.profile-body .profile-cover__chip:not(.profile-cover__chip--edit),
+.profile-viewer-body .profile-cover__actions .profile-secondary-button {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--sos-prof-border-strong) !important;
+  color: var(--sos-prof-text) !important;
+}
+
+.profile-body .profile-cover__chip:not(.profile-cover__chip--edit):hover,
+.profile-viewer-body .profile-cover__actions .profile-secondary-button:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* =========================================================
+   תוכן ראשי — דסקטופ מאוזן (פוסטים רחבים + עמודת מידע 320px)
+========================================================= */
+.profile-body .profile-main,
+.profile-viewer-body .profile-main {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: 310px minmax(0, 1fr) !important;
+  gap: 24px !important;
+  align-items: start !important;
+}
+
+.profile-body .profile-sidebar,
+.profile-viewer-body .profile-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  min-width: 0 !important;
+}
+
+.profile-body .profile-card,
+.profile-viewer-body .profile-card,
+.profile-body .profile-timeline,
+.profile-viewer-body .profile-timeline {
+  background: var(--sos-prof-surface) !important;
+  border: 1px solid var(--sos-prof-border) !important;
+  border-radius: 18px !important;
+  padding: 20px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3) !important;
+  box-sizing: border-box !important;
+}
+
+.profile-body .profile-card__title,
+.profile-viewer-body .profile-card__title,
+.profile-body .profile-timeline__title,
+.profile-viewer-body .profile-timeline__title {
+  margin: 0 0 14px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--sos-prof-text) !important;
+}
+
+.profile-body .profile-timeline__header,
+.profile-viewer-body .profile-timeline__header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 0 14px !important;
+  margin: 0 0 16px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--sos-prof-border) !important;
+  border-radius: 0 !important;
+}
+
+.profile-body .profile-timeline__title,
+.profile-viewer-body .profile-timeline__title {
+  margin: 0 !important;
+}
+
+.profile-body .profile-timeline__header .profile-secondary-button,
+.profile-viewer-body .profile-timeline__header .profile-secondary-button {
+  height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 9px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--sos-prof-border-strong) !important;
+  color: var(--sos-prof-text) !important;
+  font-size: 13px !important;
+}
+
+/* גריד סרטונים מאוזן בדסקטופ | HYPER CORE TECH */
+.profile-body .profile-timeline__list,
+.profile-viewer-body .profile-timeline__list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important;
+  gap: 12px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  list-style: none !important;
+}
+
+.profile-body .profile-timeline__list > *,
+.profile-viewer-body .profile-timeline__list > * {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: #0c0f17 !important;
+  border: 1px solid var(--sos-prof-border) !important;
+}
+
+/* כרטיסי סטטיסטיקה בתוך נתוני פעילות */
+.profile-activity__summary-item {
+  background: var(--sos-prof-surface-2) !important;
+  border: 1px solid var(--sos-prof-border) !important;
+  border-radius: 12px !important;
+}
+
+.profile-activity__period {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--sos-prof-border) !important;
+  color: var(--sos-prof-muted) !important;
+  border-radius: 8px !important;
+}
+
+.profile-activity__period.is-active {
+  background: var(--sos-prof-accent) !important;
+  border-color: var(--sos-prof-accent) !important;
+  color: #fff !important;
+}
+
+/* מסכי ביניים בדסקטופ צר */
+@media (max-width: 1120px) and (min-width: 769px) {
+  body.profile-body .profile-shell,
+  body.profile-viewer-body .profile-shell {
+    padding: 20px 20px 44px !important;
+  }
+
+  .profile-body .profile-main,
+  .profile-viewer-body .profile-main {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* =========================================================
+   מובייל — עיצוב נקי בסגנון TikTok, כיסוי מלא מלמעלה
+========================================================= */
+@media (max-width: 768px) {
+  body.profile-body .profile-shell,
+  body.profile-viewer-body .profile-shell {
+    max-width: 100% !important;
+    padding: calc(16px + var(--safe-top, env(safe-area-inset-top, 0px))) 0 24px !important;
+    gap: 0 !important;
+  }
+
+  .profile-body .profile-cover__banner,
+  .profile-viewer-body .profile-cover__banner {
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--sos-prof-border) !important;
+    box-shadow: none !important;
+    background:
+      radial-gradient(110% 80% at 50% 0%, rgba(254, 44, 85, 0.14) 0%, transparent 65%),
+      var(--sos-prof-bg) !important;
+  }
+
+  .profile-body .profile-cover__inner,
+  .profile-viewer-body .profile-cover__inner {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    padding: 12px 16px 18px !important;
+    gap: 12px !important;
+  }
+
+  .profile-body .profile-cover__avatar,
+  .profile-viewer-body .profile-cover__avatar {
+    width: 88px !important;
+    height: 88px !important;
+    min-width: 88px !important;
+    font-size: 28px !important;
+    border: 2.5px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .profile-body .profile-cover__info-block,
+  .profile-viewer-body .profile-cover__info-block {
+    width: 100% !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 12px !important;
+  }
+
+  .profile-body .profile-cover__info-center,
+  .profile-viewer-body .profile-cover__info-center {
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .profile-body .profile-cover__name,
+  .profile-viewer-body .profile-cover__name {
+    font-size: 20px !important;
+  }
+
+  .profile-body .profile-cover__bio,
+  .profile-viewer-body .profile-cover__bio {
+    font-size: 13px !important;
+    text-align: center !important;
+    max-width: 310px !important;
+  }
+
+  /* 3 עמודות שוות בשורה אחת — לעולם לא 2+1 | HYPER CORE TECH */
+  .profile-body .profile-cover__stats-row,
+  .profile-viewer-body .profile-cover__stats-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    max-width: 300px !important;
+    gap: 8px !important;
+    margin: 2px auto 0 !important;
+  }
+
+  .profile-body .profile-cover__stat-box,
+  .profile-viewer-body .profile-cover__stat-box {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    padding: 4px 2px !important;
+  }
+
+  .profile-body .profile-cover__stat-value,
+  .profile-viewer-body .profile-cover__stat-value {
+    font-size: 17px !important;
+  }
+
+  .profile-body .profile-cover__stat-label,
+  .profile-viewer-body .profile-cover__stat-label {
+    font-size: 12px !important;
+  }
+
+  /* כפתורי פעולה ממורכזים בשורה נקייה | HYPER CORE TECH */
+  .profile-body .profile-cover__actions,
+  .profile-viewer-body .profile-cover__actions {
+    width: 100% !important;
+    max-width: 340px !important;
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin-top: 2px !important;
+  }
+
+  .profile-body .profile-cover__chip,
+  .profile-viewer-body .profile-cover__actions .profile-primary-button,
+  .profile-viewer-body .profile-cover__actions .profile-secondary-button {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
+    border-radius: 10px !important;
+  }
+
+  .profile-viewer-body .profile-cover__actions .profile-primary-button,
+  .profile-viewer-body .profile-cover__actions .profile-secondary-button {
+    flex: 1 1 0 !important;
+  }
+
+  /* שורת טאבים תחתית נקייה מתחת לראש הפרופיל (פוסטים / אודות / סטטיסטיקות) | HYPER CORE TECH */
+  .profile-body .profile-mobile-tabs,
+  .profile-viewer-body .profile-mobile-tabs {
+    display: flex !important;
+    width: 100% !important;
+    background: var(--sos-prof-bg) !important;
+    border-bottom: 1px solid var(--sos-prof-border) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+  }
+
+  .profile-body .profile-mobile-tab,
+  .profile-viewer-body .profile-mobile-tab {
+    flex: 1 1 0 !important;
+    height: 44px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--sos-prof-muted) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    position: relative !important;
+    box-shadow: none !important;
+  }
+
+  .profile-body .profile-mobile-tab.is-active,
+  .profile-viewer-body .profile-mobile-tab.is-active {
+    color: var(--sos-prof-text) !important;
+    background: transparent !important;
+  }
+
+  .profile-body .profile-mobile-tab.is-active::after,
+  .profile-viewer-body .profile-mobile-tab.is-active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 22%;
+    right: 22%;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--sos-prof-text);
+  }
+
+  /* תוכן במובייל */
+  .profile-body .profile-main,
+  .profile-viewer-body .profile-main {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    padding: 0 !important;
+  }
+
+  .profile-body .profile-timeline,
+  .profile-viewer-body .profile-timeline {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 0 0 !important;
+  }
+
+  .profile-body .profile-timeline__header,
+  .profile-viewer-body .profile-timeline__header {
+    display: none !important;
+  }
+
+  /* גריד 3 עמודות צמוד בסגנון טיקטוק | HYPER CORE TECH */
+  .profile-body .profile-timeline__list,
+  .profile-viewer-body .profile-timeline__list {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+
+  .profile-body .profile-timeline__list > *,
+  .profile-viewer-body .profile-timeline__list > * {
+    border-radius: 0 !important;
+    border: 0 !important;
+  }
+
+  .profile-body .profile-card,
+  .profile-viewer-body .profile-card {
+    margin: 12px !important;
+    border-radius: 16px !important;
+    padding: 16px !important;
+  }
+}
