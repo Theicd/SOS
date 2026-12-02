@@ -331,7 +331,47 @@
     wireComments(container);
     tidyCounters(container);
     wireP2PVideos(container);
+    if (isFeedPostsGrid) {
+      pruneUnplayableGridTiles(container);
+    }
     App.enhanceYouTubePlayers?.(container);
+  }
+
+  // הסתרת אריחים מתים (404 / וידאו או תמונה שלא נטענים) בגריד הפוסטים של הפרופיל | HYPER CORE TECH
+  function pruneUnplayableGridTiles(container) {
+    if (!container) return;
+    const dropTile = (el) => {
+      const li = el && el.closest ? el.closest('li') : null;
+      if (!li || !li.parentNode) return;
+      li.remove();
+      if (!container.querySelector('li:not(.feed-post--empty)')) {
+        const empty = document.createElement('li');
+        empty.className = 'feed-post feed-post--empty';
+        empty.textContent = 'לא נמצאו פוסטים לצפייה.';
+        container.appendChild(empty);
+      }
+    };
+
+    container.querySelectorAll('li').forEach((li) => {
+      const hasMedia = li.querySelector('.feed-media video, .feed-media img');
+      if (!hasMedia) {
+        dropTile(li);
+        return;
+      }
+      const video = li.querySelector('.feed-media video');
+      if (video) {
+        video.addEventListener('error', () => {
+          // אם גם P2P כבר סיים או שאין שדרוג ממתין — מסירים את האריח המת | HYPER CORE TECH
+          if (!video.dataset.p2pTrying) {
+            dropTile(video);
+          }
+        });
+      }
+      const img = li.querySelector('.feed-media img');
+      if (img) {
+        img.addEventListener('error', () => dropTile(img), { once: true });
+      }
+    });
   }
 
   function wireShowMore(root) {

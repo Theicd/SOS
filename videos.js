@@ -10688,7 +10688,7 @@ function reopenPersonalProfilePanel() {
     if (typeof pauseAllFeedVideos === 'function') {
       pauseAllFeedVideos();
     }
-    profileFrame.src = './profile.html?embedded=1&v=20261202prof4';
+    profileFrame.src = './profile.html?embedded=1&v=20261202prof5';
     profilePanel.hidden = false;
     return true;
   } catch (err) {
@@ -10717,7 +10717,7 @@ function reopenPublicProfilePanel(pubkey) {
     const publicFrame = document.getElementById('publicProfilePanelFrame');
     if (!publicPanel || !publicFrame) return false;
     const encoded = encodeURIComponent(key.toLowerCase());
-    publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20261202prof4`;
+    publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20261202prof5`;
     publicPanel.hidden = false;
     return true;
   } catch (err) {
@@ -10774,7 +10774,9 @@ function buildOwnPostsVideosFromEvents(events) {
   (Array.isArray(events) ? events : []).forEach((event) => {
     if (!event || !event.id || seen.has(event.id)) return;
     const video = parseEventToVideoItem(event, currentApp);
-    if (!video) return;
+    // רק סרטונים ותמונות של הפיד הראשי — בלי משחקים, בלי ערוצי טלוויזיה ובלי מדיה מתה | HYPER CORE TECH
+    if (!video || !isGeneralFeedVideo(video)) return;
+    if (typeof isMediaUnavailable === 'function' && isMediaUnavailable(video)) return;
     seen.add(video.id);
     list.push(video);
   });
