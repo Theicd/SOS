@@ -25,10 +25,12 @@ body:has(.profile-shell) {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
-/* הסתרת אלמנטים מיותרים מתוך iframe (למנוע תפריטים כפולים) | HYPER CORE TECH */
+/* הסתרת אלמנטים מיותרים מתוך iframe (למנוע תפריטים כפולים) + הסרת כפתור הכרויות | HYPER CORE TECH */
 body:has(.profile-shell) .top-bar,
 body:has(.profile-shell) .primary-nav,
-body:has(.profile-shell) #connection-status {
+body:has(.profile-shell) #connection-status,
+#profileCoverDatingBtn,
+.profile-cover__chip--dating {
   display: none !important;
 }
 
@@ -468,48 +470,70 @@ body.profile-viewer-body .profile-shell {
 
   .profile-body .profile-cover__inner,
   .profile-viewer-body .profile-cover__inner {
+    position: relative !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: center !important;
-    text-align: center !important;
-    padding: 12px 16px 18px !important;
-    gap: 12px !important;
+    align-items: stretch !important;
+    text-align: right !important;
+    padding: 16px 14px 16px !important;
+    gap: 14px !important;
   }
 
+  /* אווטאר רבע־עיגול צמוד לפינה הימנית העליונה כמו בעיצוב המקורי | HYPER CORE TECH */
   .profile-body .profile-cover__avatar,
   .profile-viewer-body .profile-cover__avatar {
-    width: 88px !important;
-    height: 88px !important;
-    min-width: 88px !important;
-    font-size: 28px !important;
-    border: 2.5px solid rgba(255, 255, 255, 0.22) !important;
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    inset-inline-start: 0 !important;
+    left: auto !important;
+    width: 112px !important;
+    height: 112px !important;
+    min-width: 112px !important;
+    border-radius: 0 0 0 100% !important;
+    border: 0 !important;
+    border-left: 2px solid rgba(255, 255, 255, 0.22) !important;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.22) !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+    font-size: 28px !important;
+    z-index: 3 !important;
+  }
+
+  .profile-body .profile-cover__avatar img,
+  .profile-viewer-body .profile-cover__avatar img {
+    border-radius: 0 0 0 100% !important;
   }
 
   .profile-body .profile-cover__info-block,
   .profile-viewer-body .profile-cover__info-block {
     width: 100% !important;
-    align-items: center !important;
-    text-align: center !important;
-    gap: 12px !important;
+    align-items: stretch !important;
+    text-align: right !important;
+    gap: 14px !important;
   }
 
+  /* שם המשתמש והתיאור משמאל לאווטאר שבפינה הימנית | HYPER CORE TECH */
   .profile-body .profile-cover__info-center,
   .profile-viewer-body .profile-cover__info-center {
-    align-items: center !important;
-    text-align: center !important;
+    align-items: flex-start !important;
+    text-align: right !important;
+    padding-inline-start: 112px !important;
+    min-height: 92px !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
   }
 
   .profile-body .profile-cover__name,
   .profile-viewer-body .profile-cover__name {
-    font-size: 20px !important;
+    font-size: 21px !important;
+    text-align: right !important;
   }
 
   .profile-body .profile-cover__bio,
   .profile-viewer-body .profile-cover__bio {
     font-size: 13px !important;
-    text-align: center !important;
-    max-width: 310px !important;
+    text-align: right !important;
+    max-width: 100% !important;
   }
 
   /* 3 עמודות שוות בשורה אחת — לעולם לא 2+1 | HYPER CORE TECH */
@@ -518,7 +542,7 @@ body.profile-viewer-body .profile-shell {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     width: 100% !important;
-    max-width: 300px !important;
+    max-width: 320px !important;
     gap: 8px !important;
     margin: 2px auto 0 !important;
   }
