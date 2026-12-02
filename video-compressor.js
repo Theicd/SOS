@@ -832,6 +832,44 @@
         nativeShell,
       });
 
+      // חלק SOS Squash (video-compressor.js) – מנוע WebCodecs מהיר בהאצת חומרה עם מדיניות TikTok-like | HYPER CORE TECH
+      if (window.SosSquash && typeof window.SosSquash.compressVideo === 'function') {
+        try {
+          const sq = await window.SosSquash.compressVideo(normalized, onProgress);
+          if (sq && sq.blob && sq.blob.size > 0) {
+            const hash = await calculateHash(sq.blob);
+            const ratio = normalized.size > 0
+              ? ((1 - sq.blob.size / normalized.size) * 100).toFixed(1)
+              : '0.0';
+            const method = sq.skipped
+              ? 'squash-passthrough'
+              : (sq.keptOriginal ? 'squash-kept-original' : 'squash-webcodecs');
+            console.log('[COMPRESS] SOS Squash done:', {
+              method,
+              reason: sq.skipReason || null,
+              ms: sq.ms,
+              originalMB: (normalized.size / (1024 * 1024)).toFixed(2),
+              outputMB: (sq.blob.size / (1024 * 1024)).toFixed(2),
+              ratio: ratio + '%',
+              info: sq.info || null,
+            });
+            if (typeof onProgress === 'function') onProgress({ stage: 'complete', percent: 100 });
+            return {
+              blob: sq.blob,
+              hash,
+              size: sq.blob.size,
+              type: sq.blob.type || normalized.type || 'video/mp4',
+              originalSize: normalized.size,
+              compressionRatio: ratio,
+              method,
+              reason: sq.skipReason || null,
+            };
+          }
+        } catch (sqErr) {
+          console.warn('[COMPRESS] SOS Squash unavailable/failed, falling back to FFmpeg:', sqErr?.message || sqErr);
+        }
+      }
+
       let meta = null;
       try {
         meta = await probeVideo(normalized);
@@ -890,7 +928,11 @@
   }
 
   function isSupported() {
-    return !!(window.FFmpeg || typeof MediaRecorder !== 'undefined');
+    return !!(
+      (window.SosSquash && typeof VideoEncoder !== 'undefined') ||
+      window.FFmpeg ||
+      typeof MediaRecorder !== 'undefined'
+    );
   }
 
   Object.assign(App, {

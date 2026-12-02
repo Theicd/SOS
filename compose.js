@@ -503,11 +503,46 @@
         return;
       }
       
-      // טיפול בתמונות (קיים)
-      let dataUrl;
-      if (file.type.startsWith('image/')) {
+      // טיפול בתמונות – מנוע SOS Squash (WebP/JPG + HEIC + EXIF strip + צילום/גרפיקה) | HYPER CORE TECH
+      const isImage = (file.type && file.type.startsWith('image/'))
+        || (window.SosSquash && typeof window.SosSquash.looksLikeHeic === 'function' && window.SosSquash.looksLikeHeic(file))
+        || /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(file.name || '');
+
+      let dataUrl = '';
+      let squashedImage = null;
+      let screenTarget = file;
+      if (isImage) {
         setProgressWithIcon('מעבד תמונה...', '🖼️');
-        dataUrl = await resizeImage(file);
+        if (window.SosSquash && typeof window.SosSquash.compressImage === 'function') {
+          try {
+            const sq = await window.SosSquash.compressImage(file);
+            if (sq && sq.best && sq.best.blob && sq.best.blob.size > 0) {
+              squashedImage = sq;
+              const bestMime = sq.best.format || sq.best.blob.type || 'image/webp';
+              const bestExt = bestMime === 'image/webp' ? 'webp' : 'jpg';
+              dataUrl = URL.createObjectURL(sq.best.blob);
+              try {
+                screenTarget = new File([sq.best.blob], `image.${bestExt}`, { type: bestMime });
+              } catch (_) {
+                screenTarget = sq.best.blob;
+              }
+              console.log('[COMPOSE] SOS Squash image done:', {
+                fromKB: (file.size / 1024).toFixed(1),
+                toKB: (sq.best.bytes / 1024).toFixed(1),
+                format: bestMime,
+                dims: `${sq.width}x${sq.height}`,
+                contentType: sq.source?.contentType,
+                heic: !!sq.source?.converted,
+                ms: sq.ms,
+              });
+            }
+          } catch (sqImgErr) {
+            console.warn('[COMPOSE] SOS Squash image failed, falling back to legacy resize:', sqImgErr?.message || sqImgErr);
+          }
+        }
+        if (!dataUrl) {
+          dataUrl = await resizeImage(file);
+        }
         setProgressWithIcon('התמונה מוכנה!', '✅');
       } else {
         setStatus('סוג הקובץ לא נתמך. בחר תמונה או וידאו.', 'error');
@@ -521,7 +556,7 @@
         return;
       }
 
-      if (App.MAX_INLINE_MEDIA_LENGTH && dataUrl.length > App.MAX_INLINE_MEDIA_LENGTH) {
+      if (!squashedImage && App.MAX_INLINE_MEDIA_LENGTH && dataUrl.length > App.MAX_INLINE_MEDIA_LENGTH) {
         setStatus('המדיה גדולה מדי. נסה קובץ קטן יותר.', 'error');
         clearMediaPreview();
         event.target.value = '';
@@ -531,12 +566,24 @@
       const checkToken = (state.mediaNsfwToken || 0) + 1;
       state.mediaNsfwToken = checkToken;
       state.mediaNsfw = 'checking';
-      state.media = { type: 'image', dataUrl };
+      state.media = squashedImage
+        ? {
+            type: 'image',
+            dataUrl,
+            imageBlob: squashedImage.best.blob,
+            mimeType: squashedImage.best.format || squashedImage.best.blob.type || 'image/webp',
+            size: squashedImage.best.bytes || squashedImage.best.blob.size,
+            width: squashedImage.width,
+            height: squashedImage.height,
+            pendingImageUpload: true,
+            originalFile: file,
+          }
+        : { type: 'image', dataUrl };
       showMediaPreview(state.media);
       showComposeStep('editor');
       setStatus((window.SosNsfwCheck && window.SosNsfwCheck.CHECKING_MESSAGE) || 'בודקים את התוכן…');
       updateComposeLegalState();
-      const verdict = await screenMediaFile(file);
+      const verdict = await screenMediaFile(screenTarget);
       if (checkToken !== state.mediaNsfwToken) return;
       if (!verdict || !verdict.ok) {
         clearMediaPreview();
@@ -612,9 +659,109 @@
     }
   }
 
-  // חלק וידאו (compose.js) – דחיסה+העלאה לפני כל פרסום (פוסטים) — קריטי שלא ידלגו | HYPER CORE TECH
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // חלק מדיה (compose.js) – דחיסה+העלאה לפני כל פרסום (וידאו + תמונות) — קריטי שלא ידלגו | HYPER CORE TECH
   async function ensureVideoReadyForPublish(onProgress) {
-    if (!state.media || state.media.type !== 'video') {
+    if (!state.media) return state.media;
+
+    // חלק תמונות (compose.js) – העלאת תמונה דחוסה (WebP/JPG) ל-Blossom לשמירת איכות מלאה עם fallback ל-inline | HYPER CORE TECH
+    if (state.media.type === 'image' && state.media.pendingImageUpload && state.media.imageBlob) {
+      const reportImg = (p) => {
+        if (typeof onProgress === 'function') { try { onProgress(p); } catch (_) {} }
+        if (typeof window.updateProcessingStatus === 'function') {
+          try { window.updateProcessingStatus(p?.stage || 'uploading', p?.percent ?? 0); } catch (_) {}
+        }
+      };
+      reportImg({ stage: 'uploading', percent: 25 });
+      let uploadedUrl = '';
+      if (typeof App.uploadToBlossom === 'function') {
+        try {
+          uploadedUrl = await App.uploadToBlossom(state.media.imageBlob);
+        } catch (err) {
+          console.warn('[COMPOSE] Image Blossom upload failed, falling back to inline data URL:', err?.message || err);
+        }
+      }
+      if (!uploadedUrl) {
+        let inlineUrl = await blobToDataUrl(state.media.imageBlob);
+        const maxLen = App.MAX_INLINE_MEDIA_LENGTH || 150000;
+        if (inlineUrl.length > maxLen && state.media.originalFile) {
+          try {
+            inlineUrl = await resizeImage(state.media.originalFile);
+          } catch (_) {
+            inlineUrl = await shrinkAlbumDataUrl(inlineUrl, 960, 0.72);
+          }
+        }
+        uploadedUrl = inlineUrl;
+      }
+      try {
+        if (typeof state.media.dataUrl === 'string' && state.media.dataUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(state.media.dataUrl);
+        }
+      } catch (_) {}
+      state.media.url = uploadedUrl;
+      state.media.dataUrl = uploadedUrl;
+      state.media.pendingImageUpload = false;
+      delete state.media.imageBlob;
+      delete state.media.originalFile;
+      reportImg({ stage: 'complete', percent: 100 });
+      return state.media;
+    }
+
+    // חלק אלבום תמונות (compose.js) – העלאת תמונות האלבום ל-Blossom עם fallback לתקציב inline | HYPER CORE TECH
+    if (state.media.type === 'image' && Array.isArray(state.media.pendingAlbumBlobs) && state.media.pendingAlbumBlobs.length) {
+      const blobs = state.media.pendingAlbumBlobs;
+      const uploadedUrls = [];
+      let allUploaded = typeof App.uploadToBlossom === 'function';
+      if (allUploaded) {
+        for (let i = 0; i < blobs.length; i += 1) {
+          try {
+            const url = await App.uploadToBlossom(blobs[i]);
+            if (url) uploadedUrls.push(url);
+            else { allUploaded = false; break; }
+          } catch (_) {
+            allUploaded = false;
+            break;
+          }
+        }
+      }
+      if (allUploaded && uploadedUrls.length === blobs.length) {
+        (state.media.album || []).forEach((u) => {
+          try { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_) {}
+        });
+        state.media.album = uploadedUrls;
+        state.media.dataUrl = uploadedUrls[0];
+        state.media.url = uploadedUrls[0];
+      } else {
+        let dataUrls = [];
+        for (let i = 0; i < blobs.length; i += 1) {
+          dataUrls.push(await blobToDataUrl(blobs[i]));
+        }
+        const budget = 140000;
+        let edge = 960;
+        let quality = 0.72;
+        while (dataUrls.reduce((sum, url) => sum + url.length, 0) > budget && quality >= 0.45) {
+          const next = [];
+          for (const url of dataUrls) next.push(await shrinkAlbumDataUrl(url, edge, quality));
+          dataUrls = next;
+          edge = Math.max(480, Math.round(edge * 0.8));
+          quality -= 0.08;
+        }
+        state.media.album = dataUrls;
+        state.media.dataUrl = dataUrls[0];
+      }
+      delete state.media.pendingAlbumBlobs;
+      return state.media;
+    }
+
+    if (state.media.type !== 'video') {
       return state.media;
     }
     if (!state.media.pendingProcessing || !state.media.originalFile) {
@@ -1325,7 +1472,7 @@
     if (state.media) {
       if (state.media.type === 'image' && Array.isArray(state.media.album) && state.media.album.length > 1) {
         state.media.album.forEach((url) => parts.push(url));
-      } else if (state.media.type === 'video' && state.media.url) {
+      } else if (state.media.url) {
         parts.push(state.media.url);
       } else if (state.media.dataUrl) {
         parts.push(state.media.dataUrl);
@@ -1363,6 +1510,8 @@
     } else if (state.media && state.media.type === 'image' && Array.isArray(state.media.album) && state.media.album.length > 1) {
       mediaTags.push(['album', String(state.media.albumSeconds || 5)]);
       mediaTags.push(['t', 'sos-album']);
+    } else if (state.media && state.media.type === 'image' && state.media.url) {
+      mediaTags.push(['media', state.media.mimeType || 'image/webp', state.media.url]);
     } else if (liveUrl) {
       mediaTags.push(['media', 'application/vnd.apple.mpegurl', liveUrl]);
       mediaTags.push(['t', 'live-hls']);
@@ -1787,16 +1936,19 @@
         return;
       }
 
-      // קריטי: וידאו ממתין תמיד עובר דחיסה+העלאה לפני בניית ה-payload | HYPER CORE TECH
-      if (state.media?.type === 'video' && state.media.pendingProcessing && state.media.originalFile) {
+      // קריטי: מדיה ממתינה (וידאו או תמונה) תמיד עוברת דחיסה+העלאה לפני בניית ה-payload | HYPER CORE TECH
+      const hasPendingMedia =
+        (state.media?.type === 'video' && state.media.pendingProcessing && state.media.originalFile) ||
+        (state.media?.type === 'image' && (state.media.pendingImageUpload || (Array.isArray(state.media.pendingAlbumBlobs) && state.media.pendingAlbumBlobs.length > 0)));
+      if (hasPendingMedia) {
         try {
           if (typeof window.startProcessingAnimation === 'function') {
             window.startProcessingAnimation();
           }
           await ensureVideoReadyForPublish();
         } catch (videoErr) {
-          console.error('[COMPOSE] Video processing failed before publish', videoErr);
-          setStatus(videoErr?.message || 'שגיאה בעיבוד הוידאו', 'error');
+          console.error('[COMPOSE] Media processing failed before publish', videoErr);
+          setStatus(videoErr?.message || 'שגיאה בעיבוד המדיה', 'error');
           stopAnim();
           return;
         }
@@ -1932,19 +2084,41 @@
 
   async function handleImageAlbum(files, options = {}) {
     const seconds = Math.max(1, Math.min(15, Number(options?.seconds) || 5));
-    const incoming = (files || []).filter((file) => file && String(file.type || '').startsWith('image/'));
+    const incoming = (files || []).filter((file) => file && (
+      String(file.type || '').startsWith('image/') ||
+      (window.SosSquash && typeof window.SosSquash.looksLikeHeic === 'function' && window.SosSquash.looksLikeHeic(file)) ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(file.name || '')
+    ));
     if (!incoming.length) return;
+    setProgressWithIcon('מעבד תמונות...', '🖼️');
+    const squashedEntries = [];
+    for (const file of incoming) {
+      if (window.SosSquash && typeof window.SosSquash.compressImage === 'function') {
+        try {
+          const sq = await window.SosSquash.compressImage(file);
+          if (sq && sq.best && sq.best.blob && sq.best.blob.size > 0) {
+            const bestMime = sq.best.format || sq.best.blob.type || 'image/webp';
+            const bestExt = bestMime === 'image/webp' ? 'webp' : 'jpg';
+            let screenFile = sq.best.blob;
+            try { screenFile = new File([sq.best.blob], `album.${bestExt}`, { type: bestMime }); } catch (_) {}
+            squashedEntries.push({ file, screenFile, blob: sq.best.blob });
+            continue;
+          }
+        } catch (_) {}
+      }
+      squashedEntries.push({ file, screenFile: file, blob: null });
+    }
     const list = [];
     let blocked = false;
     let failed = false;
-    for (const file of incoming) {
-      const verdict = await screenMediaFile(file);
+    for (const entry of squashedEntries) {
+      const verdict = await screenMediaFile(entry.screenFile);
       if (!verdict || !verdict.ok) {
         if (verdict && verdict.error) failed = true;
         else blocked = true;
         continue;
       }
-      list.push(file);
+      list.push(entry);
     }
     if (!list.length) {
       setStatus(failed && !blocked
@@ -1953,34 +2127,46 @@
       return;
     }
     if (blocked || failed) setStatus(contentCheckMessage({ ok: false }), 'error');
-    setProgressWithIcon('מעבד תמונות...', '🖼️');
-    let dataUrls = [];
-    for (const file of list) {
-      const dataUrl = await resizeImage(file);
-      if (dataUrl) dataUrls.push(dataUrl);
-    }
-    if (!dataUrls.length) {
-      setStatus('נכשלה טעינת התמונות. נסו שוב.', 'error');
-      return;
-    }
-    const budget = 140000;
-    let edge = 960;
-    let quality = 0.72;
-    while (dataUrls.reduce((sum, url) => sum + url.length, 0) > budget && quality >= 0.45) {
-      const next = [];
-      for (const url of dataUrls) {
-        next.push(await shrinkAlbumDataUrl(url, edge, quality));
+
+    const allSquashed = list.every((e) => e.blob);
+    if (allSquashed) {
+      const previewUrls = list.map((e) => URL.createObjectURL(e.blob));
+      state.media = {
+        type: 'image',
+        dataUrl: previewUrls[0],
+        album: previewUrls,
+        pendingAlbumBlobs: list.map((e) => e.blob),
+        albumSeconds: seconds,
+      };
+    } else {
+      let dataUrls = [];
+      for (const entry of list) {
+        const dataUrl = entry.blob ? await blobToDataUrl(entry.blob) : await resizeImage(entry.file);
+        if (dataUrl) dataUrls.push(dataUrl);
       }
-      dataUrls = next;
-      edge = Math.max(480, Math.round(edge * 0.8));
-      quality -= 0.08;
+      if (!dataUrls.length) {
+        setStatus('נכשלה טעינת התמונות. נסו שוב.', 'error');
+        return;
+      }
+      const budget = 140000;
+      let edge = 960;
+      let quality = 0.72;
+      while (dataUrls.reduce((sum, url) => sum + url.length, 0) > budget && quality >= 0.45) {
+        const next = [];
+        for (const url of dataUrls) {
+          next.push(await shrinkAlbumDataUrl(url, edge, quality));
+        }
+        dataUrls = next;
+        edge = Math.max(480, Math.round(edge * 0.8));
+        quality -= 0.08;
+      }
+      state.media = {
+        type: 'image',
+        dataUrl: dataUrls[0],
+        album: dataUrls,
+        albumSeconds: seconds,
+      };
     }
-    state.media = {
-      type: 'image',
-      dataUrl: dataUrls[0],
-      album: dataUrls,
-      albumSeconds: seconds,
-    };
     state.mediaNsfw = 'ok';
     showMediaPreview(state.media);
     showComposeStep('editor');

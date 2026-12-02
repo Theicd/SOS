@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261202cap10'; // Hydrate captions onto cached desktop feed cards when relay events arrive
+  const CACHE_NAME = 'sos-cache-v20261202sq1'; // Integrate SOS Squash WebCodecs video + smart WebP/JPG/HEIC image compression
   const PRECACHE_URLS = [
     './',
     './videos.html',
