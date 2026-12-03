@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203games2'; // Fix promo dots size/placement and move styled All Games button below promo card
+  const CACHE_NAME = 'sos-cache-v20261203games3'; // Match All Games button to sidebar nav-item style and open game description modal from promo card
   const PRECACHE_URLS = [
     './',
     './videos.html',

@@ -201,7 +201,12 @@
   listen('nav-favorites','click',()=>setFilter('favorites'));
 
   window.addEventListener('resize',()=>{const video=byId('hero-video');if(window.innerWidth<=800){video.pause();video.removeAttribute('src');video.load();}else if(!video.src){video.src=clip(games[current]);video.load();video.play().catch(()=>{});}}, {passive:true});
-  renderGames();selectHero(initialFeaturedIndex());document.documentElement.classList.add('hero-ready');
+  renderGames();
+  const requestedGame=(()=>{try{const p=new URLSearchParams(window.location.search).get('game');if(p)return p.trim().toLowerCase();const m=window.location.hash.match(/game=([a-z0-9_-]+)/i);return m?m[1].toLowerCase():'';}catch(_){return '';}})();
+  const requestedIdx=requestedGame?games.findIndex(g=>g.id===requestedGame):-1;
+  selectHero(requestedIdx!==-1?requestedIdx:initialFeaturedIndex());
+  document.documentElement.classList.add('hero-ready');
+  if(requestedIdx!==-1){requestAnimationFrame(()=>openDialog(games[requestedIdx].id));}
   </script>
 </body>
 </html>

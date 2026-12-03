@@ -10050,8 +10050,9 @@ function createSidebarFollowersSection() {
 
   const gamesAllBtn = document.createElement('button');
   gamesAllBtn.type = 'button';
-  gamesAllBtn.className = 'sidebar-games-all-btn';
-  gamesAllBtn.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>כל המשחקים</span><i class="fa-solid fa-chevron-left sidebar-games-all-btn__arrow" aria-hidden="true"></i>';
+  gamesAllBtn.className = 'nav-item sidebar-games-all-btn';
+  gamesAllBtn.setAttribute('aria-label', 'כל המשחקים');
+  gamesAllBtn.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>כל המשחקים</span>';
 
   const App = window.NostrApp || {};
 
@@ -10112,16 +10113,11 @@ function createSidebarFollowersSection() {
 
   const launchPromoGame = (game) => {
     if (!game) return;
-    if (game.internalHref) {
-      if (typeof App.openGamesPanel === 'function') {
-        App.openGamesPanel(game.internalHref);
-      } else {
-        window.location.href = game.internalHref;
-      }
-      return;
-    }
-    if (game.externalUrl) {
-      window.open(game.externalUrl, '_blank', 'noopener,noreferrer');
+    const targetUrl = `./netplay/index.html?game=${encodeURIComponent(game.id)}`;
+    if (typeof App.openGamesPanel === 'function') {
+      App.openGamesPanel(targetUrl);
+    } else {
+      window.location.href = targetUrl;
     }
   };
 

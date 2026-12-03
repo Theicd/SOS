@@ -4519,49 +4519,36 @@ body.global-stop .videos-feed__play-overlay {
   body:has(.videos-feed) .sidebar-games-all-btn {
     display: flex !important;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: calc(100% - 16px);
-    margin: 8px 8px 0;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    margin: 8px 0 0;
     min-width: 0 !important;
     min-height: 0 !important;
-    height: 36px !important;
-    padding: 0 12px !important;
-    border-radius: 10px;
-    border: 1px solid rgba(56, 189, 248, 0.38);
-    background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(242, 58, 72, 0.18));
+    height: auto !important;
+    padding: 10px 12px !important;
+    border: 0 !important;
+    border-radius: 8px;
+    background: transparent;
     color: #fff;
-    font-size: 12.5px;
-    font-weight: 800;
-    letter-spacing: 0.1px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: right;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    transition: transform 0.18s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none;
+    transition: background 0.2s ease, color 0.2s ease;
   }
 
   body:has(.videos-feed) .sidebar-games-all-btn:hover {
-    transform: translateY(-1px);
-    border-color: rgba(56, 189, 248, 0.78);
-    background: linear-gradient(135deg, rgba(14, 165, 233, 0.32), rgba(242, 58, 72, 0.28));
-    box-shadow: 0 6px 18px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
   }
 
-  body:has(.videos-feed) .sidebar-games-all-btn .fa-gamepad {
-    font-size: 14px;
-    color: #38bdf8;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
-  }
-
-  body:has(.videos-feed) .sidebar-games-all-btn__arrow {
-    font-size: 10px;
-    opacity: 0.8;
-    margin-inline-start: auto;
-    transition: transform 0.18s ease;
-  }
-
-  body:has(.videos-feed) .sidebar-games-all-btn:hover .sidebar-games-all-btn__arrow {
-    transform: translateX(-2px);
-    opacity: 1;
+  body:has(.videos-feed) .sidebar-games-all-btn i {
+    font-size: 20px;
+    width: 24px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.9);
   }
 
   body:has(.videos-feed) .sidebar-games-promo {
