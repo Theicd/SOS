@@ -1,18 +1,110 @@
-// חלק סייר וחיפוש (explore-search.js) – גריד גילוי + חיפוש צד־לקוח בתיאור, האשטאגים, יוצר וכתוביות | HYPER CORE TECH
+// חלק סייר וחיפוש (explore-search.js) – גריד גילוי + חיפוש צד־לקוח + טעינה במנות של 18 + מטמון תמונות מקומי | HYPER CORE TECH
 (function initExploreSearch(window) {
   'use strict';
 
   const App = window.NostrApp || (window.NostrApp = {});
+  const BATCH_SIZE = 18;
+  const MAX_CONCURRENT_DECODERS = 4;
+  const IDB_NAME = 'sos_explore_thumbs_v1';
+  const IDB_STORE = 'thumbs';
+  const MAX_PERSISTED_THUMBS = 150;
+
   let panelEl = null;
   let searchInputEl = null;
   let clearBtnEl = null;
   let chipsEl = null;
   let metaEl = null;
   let gridEl = null;
+  let sentinelEl = null;
+  let sentinelObserver = null;
 
   let activeQuery = '';
   let activeFilter = 'all'; // 'all' | 'captioned' | '#tag'
   let searchTimer = null;
+
+  // מטמון צד־לקוח בלבד (זיכרון + IndexedDB מקומי, ללא שום העלאה לשרת/Blossom) | HYPER CORE TECH
+  const thumbCache = new Map(); // videoId -> data:image/jpeg
+  const deadVideoIds = new Set(); // videoId שנכשל בכל המקורות (404 / לא זמין)
+  let idbPromise = null;
+  let idbLoaded = false;
+
+  // מצב טעינה מדורגת במנות | HYPER CORE TECH
+  let renderSessionId = 0;
+  let currentResults = [];
+  let nextBatchIndex = 0;
+  let shownCount = 0;
+  let batchBusy = false;
+  let lastRenderedKey = '';
+
+  function openThumbDb() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+    return idbPromise;
+  }
+
+  async function warmThumbCacheFromIdb() {
+    if (idbLoaded) return;
+    idbLoaded = true;
+    try {
+      const db = await openThumbDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          rows.forEach((r) => {
+            if (r && r.id && r.dataUrl && !thumbCache.has(r.id)) {
+              thumbCache.set(r.id, r.dataUrl);
+            }
+          });
+          resolve();
+        };
+        req.onerror = () => resolve();
+      });
+    } catch (_) {}
+  }
+
+  function persistThumbToIdb(id, dataUrl) {
+    if (!id || !dataUrl) return;
+    openThumbDb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.put({ id, dataUrl, ts: Date.now() });
+        const countReq = store.count();
+        countReq.onsuccess = () => {
+          if (countReq.result > MAX_PERSISTED_THUMBS) {
+            const getAllReq = store.getAll();
+            getAllReq.onsuccess = () => {
+              const rows = (getAllReq.result || []).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+              const excess = rows.length - MAX_PERSISTED_THUMBS;
+              for (let i = 0; i < excess; i += 1) {
+                try { store.delete(rows[i].id); } catch (_) {}
+              }
+            };
+          }
+        };
+      } catch (_) {}
+    }).catch(() => {});
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -65,7 +157,7 @@
 
   function getSourceVideos() {
     if (typeof App.getExploreVideos === 'function') {
-      return App.getExploreVideos() || [];
+      return (App.getExploreVideos() || []).filter((v) => v && v.id && !deadVideoIds.has(v.id));
     }
     return [];
   }
@@ -94,7 +186,7 @@
 
     for (let i = 0; i < (videos || []).length; i += 1) {
       const v = videos[i];
-      if (!v || !v.id) continue;
+      if (!v || !v.id || deadVideoIds.has(v.id)) continue;
       const content = cleanCaptionPreview(v.content || v.caption || '');
       const contentLower = content.toLowerCase();
       const author = String(v.authorName || '').trim();
@@ -138,6 +230,216 @@
     return results;
   }
 
+  function getVideoCandidates(video) {
+    const list = [];
+    if (video && video.videoUrl) list.push(video.videoUrl);
+    if (video && Array.isArray(video.mirrors)) {
+      video.mirrors.forEach((m) => { if (m && !list.includes(m)) list.push(m); });
+    }
+    return list;
+  }
+
+  // פענוח פריים ראשון אחד לסרטון, צילום לתמונה קלה (~8KB) ושחרור מיידי של אלמנט ה-<video> | HYPER CORE TECH
+  function captureVideoThumbnail(video) {
+    if (!video || !video.id) return Promise.resolve(null);
+    if (thumbCache.has(video.id)) {
+      return Promise.resolve({ ok: true, dataUrl: thumbCache.get(video.id) });
+    }
+    if (video.imageUrl && !video.videoUrl) {
+      return Promise.resolve({ ok: true, imgUrl: video.imageUrl });
+    }
+    const candidates = getVideoCandidates(video);
+    if (!candidates.length) {
+      deadVideoIds.add(video.id);
+      return Promise.resolve(null);
+    }
+
+    return new Promise((resolve) => {
+      let idx = 0;
+      let settled = false;
+      let vid = null;
+      let timer = null;
+
+      const cleanup = () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (vid) {
+          try {
+            vid.pause();
+            vid.removeAttribute('src');
+            vid.load();
+          } catch (_) {}
+          vid = null;
+        }
+      };
+
+      const finish = (res) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(res);
+      };
+
+      const tryNext = () => {
+        if (settled) return;
+        cleanup();
+        if (idx >= candidates.length) {
+          deadVideoIds.add(video.id);
+          finish(null);
+          return;
+        }
+        const url = candidates[idx];
+        idx += 1;
+        vid = document.createElement('video');
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'auto';
+        vid.crossOrigin = 'anonymous';
+
+        const snap = () => {
+          if (settled || !vid) return;
+          const vw = vid.videoWidth || 0;
+          const vh = vid.videoHeight || 0;
+          if (!vw || !vh) { tryNext(); return; }
+          try {
+            const maxW = 320;
+            const scale = Math.min(1, maxW / vw);
+            const c = document.createElement('canvas');
+            c.width = Math.max(2, Math.round(vw * scale));
+            c.height = Math.max(2, Math.round(vh * scale));
+            c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+            const dataUrl = c.toDataURL('image/jpeg', 0.72);
+            if (dataUrl && dataUrl.length > 200) {
+              thumbCache.set(video.id, dataUrl);
+              persistThumbToIdb(video.id, dataUrl);
+              finish({ ok: true, dataUrl });
+              return;
+            }
+          } catch (_) {
+            // CORS חוסם toDataURL — הסרטון עצמו תקין, נציג <video> עם פריים ראשון | HYPER CORE TECH
+            finish({ ok: true, videoFallbackUrl: url });
+            return;
+          }
+          finish({ ok: true, videoFallbackUrl: url });
+        };
+
+        vid.addEventListener('seeked', snap, { once: true });
+        vid.addEventListener('loadeddata', () => {
+          if (settled || !vid) return;
+          try {
+            const target = Math.min(0.4, (vid.duration && isFinite(vid.duration)) ? vid.duration * 0.1 : 0.25);
+            if (target > 0.05) {
+              vid.currentTime = target;
+            } else {
+              snap();
+            }
+          } catch (_) {
+            snap();
+          }
+        }, { once: true });
+        vid.addEventListener('error', () => tryNext(), { once: true });
+        timer = setTimeout(() => tryNext(), 7000);
+        vid.src = url;
+      };
+
+      tryNext();
+    });
+  }
+
+  function createExploreCardEl(entry, thumb) {
+    const { video, hasCaptions, matchedCue, content, author } = entry;
+    const card = document.createElement('article');
+    card.className = 'explore-card';
+    card.dataset.videoId = video.id;
+
+    let mediaHtml = '';
+    if (thumb && thumb.dataUrl) {
+      mediaHtml = `<img src="${thumb.dataUrl}" alt="" loading="lazy">`;
+    } else if (thumb && thumb.imgUrl) {
+      mediaHtml = `<img src="${escapeHtml(thumb.imgUrl)}" alt="" loading="lazy">`;
+    } else if (thumb && thumb.videoFallbackUrl) {
+      const src = thumb.videoFallbackUrl.includes('#')
+        ? thumb.videoFallbackUrl
+        : `${thumb.videoFallbackUrl}#t=0.25`;
+      mediaHtml = `<video src="${escapeHtml(src)}" muted playsinline preload="metadata"></video>`;
+    }
+
+    const quoteHtml = matchedCue
+      ? `<div class="explore-card__quote" dir="auto">💬 "${escapeHtml(matchedCue.text)}"</div>`
+      : '';
+
+    card.innerHTML = `
+      <div class="explore-card__media">
+        ${mediaHtml}
+        ${hasCaptions ? '<span class="explore-card__cc">CC</span>' : ''}
+      </div>
+      <div class="explore-card__info">
+        <div class="explore-card__author">${escapeHtml(author || 'משתמש')}</div>
+        ${content ? `<div class="explore-card__text" dir="auto">${escapeHtml(content)}</div>` : ''}
+        ${quoteHtml}
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      closeExplorePanel();
+      if (typeof App.jumpToFeedVideo === 'function') {
+        App.jumpToFeedVideo(video.id, matchedCue ? matchedCue.start : 0);
+      }
+    });
+    return card;
+  }
+
+  function updateMetaText() {
+    if (!metaEl) return;
+    const q = activeQuery.trim();
+    const totalAlive = currentResults.filter((r) => !deadVideoIds.has(r.video.id)).length;
+    metaEl.textContent = q
+      ? `נמצאו ${totalAlive} תוצאות עבור "${q}"`
+      : `${totalAlive} סרטונים ותמונות בפיד`;
+  }
+
+  async function loadNextBatch(sessionId) {
+    if (batchBusy || sessionId !== renderSessionId) return;
+    if (nextBatchIndex >= currentResults.length) return;
+    batchBusy = true;
+
+    const batch = currentResults.slice(nextBatchIndex, nextBatchIndex + BATCH_SIZE);
+    nextBatchIndex += batch.length;
+
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < batch.length) {
+        if (sessionId !== renderSessionId) return;
+        const entry = batch[cursor];
+        cursor += 1;
+        if (!entry || !entry.video || deadVideoIds.has(entry.video.id)) continue;
+        const thumb = await captureVideoThumbnail(entry.video);
+        if (sessionId !== renderSessionId) return;
+        if (!thumb || !thumb.ok) {
+          updateMetaText();
+          continue;
+        }
+        if (gridEl) {
+          gridEl.appendChild(createExploreCardEl(entry, thumb));
+          shownCount += 1;
+        }
+      }
+    };
+
+    const workers = [];
+    const n = Math.min(MAX_CONCURRENT_DECODERS, batch.length);
+    for (let i = 0; i < n; i += 1) workers.push(worker());
+    await Promise.all(workers);
+
+    if (sessionId !== renderSessionId) return;
+    batchBusy = false;
+    updateMetaText();
+
+    if (shownCount === 0 && nextBatchIndex < currentResults.length) {
+      loadNextBatch(sessionId);
+    } else if (shownCount === 0 && gridEl) {
+      gridEl.innerHTML = '<div class="explore-empty">לא נמצאו תוצאות מתאימות. נסה מילה אחרת או בחר קטגוריה למעלה.</div>';
+    }
+  }
+
   function ensurePanel() {
     if (panelEl) return panelEl;
     panelEl = document.createElement('section');
@@ -160,8 +462,9 @@
       </header>
       <div class="explore-panel__chips" id="exploreChips"></div>
       <div class="explore-panel__meta" id="exploreMeta"></div>
-      <div class="explore-panel__body">
+      <div class="explore-panel__body" id="exploreBody">
         <div class="explore-grid" id="exploreGrid"></div>
+        <div class="explore-sentinel" id="exploreSentinel" style="height:24px;"></div>
       </div>
     `;
     document.body.appendChild(panelEl);
@@ -171,12 +474,23 @@
     chipsEl = panelEl.querySelector('#exploreChips');
     metaEl = panelEl.querySelector('#exploreMeta');
     gridEl = panelEl.querySelector('#exploreGrid');
+    sentinelEl = panelEl.querySelector('#exploreSentinel');
+    const bodyEl = panelEl.querySelector('#exploreBody');
+
+    if (typeof IntersectionObserver === 'function' && sentinelEl && bodyEl) {
+      sentinelObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          loadNextBatch(renderSessionId);
+        }
+      }, { root: bodyEl, rootMargin: '280px' });
+      sentinelObserver.observe(sentinelEl);
+    }
 
     panelEl.querySelector('#explorePanelClose')?.addEventListener('click', () => closeExplorePanel());
     clearBtnEl?.addEventListener('click', () => {
       activeQuery = '';
       syncInputs('');
-      renderExplore();
+      renderExplore(true);
       searchInputEl?.focus();
     });
     searchInputEl?.addEventListener('input', (e) => {
@@ -185,7 +499,7 @@
       syncSidebarInput(val);
       if (clearBtnEl) clearBtnEl.hidden = !val.trim();
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => renderExplore(), 180);
+      searchTimer = setTimeout(() => renderExplore(true), 180);
     });
     return panelEl;
   }
@@ -217,98 +531,53 @@
       btn.textContent = item.label;
       btn.addEventListener('click', () => {
         activeFilter = item.id;
-        renderExplore();
+        renderExplore(true);
       });
       chipsEl.appendChild(btn);
     });
   }
 
-  function renderExplore() {
+  async function renderExplore(forceReset) {
     ensurePanel();
+    await warmThumbCacheFromIdb();
     const videos = getSourceVideos();
-    renderChips(videos);
-    const results = scoreAndFilterVideos(videos, activeQuery, activeFilter);
+    const key = `${activeQuery.trim().toLowerCase()}|${activeFilter}|${videos.length}`;
 
-    if (metaEl) {
-      const q = activeQuery.trim();
-      metaEl.textContent = q
-        ? `נמצאו ${results.length} תוצאות עבור "${q}"`
-        : `${results.length} סרטונים ותמונות בפיד`;
+    // שימור הגריד הקיים בחזרה לסייר אם כלום לא השתנה — פתיחה מיידית ב-0ms | HYPER CORE TECH
+    if (!forceReset && key === lastRenderedKey && gridEl && gridEl.children.length > 0) {
+      updateMetaText();
+      return;
     }
+
+    lastRenderedKey = key;
+    renderSessionId += 1;
+    const mySession = renderSessionId;
+    batchBusy = false;
+    nextBatchIndex = 0;
+    shownCount = 0;
+
+    renderChips(videos);
+    currentResults = scoreAndFilterVideos(videos, activeQuery, activeFilter);
+    updateMetaText();
 
     if (!gridEl) return;
     gridEl.innerHTML = '';
 
-    if (!results.length) {
+    if (!currentResults.length) {
       gridEl.innerHTML = '<div class="explore-empty">לא נמצאו תוצאות מתאימות. נסה מילה אחרת או בחר קטגוריה למעלה.</div>';
       return;
     }
 
-    const frag = document.createDocumentFragment();
-    results.slice(0, 60).forEach(({ video, hasCaptions, matchedCue, content, author }) => {
-      const card = document.createElement('article');
-      card.className = 'explore-card';
-      const isImgOnly = !!(video.imageUrl && !video.videoUrl);
-      const videoCandidates = [];
-      if (video.videoUrl) videoCandidates.push(video.videoUrl);
-      if (Array.isArray(video.mirrors)) {
-        video.mirrors.forEach((m) => { if (m && !videoCandidates.includes(m)) videoCandidates.push(m); });
-      }
-      const firstVideoSrc = videoCandidates[0]
-        ? (videoCandidates[0].includes('#') ? videoCandidates[0] : `${videoCandidates[0]}#t=0.25`)
-        : '';
-      const mediaHtml = isImgOnly
-        ? `<img src="${escapeHtml(video.imageUrl)}" alt="" loading="lazy">`
-        : `<video src="${escapeHtml(firstVideoSrc)}" muted playsinline preload="auto"></video>`;
-      const quoteHtml = matchedCue
-        ? `<div class="explore-card__quote" dir="auto">💬 "${escapeHtml(matchedCue.text)}"</div>`
-        : '';
-      card.innerHTML = `
-        <div class="explore-card__media">
-          ${mediaHtml}
-          ${hasCaptions ? '<span class="explore-card__cc">CC</span>' : ''}
-        </div>
-        <div class="explore-card__info">
-          <div class="explore-card__author">${escapeHtml(author || 'משתמש')}</div>
-          ${content ? `<div class="explore-card__text" dir="auto">${escapeHtml(content)}</div>` : ''}
-          ${quoteHtml}
-        </div>
-      `;
-      if (!isImgOnly) {
-        const vidEl = card.querySelector('video');
-        if (vidEl) {
-          let mirrorIdx = 0;
-          vidEl.addEventListener('loadedmetadata', () => {
-            try {
-              const target = Math.min(0.4, (vidEl.duration && isFinite(vidEl.duration)) ? vidEl.duration * 0.1 : 0.25);
-              if (target > 0) vidEl.currentTime = target;
-            } catch (_) {}
-          }, { once: true });
-          vidEl.addEventListener('error', () => {
-            mirrorIdx += 1;
-            if (mirrorIdx < videoCandidates.length) {
-              const next = videoCandidates[mirrorIdx];
-              vidEl.src = next.includes('#') ? next : `${next}#t=0.25`;
-            }
-          });
-        }
-      }
-      card.addEventListener('click', () => {
-        closeExplorePanel();
-        if (typeof App.jumpToFeedVideo === 'function') {
-          App.jumpToFeedVideo(video.id, matchedCue ? matchedCue.start : 0);
-        }
-      });
-      frag.appendChild(card);
-    });
-    gridEl.appendChild(frag);
+    loadNextBatch(mySession);
   }
 
   function openExplorePanel(initialQuery) {
     ensurePanel();
-    if (typeof initialQuery === 'string') {
+    let forceReset = false;
+    if (typeof initialQuery === 'string' && initialQuery !== activeQuery) {
       activeQuery = initialQuery;
       syncInputs(initialQuery);
+      forceReset = true;
     }
     try {
       document.querySelectorAll('.videos-feed video').forEach((v) => { try { v.pause(); } catch (_) {} });
@@ -316,7 +585,7 @@
     panelEl.hidden = false;
     panelEl.removeAttribute('hidden');
     document.body.classList.add('explore-panel-open');
-    renderExplore();
+    renderExplore(forceReset);
     return true;
   }
 
@@ -344,7 +613,7 @@
           openExplorePanel(val);
         } else if (panelEl && !panelEl.hidden) {
           syncInputs('');
-          renderExplore();
+          renderExplore(true);
         }
       }, 220);
     });

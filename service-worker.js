@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203exp2'; // Paint first-frame thumbnails & mirror fallback on Explore/Search video cards
+  const CACHE_NAME = 'sos-cache-v20261203exp3'; // Batched Explore loading (18/batch), dead-video filtering, and local-only IndexedDB thumbnail cache
   const PRECACHE_URLS = [
     './',
     './videos.html',
