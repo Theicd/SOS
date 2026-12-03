@@ -5287,7 +5287,7 @@ body.policy-modal-open {
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 769px) and (max-width: 1023px) {
   .videos-text-overlay {
     align-items: flex-end;
     background: rgba(0, 0, 0, 0.35);
@@ -5297,6 +5297,30 @@ body.policy-modal-open {
     max-width: 520px;
     margin-bottom: 0;
     border-radius: 20px 20px 0 0;
+  }
+}
+
+/* דסקטופ: תיאור פתוח כעמודת צד נקייה ושקופה בצד ימין של במת הווידאו כמו טיקטוק | HYPER CORE TECH */
+@media (min-width: 1024px) {
+  .videos-text-overlay {
+    right: var(--videos-desktop-nav-width, 220px);
+    left: 0;
+    align-items: flex-end;
+    justify-content: flex-start;
+    background: rgba(0, 0, 0, 0.18);
+    padding: 20px 22px 24px;
+  }
+
+  .videos-text-panel {
+    width: min(410px, 34vw);
+    max-width: 430px;
+    max-height: min(74vh, calc(100dvh - 72px));
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(14, 14, 18, 0.78);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45);
   }
 }
 

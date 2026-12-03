@@ -6574,8 +6574,8 @@ function formatPostContent(content) {
     // זיהוי קישורים
     line = line.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" class="videos-text-link">$1</a>');
     
-    // זיהוי האשטגים
-    line = line.replace(/#([א-תa-zA-Z0-9_]+)/g, '<span class="videos-text-hashtag">#$1</span>');
+    // זיהוי האשטגים (לא תופס ישויות HTML כמו &#39; | HYPER CORE TECH)
+    line = line.replace(/(^|[\s([{"'])#([א-תa-zA-Z0-9_]+)/g, '$1<span class="videos-text-hashtag">#$2</span>');
     
     // זיהוי אימוג'י מודגש
     line = line.replace(/([\u{1F300}-\u{1F9FF}])/gu, '<span class="videos-text-emoji">$1</span>');
@@ -6585,19 +6585,19 @@ function formatPostContent(content) {
         html += '</ul>';
         inList = false;
       }
-      html += `<h4 class="videos-text-title">${line}</h4>`;
+      html += `<h4 class="videos-text-title" dir="auto">${line}</h4>`;
     } else if (listMatch) {
       if (!inList) {
         html += '<ul class="videos-text-list">';
         inList = true;
       }
-      html += `<li>${listMatch[1]}</li>`;
+      html += `<li dir="auto">${listMatch[1]}</li>`;
     } else {
       if (inList) {
         html += '</ul>';
         inList = false;
       }
-      html += `<p class="videos-text-paragraph">${line}</p>`;
+      html += `<p class="videos-text-paragraph" dir="auto">${line}</p>`;
     }
   }
   
