@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203notif2'; // Remove transform offset so desktop notifications drawer sits flush against right sidebar
+  const CACHE_NAME = 'sos-cache-v20261203notif3'; // Place desktop notifications drawer override at end of videos.css so it beats :not([hidden]) transform
   const PRECACHE_URLS = [
     './',
     './videos.html',

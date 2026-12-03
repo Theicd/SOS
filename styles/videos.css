@@ -5422,38 +5422,6 @@ body.policy-modal-open {
   }
 }
 
-/* דסקטופ: מגירת התראות נפתחת מהתפריט הימני שמאלה כמו בטיקטוק | HYPER CORE TECH */
-@media (min-width: 1024px) {
-  body:has(.videos-feed) #notificationsPanel.notifications-panel {
-    position: fixed !important;
-    top: 0 !important;
-    bottom: 0 !important;
-    right: var(--videos-desktop-nav-width, 220px) !important;
-    left: auto !important;
-    width: min(380px, calc(100vw - var(--videos-desktop-nav-width, 220px) - 24px)) !important;
-    max-width: 400px !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    margin: 0 !important;
-    transform: none !important;
-    border-radius: 0 !important;
-    border: none !important;
-    border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-    background: rgba(14, 14, 18, 0.96) !important;
-    backdrop-filter: blur(18px) !important;
-    -webkit-backdrop-filter: blur(18px) !important;
-    box-shadow: -14px 0 42px rgba(0, 0, 0, 0.5) !important;
-    z-index: 2700 !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-
-  body:has(.videos-feed) #notificationsPanel.notifications-panel[hidden] {
-    display: none !important;
-  }
-}
-
 /* חלק מנורת העלאה (videos.css) – סגנונות להעלאות ממתינות ואישור | HYPER CORE TECH */
 
 /* מנורה מהבהבת לאט - ממתין לאישור שמישהו הוריד */
@@ -7108,5 +7076,43 @@ body.videos-share-sheet-open {
     max-height: none;
     object-fit: contain;
     object-position: center center;
+  }
+}
+
+/* דסקטופ: מגירת התראות צמודה 0px משמאל לתפריט הצד הימני (אחרי כל כללי .notifications-panel) | HYPER CORE TECH */
+@media (min-width: 1024px) {
+  body:has(.videos-feed) #notificationsPanel.notifications-panel,
+  body:has(.videos-feed) #notificationsPanel.notifications-panel:not([hidden]) {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    right: var(--videos-desktop-nav-width, 220px) !important;
+    left: auto !important;
+    transform: none !important;
+    scale: 1 !important;
+    width: min(380px, calc(100vw - var(--videos-desktop-nav-width, 220px) - 24px)) !important;
+    max-width: 400px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(14, 14, 18, 0.96) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    box-shadow: -14px 0 42px rgba(0, 0, 0, 0.5) !important;
+    z-index: 2700 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  body:has(.videos-feed) #notificationsPanel.notifications-panel[hidden] {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 }
