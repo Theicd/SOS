@@ -248,9 +248,18 @@
     results.slice(0, 60).forEach(({ video, hasCaptions, matchedCue, content, author }) => {
       const card = document.createElement('article');
       card.className = 'explore-card';
-      const mediaHtml = video.imageUrl && !video.videoUrl
+      const isImgOnly = !!(video.imageUrl && !video.videoUrl);
+      const videoCandidates = [];
+      if (video.videoUrl) videoCandidates.push(video.videoUrl);
+      if (Array.isArray(video.mirrors)) {
+        video.mirrors.forEach((m) => { if (m && !videoCandidates.includes(m)) videoCandidates.push(m); });
+      }
+      const firstVideoSrc = videoCandidates[0]
+        ? (videoCandidates[0].includes('#') ? videoCandidates[0] : `${videoCandidates[0]}#t=0.25`)
+        : '';
+      const mediaHtml = isImgOnly
         ? `<img src="${escapeHtml(video.imageUrl)}" alt="" loading="lazy">`
-        : `<video src="${escapeHtml(video.videoUrl || '')}" muted playsinline preload="metadata"></video>`;
+        : `<video src="${escapeHtml(firstVideoSrc)}" muted playsinline preload="auto"></video>`;
       const quoteHtml = matchedCue
         ? `<div class="explore-card__quote" dir="auto">💬 "${escapeHtml(matchedCue.text)}"</div>`
         : '';
@@ -265,6 +274,25 @@
           ${quoteHtml}
         </div>
       `;
+      if (!isImgOnly) {
+        const vidEl = card.querySelector('video');
+        if (vidEl) {
+          let mirrorIdx = 0;
+          vidEl.addEventListener('loadedmetadata', () => {
+            try {
+              const target = Math.min(0.4, (vidEl.duration && isFinite(vidEl.duration)) ? vidEl.duration * 0.1 : 0.25);
+              if (target > 0) vidEl.currentTime = target;
+            } catch (_) {}
+          }, { once: true });
+          vidEl.addEventListener('error', () => {
+            mirrorIdx += 1;
+            if (mirrorIdx < videoCandidates.length) {
+              const next = videoCandidates[mirrorIdx];
+              vidEl.src = next.includes('#') ? next : `${next}#t=0.25`;
+            }
+          });
+        }
+      }
       card.addEventListener('click', () => {
         closeExplorePanel();
         if (typeof App.jumpToFeedVideo === 'function') {
