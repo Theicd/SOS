@@ -281,6 +281,7 @@
     if (closeProfilePanel()) closed = true;
     if (closePublicProfilePanel()) closed = true;
     if (closeGamesPanel()) closed = true;
+    if (typeof App.closeExplorePanel === 'function' && App.closeExplorePanel()) closed = true;
     try {
       if (typeof App.closeNzpGame === 'function' && App.closeNzpGame()) closed = true;
     } catch (_) {}
@@ -433,6 +434,21 @@
       }
       if (typeof window.openFollowingFeedMode === 'function') {
         window.openFollowingFeedMode();
+        return;
+      }
+      return;
+    }
+
+    // סייר: גריד גילוי וחיפוש צד־לקוח (תיאור, האשטאגים, יוצר, כתוביות) | HYPER CORE TECH
+    if (key === 'explore') {
+      closeAllOverlays();
+      updateNavSelection('explore');
+      if (typeof App.openExplorePanel === 'function') {
+        App.openExplorePanel();
+        return;
+      }
+      if (typeof window.openExplorePanel === 'function') {
+        window.openExplorePanel();
         return;
       }
       return;

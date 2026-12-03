@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203fol1'; // Wire "במעקב" (following) feed mode with local cache, P2P/torrent, and relay hydration
+  const CACHE_NAME = 'sos-cache-v20261203exp1'; // Add client-side Explore grid & Search (hashtags, description, author, captions)
   const PRECACHE_URLS = [
     './',
     './videos.html',

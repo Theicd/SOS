@@ -11853,6 +11853,42 @@ window.isOnVideosFeedPage = isOnVideosFeedPage;
   AppRef.exitOwnPostsFeedMode = exitOwnPostsFeedMode;
   AppRef.openFollowingFeedMode = openFollowingFeedMode;
   AppRef.exitFollowingFeedMode = exitFollowingFeedMode;
+  AppRef.getExploreVideos = function getExploreVideos() {
+    const all = Array.isArray(state.videos) ? state.videos : [];
+    return sortVideosByCreatedAtDesc(
+      all.filter((v) => isGeneralFeedVideo(v) && !isMediaUnavailable(v) && !isVideoAuthorSuppressed(v))
+    );
+  };
+  AppRef.jumpToFeedVideo = function jumpToFeedVideo(videoId, seekSec) {
+    if (!videoId) return false;
+    if (state.feedMode === 'games') exitGamesFeedMode();
+    else if (state.feedMode === 'live-tv') exitLiveTvFeedMode();
+    else if (state.feedMode === 'own-posts') exitOwnPostsFeedMode({ reopenProfile: false });
+    else if (state.feedMode === 'following') exitFollowingFeedMode();
+    const card = selectors.stream && selectors.stream.querySelector(`.videos-feed__card[data-event-id="${videoId}"]`);
+    if (card) {
+      try { card.scrollIntoView({ behavior: 'instant', block: 'start' }); } catch (_) { card.scrollIntoView(); }
+      const v = card.querySelector('video');
+      if (v) {
+        const applySeek = () => {
+          try {
+            if (seekSec > 0) v.currentTime = Math.max(0, Number(seekSec) - 0.25);
+            v.play().catch(() => {});
+          } catch (_) {}
+        };
+        if (v.readyState >= 1) applySeek();
+        else v.addEventListener('loadedmetadata', applySeek, { once: true });
+      }
+      return true;
+    }
+    const list = AppRef.getExploreVideos();
+    const found = list.find((v) => v && v.id === videoId);
+    if (found && typeof enterOwnPostsFeedMode === 'function') {
+      enterOwnPostsFeedMode(list, videoId, { returnSource: 'explore' });
+      return true;
+    }
+    return false;
+  };
   AppRef.refreshLiveTvFeed = refreshLiveTvFeed;
   AppRef.getSharedGamePosts = getSharedGamePosts;
   AppRef.softRefreshVideosFeed = softRefreshVideosFeed;
