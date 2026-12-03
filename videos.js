@@ -10040,7 +10040,7 @@ function createSidebarFollowersSection() {
   const separator2 = document.createElement('div');
   separator2.className = 'sidebar-followers-separator';
 
-  // כותרת משחקים + קישור לכל המשחקים (netplay) | HYPER CORE TECH
+  // כותרת משחקים | HYPER CORE TECH
   const gamesHead = document.createElement('div');
   gamesHead.className = 'sidebar-games-head';
 
@@ -10051,7 +10051,7 @@ function createSidebarFollowersSection() {
   const gamesAllBtn = document.createElement('button');
   gamesAllBtn.type = 'button';
   gamesAllBtn.className = 'sidebar-games-all-btn';
-  gamesAllBtn.innerHTML = '<span>כל המשחקים</span><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
+  gamesAllBtn.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>כל המשחקים</span><i class="fa-solid fa-chevron-left sidebar-games-all-btn__arrow" aria-hidden="true"></i>';
 
   const App = window.NostrApp || {};
 
@@ -10065,7 +10065,6 @@ function createSidebarFollowersSection() {
   };
   gamesAllBtn.addEventListener('click', openGamesHub);
   gamesHead.appendChild(gamesTitle);
-  gamesHead.appendChild(gamesAllBtn);
 
   // פרומו משחקים מתחלף בתפריט הצד — רק המשחקים מדף המשחקים (netplay/index.html) | HYPER CORE TECH
   const NETPLAY_PROMO_GAMES = [
@@ -10213,7 +10212,6 @@ function createSidebarFollowersSection() {
   gamesPromo.addEventListener('mouseleave', () => { promoHover = false; });
 
   gamesPromo.appendChild(promoStage);
-  gamesPromo.appendChild(promoDotsWrap);
   restartPromoTimer();
 
   // קו הפרדה אחרי מקטע משחקים
@@ -10241,6 +10239,8 @@ function createSidebarFollowersSection() {
   sidebar.appendChild(separator1);
   sidebar.appendChild(gamesHead);
   sidebar.appendChild(gamesPromo);
+  sidebar.appendChild(promoDotsWrap);
+  sidebar.appendChild(gamesAllBtn);
   sidebar.appendChild(separator2); // קו בין משחקים לעוקבים
   sidebar.appendChild(title);
   sidebar.appendChild(followersList);

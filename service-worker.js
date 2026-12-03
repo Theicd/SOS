@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203games1'; // Remove desktop More button and replace sidebar games list with rotating Netplay promo banner
+  const CACHE_NAME = 'sos-cache-v20261203games2'; // Fix promo dots size/placement and move styled All Games button below promo card
   const PRECACHE_URLS = [
     './',
     './videos.html',
