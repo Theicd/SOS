@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203prev1'; // Show desktop compose media preview in natural aspect ratio (contain)
+  const CACHE_NAME = 'sos-cache-v20261203prev2'; // Show desktop gallery review video/image in natural aspect ratio (contain)
   const PRECACHE_URLS = [
     './',
     './videos.html',
