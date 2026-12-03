@@ -3,7 +3,7 @@
   'use strict';
 
   const BASE_URL = new URL('./media-squash/', document.baseURI || window.location.href).href;
-  const VER = '20261202sq1';
+  const VER = '20261203sq2';
 
   let videoModPromise = null;
   let imageModPromise = null;

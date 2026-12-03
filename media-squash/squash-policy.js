@@ -156,35 +156,46 @@ export function classifyVideo(input) {
     };
   }
 
-  // Small clips (≤5MB) without a resolution downscale: never crush with aggressive "web"
-  // quality (e.g. 576p 3MB→1MB @445kbps with heavy cubes).
-  // Skip only when already at/near the sharpness floor; otherwise gentle encode (~1.5–2MB, sharp).
-  const isSmallClip = m.avcOk && !m.resDownscale && input.fileSize <= 5 * 1048576;
-  if (isSmallClip && m.srcBr > 0) {
+  // Sharpness guard for already-H.264 clips without a resolution downscale (duration-independent):
+  // Never crush a clip that is already at/near the sharpness floor (e.g. 576x864 60s @935kbps / 0.063 bpp
+  // like MACVAR.mp4 — 1-pass WebCodecs with 0 B-frames would halve it to ~460kbps and paint heavy motion cubes).
+  if (m.avcOk && !m.resDownscale && m.srcBr > 0) {
     const fps = input.outFps || input.inFps || 30;
     const floor = sharpnessFloorBitrate(input.inW, input.inH, fps);
-    const gentle = gentleBitrateFor(m.srcBr, input.inW, input.inH, fps);
-    // Already at/under the sharpness floor, or gentle trim would barely shrink → keep original.
-    const alreadyHard =
-      m.srcBr <= floor * 1.15 || !gentle || gentle >= m.srcBr * 0.9 || m.srcBr - gentle < m.srcBr * 0.1;
-    if (alreadyHard) {
+    if (m.srcBr <= floor * 1.3) {
       return {
         ...base,
         profile: 'skip-lean',
         skip: true,
         reason: 'already-hard-compressed',
+        targetBr: floor
+      };
+    }
+
+    // Small clips (≤5MB): gentle trim (~25%, never below sharpness floor).
+    if (input.fileSize <= 5 * 1048576) {
+      const gentle = gentleBitrateFor(m.srcBr, input.inW, input.inH, fps);
+      const alreadyHard =
+        !gentle || gentle >= m.srcBr * 0.9 || m.srcBr - gentle < m.srcBr * 0.1;
+      if (alreadyHard) {
+        return {
+          ...base,
+          profile: 'skip-lean',
+          skip: true,
+          reason: 'already-hard-compressed',
+          targetBr: floor,
+          gentleBitrate: gentle
+        };
+      }
+      return {
+        ...base,
+        profile: 'squash-gentle',
+        skip: false,
+        reason: 'gentle-small-clip',
         targetBr: floor,
         gentleBitrate: gentle
       };
     }
-    return {
-      ...base,
-      profile: 'squash-gentle',
-      skip: false,
-      reason: 'gentle-small-clip',
-      targetBr: floor,
-      gentleBitrate: gentle
-    };
   }
 
   // Growth guard: source already at/under the encoder bitrate for this quality

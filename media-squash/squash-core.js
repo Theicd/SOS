@@ -17,6 +17,7 @@ import {
 import {
   QUALITY_LEVELS,
   estimateTargetVideoBitrate,
+  sharpnessFloorBitrate,
   assessAlreadyCompressed,
   classifyVideo
 } from './squash-policy.js';
@@ -55,7 +56,7 @@ export const SOS_FAST_DEFAULTS = Object.freeze({
   resolution: '720p',
   audio: 'auto',
   audioBitrate: 128000,
-  keyFrameInterval: 5,
+  keyFrameInterval: 2,
   hardwareAcceleration: 'prefer-hardware',
   keepOriginalIfLarger: true,
   /** Skip re-encode when source is already leaner than the WebCodecs quality target (TikTok-like). */
@@ -319,11 +320,28 @@ export async function squashVideo(file, opts, onProgress) {
     };
   }
 
+  // Enforce a sharpness floor (~0.05 bpp) on non-gentle encodes so WebCodecs 1-pass
+  // (0 B-frames) never crushes fast motion into macroblock cubes, while never exceeding ~85% of source bitrate.
+  const outW = size ? size.width : inW;
+  const outH = size ? size.height : inH;
+  const outFps = fpsCapped ? fpsCap : (inFps || 30);
+  const estTargetBr = estimateTargetVideoBitrate(outW, outH, o.quality);
+  const rawFloorBr = sharpnessFloorBitrate(outW, outH, outFps);
+  const cappedFloorBr = sourceVideoBitrate > 0
+    ? Math.min(rawFloorBr, Math.round(sourceVideoBitrate * 0.85))
+    : rawFloorBr;
+  const floorBitrate = !gentle && estTargetBr > 0 && cappedFloorBr > estTargetBr
+    ? cappedFloorBr
+    : null;
+
   const buildVideoCfg = (hwMode, useGentle) => {
+    const targetBitrate = useGentle
+      ? Math.round(already.gentleBitrate)
+      : floorBitrate;
     const cfg = {
       codec: 'avc',
-      quality: useGentle
-        ? new Quality({ bitrate: Math.round(already.gentleBitrate), bitrateMode: 'variable' })
+      quality: targetBitrate
+        ? new Quality({ bitrate: targetBitrate, bitrateMode: 'variable' })
         : new Quality(level),
       hardwareAcceleration: hwMode,
       forceTranscode: true
