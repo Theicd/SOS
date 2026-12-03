@@ -1500,9 +1500,9 @@ function handleHomeButtonAction() {
     return 'closed-overlay';
   }
 
-  // IPTV / משחקים / פוסטים שלי — לחיצה אחת מחזירה לבית, בלי הודעת רענון | HYPER CORE TECH
+  // IPTV / משחקים / פוסטים שלי / במעקב — לחיצה אחת מחזירה לבית, בלי הודעת רענון | HYPER CORE TECH
   const mode = state && state.feedMode;
-  if (mode === 'live-tv' || mode === 'games' || mode === 'own-posts') {
+  if (mode === 'live-tv' || mode === 'games' || mode === 'own-posts' || mode === 'following') {
     clearHomeRefreshArm();
     try {
       if (mode === 'live-tv' && typeof App.exitLiveTvFeedMode === 'function') {
@@ -1511,6 +1511,8 @@ function handleHomeButtonAction() {
         App.exitGamesFeedMode();
       } else if (mode === 'own-posts' && typeof App.exitOwnPostsFeedMode === 'function') {
         App.exitOwnPostsFeedMode({ reopenProfile: false });
+      } else if (mode === 'following' && typeof App.exitFollowingFeedMode === 'function') {
+        App.exitFollowingFeedMode();
       }
     } catch (_) {}
     try { resumeCenteredFeedVideo(); } catch (_) {}
@@ -10570,8 +10572,21 @@ function applyFeedDomOrder(sourceVideos) {
   }
 }
 
+function getFollowedPubkeySet() {
+  const App = window.NostrApp || {};
+  const list = typeof App.getFollowingList === 'function' ? App.getFollowingList() : [];
+  const set = new Set();
+  if (Array.isArray(list)) {
+    list.forEach((pk) => {
+      const norm = String(pk || '').trim().toLowerCase();
+      if (norm) set.add(norm);
+    });
+  }
+  return set;
+}
+
 function getDisplayVideos() {
-  // פיד כללי = בלי משחקים ובלי ערוצי LIVE; משחקים / LIVE TV / פוסטים שלי = מצבים נפרדים | HYPER CORE TECH
+  // פיד כללי = בלי משחקים ובלי ערוצי LIVE; משחקים / LIVE TV / פוסטים שלי / במעקב = מצבים נפרדים | HYPER CORE TECH
   if (state.feedMode === 'games') {
     return buildGamesFeedVideos();
   }
@@ -10580,6 +10595,19 @@ function getDisplayVideos() {
   }
   if (state.feedMode === 'own-posts') {
     return Array.isArray(state.ownPostsVideos) ? state.ownPostsVideos : [];
+  }
+  if (state.feedMode === 'following') {
+    const followed = getFollowedPubkeySet();
+    if (!followed.size) return [];
+    const all = Array.isArray(state.videos) ? state.videos : [];
+    return sortVideosByCreatedAtDesc(
+      all.filter((v) =>
+        isGeneralFeedVideo(v) &&
+        !isMediaUnavailable(v) &&
+        !isVideoAuthorSuppressed(v) &&
+        followed.has(String(v.pubkey || '').trim().toLowerCase())
+      )
+    );
   }
   const all = Array.isArray(state.videos) ? state.videos : [];
   const filtered = sortVideosByCreatedAtDesc(
@@ -10920,6 +10948,71 @@ function exitGamesFeedMode() {
   syncTopFeedTab('feed');
   forceFullFeedRerender();
   console.log('[VIDEOS] Games feed mode OFF');
+  return true;
+}
+
+// חלק פיד במעקב (videos.js) – מציג רק סרטונים/תמונות ממשתמשים שהמשתמש עוקב אחריהם (קאש + P2P/טורנט + Blossom) | HYPER CORE TECH
+function openFollowingFeedMode() {
+  if (state.feedMode === 'own-posts') {
+    state.ownPostsVideos = [];
+    state.ownPostsStartId = null;
+    document.body.classList.remove('videos-feed-mode-own-posts');
+  }
+  if (state.feedMode === 'games') document.body.classList.remove('videos-feed-mode-games');
+  if (state.feedMode === 'live-tv') document.body.classList.remove('videos-feed-mode-live-tv');
+  state.feedMode = 'following';
+  document.body.classList.add('videos-feed-mode-following');
+  ensureOwnPostsBackButton();
+  forceFullFeedRerender();
+  const displayNow = getDisplayVideos();
+  if (!displayNow.length && selectors.status) {
+    const followed = getFollowedPubkeySet();
+    selectors.status.textContent = followed.size
+      ? 'אין עדיין סרטונים ממשתמשים שאתה עוקב אחריהם'
+      : 'עדיין אינך עוקב אחרי משתמשים — לחץ + עקוב על יוצר כדי לראות כאן את הסרטונים שלו';
+    selectors.status.style.display = 'block';
+  }
+  // רענון רקע ממוקד מה־relays לפי רשימת הנעקבים (משלים סרטונים שלא היו עדיין בקאש המקומי) | HYPER CORE TECH
+  const App = window.NostrApp || {};
+  const followedList = Array.from(getFollowedPubkeySet());
+  if (followedList.length && App.pool && Array.isArray(App.relayUrls) && App.relayUrls.length) {
+    Promise.resolve(App.pool.querySync(App.relayUrls, { kinds: [1], authors: followedList, limit: 80 }))
+      .then((events) => {
+        if (!Array.isArray(events) || !events.length) return;
+        const existingIds = new Set((state.videos || []).map((v) => v && v.id));
+        const parsed = typeof buildOwnPostsVideosFromEvents === 'function'
+          ? buildOwnPostsVideosFromEvents(events)
+          : [];
+        let added = 0;
+        parsed.forEach((v) => {
+          if (!v || !v.id || existingIds.has(v.id)) return;
+          if (isGeneralFeedVideo(v) && !isMediaUnavailable(v) && !isVideoAuthorSuppressed(v)) {
+            state.videos.push(v);
+            existingIds.add(v.id);
+            added += 1;
+          }
+        });
+        if (added > 0) {
+          state.videos.sort((a, b) => getVideoCreatedAt(b) - getVideoCreatedAt(a));
+          saveFeedCache(state.videos);
+          if (state.feedMode === 'following') {
+            forceFullFeedRerender();
+          }
+        }
+      })
+      .catch(() => {});
+  }
+  console.log('[VIDEOS] Following feed mode ON', { count: displayNow.length, followedCount: followedList.length });
+  return true;
+}
+
+function exitFollowingFeedMode() {
+  if (state.feedMode !== 'following') return false;
+  state.feedMode = 'all';
+  document.body.classList.remove('videos-feed-mode-following');
+  syncTopFeedTab('feed');
+  forceFullFeedRerender();
+  console.log('[VIDEOS] Following feed mode OFF');
   return true;
 }
 
@@ -11533,6 +11626,7 @@ function openGamesPanel(href = './games.html') {
   if (state.feedMode === 'live-tv') exitLiveTvFeedMode();
   if (state.feedMode === 'own-posts') exitOwnPostsFeedMode();
   if (state.feedMode === 'games') exitGamesFeedMode();
+  if (state.feedMode === 'following') exitFollowingFeedMode();
   try { pauseAllFeedVideos({ muteFeed: true }); } catch (_) {}
   const nextSrc = new URL('./netplay/index.html?embedded=1&v=20261031trim1', window.location.href).href;
   if (!String(gamesFrame.src || '').includes('netplay/index.html')) {
@@ -11730,6 +11824,8 @@ window.exitLiveTvFeedMode = exitLiveTvFeedMode;
 window.enterLiveTvFeedMode = enterLiveTvFeedMode;
 window.enterOwnPostsFeedMode = enterOwnPostsFeedMode;
 window.exitOwnPostsFeedMode = exitOwnPostsFeedMode;
+window.openFollowingFeedMode = openFollowingFeedMode;
+window.exitFollowingFeedMode = exitFollowingFeedMode;
 window.refreshLiveTvFeed = refreshLiveTvFeed;
 window.getSharedGamePosts = getSharedGamePosts;
 window.softRefreshVideosFeed = softRefreshVideosFeed;
@@ -11755,6 +11851,8 @@ window.isOnVideosFeedPage = isOnVideosFeedPage;
   AppRef.enterLiveTvFeedMode = enterLiveTvFeedMode;
   AppRef.enterOwnPostsFeedMode = enterOwnPostsFeedMode;
   AppRef.exitOwnPostsFeedMode = exitOwnPostsFeedMode;
+  AppRef.openFollowingFeedMode = openFollowingFeedMode;
+  AppRef.exitFollowingFeedMode = exitFollowingFeedMode;
   AppRef.refreshLiveTvFeed = refreshLiveTvFeed;
   AppRef.getSharedGamePosts = getSharedGamePosts;
   AppRef.softRefreshVideosFeed = softRefreshVideosFeed;

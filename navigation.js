@@ -422,6 +422,21 @@
       console.warn('[NAV] openLiveWatchHub not available');
       return;
     }
+
+    // במעקב: פיד מסונן לסרטונים של משתמשים שהמשתמש עוקב אחריהם (קאש + P2P/טורנט + Blossom) | HYPER CORE TECH
+    if (key === 'following') {
+      closeAllOverlays();
+      updateNavSelection('following');
+      if (typeof App.openFollowingFeedMode === 'function') {
+        App.openFollowingFeedMode();
+        return;
+      }
+      if (typeof window.openFollowingFeedMode === 'function') {
+        window.openFollowingFeedMode();
+        return;
+      }
+      return;
+    }
     
     // חלק סגירת overlays (navigation.js) – בית מטופל ב־handleHomeButtonAction (בלי רענון בלחיצה 1) | HYPER CORE TECH
     let overlayClosed = false;

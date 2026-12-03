@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203nav1'; // Remove duplicate top-left games button on desktop videos feed
+  const CACHE_NAME = 'sos-cache-v20261203fol1'; // Wire "במעקב" (following) feed mode with local cache, P2P/torrent, and relay hydration
   const PRECACHE_URLS = [
     './',
     './videos.html',
