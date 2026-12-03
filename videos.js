@@ -1485,6 +1485,7 @@ function handleHomeButtonAction() {
     } catch (_) {}
     clearHomeRefreshArm();
     try {
+      if (typeof App.closeExplorePanel === 'function') App.closeExplorePanel();
       if (typeof App.closeAllOverlays === 'function') App.closeAllOverlays();
     } catch (_) {}
     resumeCenteredFeedVideo();
@@ -1553,7 +1554,8 @@ function areFeedOverlaysOpen() {
       return !!navCheck();
     }
   } catch (_) {}
-  const ids = ['profilePanel', 'publicProfilePanel', 'gamesPanel', 'nzpPanel', 'chatPanel', 'notificationsPanel'];
+  const ids = ['profilePanel', 'publicProfilePanel', 'gamesPanel', 'nzpPanel', 'chatPanel', 'notificationsPanel', 'explorePanel'];
+  if (document.body.classList.contains('explore-panel-open')) return true;
   if (document.body.classList.contains('videos-comments-open')) return true;
   if (document.querySelector('.videos-comments-overlay')) return true;
   return ids.some((id) => {

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203exp3'; // Batched Explore loading (18/batch), dead-video filtering, and local-only IndexedDB thumbnail cache
+  const CACHE_NAME = 'sos-cache-v20261203exp4'; // Close Explore panel immediately when clicking Home button
   const PRECACHE_URLS = [
     './',
     './videos.html',
