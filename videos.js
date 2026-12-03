@@ -10040,41 +10040,181 @@ function createSidebarFollowersSection() {
   const separator2 = document.createElement('div');
   separator2.className = 'sidebar-followers-separator';
 
-  // כותרת משחקים
+  // כותרת משחקים + קישור לכל המשחקים (netplay) | HYPER CORE TECH
+  const gamesHead = document.createElement('div');
+  gamesHead.className = 'sidebar-games-head';
+
   const gamesTitle = document.createElement('div');
   gamesTitle.className = 'nav-section-title sidebar-games-title';
   gamesTitle.textContent = 'משחקים';
 
-  // רשימת משחקים
-  const gamesList = document.createElement('ul');
-  gamesList.className = 'sidebar-games-list';
+  const gamesAllBtn = document.createElement('button');
+  gamesAllBtn.type = 'button';
+  gamesAllBtn.className = 'sidebar-games-all-btn';
+  gamesAllBtn.innerHTML = '<span>כל המשחקים</span><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>';
 
   const App = window.NostrApp || {};
 
-  const makeGameItem = (label, iconClass, href) => {
-    const li = document.createElement('li');
-    li.className = 'sidebar-game-item';
-    li.innerHTML = `
-      <span class="sidebar-game-label">${label}</span>
-      <i class="${iconClass}"></i>
-    `;
-    li.addEventListener('click', (e) => {
-      e.preventDefault();
+  const openGamesHub = (e) => {
+    if (e) e.preventDefault();
+    if (typeof App.openGamesPanel === 'function') {
+      App.openGamesPanel('./netplay/index.html');
+    } else {
+      window.location.href = './netplay/index.html';
+    }
+  };
+  gamesAllBtn.addEventListener('click', openGamesHub);
+  gamesHead.appendChild(gamesTitle);
+  gamesHead.appendChild(gamesAllBtn);
+
+  // פרומו משחקים מתחלף בתפריט הצד — רק המשחקים מדף המשחקים (netplay/index.html) | HYPER CORE TECH
+  const NETPLAY_PROMO_GAMES = [
+    {
+      id: 'kart',
+      title: 'KART ROYALE',
+      subtitle: 'מרוץ קטן. אקשן גדול.',
+      badge: 'מרוצים • P2P',
+      poster: './netplay/assets/posters/kart-portrait.jpg',
+      internalHref: 'games.html#kart'
+    },
+    {
+      id: 'chess',
+      title: "KING'S GAMBIT",
+      subtitle: 'שחמט שהופך לקרב אפי.',
+      badge: 'שחמט • 3D',
+      poster: './netplay/assets/posters/chess-portrait.jpg',
+      internalHref: 'games.html#chess'
+    },
+    {
+      id: 'quake',
+      title: 'SOS QUAKE',
+      subtitle: 'נכנסים לזירה. לא נרגעים.',
+      badge: 'FPS • Co-op',
+      poster: './netplay/assets/posters/quake-portrait.jpg',
+      externalUrl: 'https://theicd.github.io/sos010-quake/'
+    },
+    {
+      id: 'astra',
+      title: "ASTRA'S POTATO FARM",
+      subtitle: 'החווה הכי חמודה ברשת.',
+      badge: 'חווה • הרפתקה',
+      poster: './netplay/assets/posters/astra-portrait.jpg',
+      externalUrl: 'https://theicd.github.io/ASTRAFARM/'
+    },
+    {
+      id: 'nzp',
+      title: 'NZ: PORTABLE',
+      subtitle: 'שורדים מול גלי זומבים.',
+      badge: 'הישרדות • זומבים',
+      poster: './netplay/assets/posters/nzp-portrait.jpg',
+      internalHref: 'games.html#nzp'
+    }
+  ];
+
+  const launchPromoGame = (game) => {
+    if (!game) return;
+    if (game.internalHref) {
       if (typeof App.openGamesPanel === 'function') {
-        App.openGamesPanel(href);
+        App.openGamesPanel(game.internalHref);
       } else {
-        window.location.href = href;
+        window.location.href = game.internalHref;
       }
-    });
-    return li;
+      return;
+    }
+    if (game.externalUrl) {
+      window.open(game.externalUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
-  gamesList.appendChild(makeGameItem('דף המשחקים', 'fa-solid fa-gamepad', './netplay/index.html'));
-  gamesList.appendChild(makeGameItem('משחק רשת דום', 'fa-solid fa-gun', 'games.html#doom'));
-  gamesList.appendChild(makeGameItem('משחק רשת זומבים', 'fa-solid fa-skull', 'games.html#nzp'));
-  gamesList.appendChild(makeGameItem('משחק רשת טריוויה', 'fa-solid fa-dice', 'games.html#trivia'));
-  gamesList.appendChild(makeGameItem('משחק רשת קארטינג', 'fa-solid fa-flag-checkered', 'games.html#kart'));
-  gamesList.appendChild(makeGameItem('משחק רשת שחמט', 'fa-solid fa-chess', 'games.html#chess'));
+  const gamesPromo = document.createElement('div');
+  gamesPromo.className = 'sidebar-games-promo';
+  gamesPromo.setAttribute('role', 'region');
+  gamesPromo.setAttribute('aria-label', 'משחקי SOS NETPLAY');
+
+  const promoStage = document.createElement('div');
+  promoStage.className = 'sidebar-games-promo__stage';
+
+  const promoSlides = [];
+  const promoDots = [];
+  let promoIdx = Math.floor(Math.random() * NETPLAY_PROMO_GAMES.length);
+  let promoTimer = null;
+  let promoHover = false;
+
+  NETPLAY_PROMO_GAMES.forEach((game, idx) => {
+    const slide = document.createElement('div');
+    slide.className = 'sidebar-games-promo__slide' + (idx === promoIdx ? ' is-active' : '');
+    slide.dataset.gameId = game.id;
+    slide.innerHTML = `
+      <img class="sidebar-games-promo__img" src="${game.poster}" alt="${game.title}" loading="lazy" decoding="async">
+      <div class="sidebar-games-promo__scrim" aria-hidden="true"></div>
+      <span class="sidebar-games-promo__badge">${game.badge}</span>
+      <div class="sidebar-games-promo__body">
+        <div class="sidebar-games-promo__title" dir="ltr">${game.title}</div>
+        <div class="sidebar-games-promo__sub">${game.subtitle}</div>
+        <button type="button" class="sidebar-games-promo__cta">
+          <i class="fa-solid fa-play" aria-hidden="true"></i>
+          <span>שחקו עכשיו</span>
+        </button>
+      </div>
+    `;
+    slide.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      launchPromoGame(game);
+    });
+    promoStage.appendChild(slide);
+    promoSlides.push(slide);
+  });
+
+  const promoDotsWrap = document.createElement('div');
+  promoDotsWrap.className = 'sidebar-games-promo__dots';
+  promoDotsWrap.setAttribute('role', 'tablist');
+  promoDotsWrap.setAttribute('aria-label', 'בחירת משחק');
+
+  const setPromoIndex = (nextIdx) => {
+    const total = NETPLAY_PROMO_GAMES.length;
+    promoIdx = ((nextIdx % total) + total) % total;
+    promoSlides.forEach((el, i) => el.classList.toggle('is-active', i === promoIdx));
+    promoDots.forEach((dot, i) => {
+      const on = i === promoIdx;
+      dot.classList.toggle('is-active', on);
+      dot.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  };
+
+  NETPLAY_PROMO_GAMES.forEach((game, idx) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'sidebar-games-promo__dot' + (idx === promoIdx ? ' is-active' : '');
+    dot.setAttribute('role', 'tab');
+    dot.setAttribute('aria-label', game.title);
+    dot.setAttribute('aria-selected', idx === promoIdx ? 'true' : 'false');
+    dot.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setPromoIndex(idx);
+      restartPromoTimer();
+    });
+    promoDotsWrap.appendChild(dot);
+    promoDots.push(dot);
+  });
+
+  const reducedMotionMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  const restartPromoTimer = () => {
+    if (promoTimer) clearInterval(promoTimer);
+    if (reducedMotionMq && reducedMotionMq.matches) return;
+    promoTimer = window.setInterval(() => {
+      if (document.hidden || promoHover || !gamesPromo.isConnected) return;
+      setPromoIndex(promoIdx + 1);
+    }, 4200);
+  };
+
+  gamesPromo.addEventListener('mouseenter', () => { promoHover = true; });
+  gamesPromo.addEventListener('mouseleave', () => { promoHover = false; });
+
+  gamesPromo.appendChild(promoStage);
+  gamesPromo.appendChild(promoDotsWrap);
+  restartPromoTimer();
 
   // קו הפרדה אחרי מקטע משחקים
   const gamesSeparatorAfter = document.createElement('div');
@@ -10099,8 +10239,8 @@ function createSidebarFollowersSection() {
   
   // הוספה לתפריט הצד – משחקים לפני חשבונות עוקבים | HYPER CORE TECH
   sidebar.appendChild(separator1);
-  sidebar.appendChild(gamesTitle);
-  sidebar.appendChild(gamesList);
+  sidebar.appendChild(gamesHead);
+  sidebar.appendChild(gamesPromo);
   sidebar.appendChild(separator2); // קו בין משחקים לעוקבים
   sidebar.appendChild(title);
   sidebar.appendChild(followersList);
