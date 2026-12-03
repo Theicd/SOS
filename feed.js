@@ -2279,6 +2279,12 @@
       if (panel.hasAttribute('hidden')) {
         return;
       }
+      // בדסקטופ המגירה מעוגנת ב-CSS צמוד משמאל לתפריט הצד (כמו טיקטוק) | HYPER CORE TECH
+      if ((window.innerWidth || document.documentElement.clientWidth || 0) >= 1024) {
+        panel.style.left = '';
+        panel.style.top = '';
+        return;
+      }
       const toggleRect = toggle.getBoundingClientRect();
       const panelWidth = panel.offsetWidth || 320;
       const panelHeight = panel.offsetHeight || 360;
@@ -2309,33 +2315,34 @@
         closePanel();
       }
     };
-    // חלק התראות (feed.js) – מאזין לכפתור ההתראות מפנה ל-chat-ui.js שמטפל בפאנל המשולב | HYPER CORE TECH
+    // חלק התראות (feed.js) – בדסקטופ פותח מגירת התראות מהתפריט שמאלה (כמו טיקטוק); במובייל ממשיך דרך chat-ui.js | HYPER CORE TECH
     toggle.addEventListener('click', (event) => {
       event.stopPropagation();
-      // סגירת פאנל פרופיל אם פתוח | HYPER CORE TECH
+      const isDesktop = (window.innerWidth || document.documentElement.clientWidth || 0) >= 1024;
+      // סגירת פאנל פרופיל / סייר אם פתוח | HYPER CORE TECH
       if (typeof App.closeProfilePanel === 'function') {
         App.closeProfilePanel();
       }
-      // לוגיקה הגיונית: פתוח בהתראות→סגור, פתוח בשיחות→עבור להתראות, סגור→פתח התראות
-      if (typeof App.openNotificationsPanel === 'function') {
+      if (typeof App.closeExplorePanel === 'function') {
+        App.closeExplorePanel();
+      }
+      // במובייל בלבד: מפנה לטאב ההתראות המשולב ב-chat-ui.js | HYPER CORE TECH
+      if (!isDesktop && typeof App.openNotificationsPanel === 'function') {
         const chatState = App.chatState || {};
         if (chatState.isOpen) {
           if (chatState.footerMode === 'notifications') {
-            // כבר בטאב התראות - סגור
             if (typeof App.closeNotificationsPanel === 'function') {
               App.closeNotificationsPanel();
             }
           } else {
-            // בטאב אחר (שיחות) - עבור להתראות
             App.openNotificationsPanel();
           }
         } else {
-          // הפאנל סגור - פתח בטאב התראות
           App.openNotificationsPanel();
         }
         return;
       }
-      // fallback - פתיחת הפאנל העצמאי אם chat-ui.js לא זמין
+      // דסקטופ (או fallback): פתיחת מגירת ההתראות העצמאית #notificationsPanel מהתפריט שמאלה | HYPER CORE TECH
       const isHidden = panel.hasAttribute('hidden');
       if (isHidden) {
         if (typeof App.closeChatPanel === 'function') {
@@ -2343,12 +2350,15 @@
         }
         renderNotificationList();
         panel.removeAttribute('hidden');
+        panel.hidden = false;
+        toggle.classList.add('is-active');
         positionPanel();
         window.addEventListener('resize', positionPanel);
         markAllNotificationsRead();
         document.addEventListener('click', outsideListener, true);
       } else {
         closePanel();
+        toggle.classList.remove('is-active');
       }
     });
     if (markReadButton) {
@@ -2373,6 +2383,37 @@
   if (typeof App.getNotificationsSnapshot !== 'function') {
     App.getNotificationsSnapshot = getNotificationSnapshot;
   }
+
+  // חלק התראות מערכת (feed.js) – מאפשר לדחוף התראת מערכת (סיום העלאה / כתוביות מוכנות) לראש רשימת ההתראות | HYPER CORE TECH
+  App.pushSystemNotification = function pushSystemNotification(opts) {
+    try {
+      const listEl = document.getElementById('notificationsList');
+      const emptyEl = document.getElementById('notificationsEmpty');
+      if (!listEl) return false;
+      const item = document.createElement('li');
+      item.className = 'notification-item notification-item--system is-unread';
+      item.style.cssText = 'display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer;';
+      const title = String((opts && opts.title) || 'הודעת מערכת');
+      const text = String((opts && opts.text) || '');
+      item.innerHTML = `<span style="font-size:1.1rem;line-height:1.2;">🔔</span><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.9rem;color:#fff;">${title.replace(/</g, '&lt;')}</div>${text ? `<div style="font-size:0.84rem;color:rgba(255,255,255,0.75);margin-top:2px;">${text.replace(/</g, '&lt;')}</div>` : ''}</div>`;
+      if (opts && typeof opts.onClick === 'function') {
+        item.addEventListener('click', () => {
+          try { opts.onClick(); } catch (_) {}
+        });
+      }
+      listEl.prepend(item);
+      if (emptyEl) emptyEl.hidden = true;
+      const badge = document.getElementById('notificationsBadge');
+      if (badge) {
+        const cur = parseInt(badge.textContent || '0', 10) || 0;
+        badge.textContent = String(cur + 1);
+        badge.hidden = false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
   if (typeof App.subscribeNotifications !== 'function') {
     App.subscribeNotifications = function subscribeNotifications(callback) {
       if (typeof callback !== 'function') {

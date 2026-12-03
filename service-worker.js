@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203exp4'; // Close Explore panel immediately when clicking Home button
+  const CACHE_NAME = 'sos-cache-v20261203notif1'; // Open desktop notifications as TikTok-style side drawer from right nav + system notifications API
   const PRECACHE_URLS = [
     './',
     './videos.html',
