@@ -157,12 +157,12 @@ export function classifyVideo(input) {
   }
 
   // Sharpness guard for already-H.264 clips without a resolution downscale (duration-independent):
-  // Never crush a clip that is already at/near the sharpness floor (e.g. 576x864 60s @935kbps / 0.063 bpp
-  // like MACVAR.mp4 — 1-pass WebCodecs with 0 B-frames would halve it to ~460kbps and paint heavy motion cubes).
+  // Skip only when already at/under 0.9× of the sharpness floor (≤0.045 bpp); clips above that
+  // (like MACVAR.mp4 at 0.063 bpp / 935kbps) still compress, protected by the 0.8× floor (~0.04 bpp) in squash-core.
   if (m.avcOk && !m.resDownscale && m.srcBr > 0) {
     const fps = input.outFps || input.inFps || 30;
     const floor = sharpnessFloorBitrate(input.inW, input.inH, fps);
-    if (m.srcBr <= floor * 1.3) {
+    if (m.srcBr <= floor * 0.9) {
       return {
         ...base,
         profile: 'skip-lean',

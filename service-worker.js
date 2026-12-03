@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203sq2'; // Enforce 0.05 bpp sharpness floor & 2s GOP to prevent motion blocking (MACVAR.mp4)
+  const CACHE_NAME = 'sos-cache-v20261203sq3'; // Tune SOS Squash skip to 0.9x floor and encode floor to 0.8x (0.04 bpp)
   const PRECACHE_URLS = [
     './',
     './videos.html',
