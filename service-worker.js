@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203sq3'; // Tune SOS Squash skip to 0.9x floor and encode floor to 0.8x (0.04 bpp)
+  const CACHE_NAME = 'sos-cache-v20261203prev1'; // Show desktop compose media preview in natural aspect ratio (contain)
   const PRECACHE_URLS = [
     './',
     './videos.html',
