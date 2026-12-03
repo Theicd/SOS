@@ -6527,6 +6527,9 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
       <div class="videos-text-content">
         ${formattedContent || '<p class="videos-text-paragraph">אין תיאור לסרטון זה.</p>'}
       </div>
+      <div class="videos-text-footer">
+        <button type="button" class="videos-text-less" aria-label="הצג פחות">פחות</button>
+      </div>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -6538,7 +6541,7 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
   };
 
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay || e.target.closest('.videos-text-close')) {
+    if (e.target === overlay || e.target.closest('.videos-text-close') || e.target.closest('.videos-text-less')) {
       closePanel();
     }
   });

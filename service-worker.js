@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203desc1'; // Fix &#39; hashtag corruption and dock desktop description panel like TikTok
+  const CACHE_NAME = 'sos-cache-v20261203desc2'; // Seamless TikTok-style borderless desktop description with "פחות" toggle
   const PRECACHE_URLS = [
     './',
     './videos.html',
