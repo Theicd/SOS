@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205cleanup1'; // Remove obsolete Growth Dashboard and SPEAR ONE smart-contract investment UI from the live product surface
+  const CACHE_NAME = 'sos-cache-v20261205cleanup2'; // Purge obsolete investment/marketing narrative from auth and old SEO pages so crawlers and models see accurate SOS010 product framing
   const PRECACHE_URLS = [
     './',
     './videos.html',

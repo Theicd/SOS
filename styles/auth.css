@@ -62,7 +62,7 @@
 }
 
 .auth-floating-nav__link:active { transform: translateY(0); }
-/* קובץ auth.css – פריסת דף החיבור/הרשמה של SphereOne Social | חלק בסיסי – משתני עיצוב גלובליים */
+/* קובץ auth.css – פריסת דף החיבור/הרשמה של SOS010 | חלק בסיסי – משתני עיצוב גלובליים */
 :root {
   --bg: #0f121a;
   --card-top: #1f2634;
@@ -1481,16 +1481,8 @@ body.auth-body .site-header__nav-link { font-size: 0.8rem; padding: 4px 8px; bor
   color: rgba(255,255,255,0.9);
 }
 
-.auth-bottom-nav__link[data-modal="spearInfo"] i {
+.auth-bottom-nav__link[data-modal="sosInfo"] i {
   color: #3a8bff;
-}
-
-.auth-bottom-nav__link[data-modal="blockchainInfo"] i {
-  color: #00d1b2;
-}
-
-.auth-bottom-nav__link[data-modal="partnershipInfo"] i {
-  color: #ffd700;
 }
 
 .gold-icon {

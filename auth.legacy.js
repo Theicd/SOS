@@ -546,7 +546,7 @@
       setCreateStatus('אין קוד לשלוח.', 'error');
       return;
     }
-    const message = encodeURIComponent(`הקוד האישי שלי ל-SphereOne Social:\n${value}`);
+    const message = encodeURIComponent(`הקוד האישי שלי ל-SOS010:\n${value}`);
     const url = `https://wa.me/?text=${message}`;
     window.open(url, '_blank', 'noopener');
     setCreateStatus('פתחתי עבורך וואטסאפ לשיתוף הקוד.');
