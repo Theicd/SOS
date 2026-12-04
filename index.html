@@ -83,8 +83,6 @@
     <link rel="stylesheet" href="./styles/media-overrides.css">
     <link rel="stylesheet" href="./styles/home-feed.css">
     <link rel="stylesheet" href="./styles/splash-screen.css">
-    <link rel="stylesheet" href="./styles/market-dashboard.css">
-    <link rel="stylesheet" href="./styles/contract-dashboard-v2.css">
     <link rel="stylesheet" href="./styles/game-trivia.css">
     <!-- חלק צ'אט (index.html) – טוען את עיצוב מסנג'ר הצ'אט -->
     <link rel="stylesheet" href="./styles/chat.css?v=20260920pres2">
@@ -270,18 +268,9 @@
                         <span id="topBarProfileAvatar">?</span>
                     </button>
                     <div class="top-bar__dropdown" id="topBarProfileMenu" hidden>
-                        <button type="button" class="top-bar__dropdown-item" id="topBarProfileGrowth">
-                            <i class="fa-solid fa-chart-line"></i>
-                            <span>לוח גידול הרשת</span>
-                        </button>
                         <button type="button" class="top-bar__dropdown-item" id="topBarProfileSelf">
                             <i class="fa-solid fa-id-card"></i>
                             <span>הפרופיל שלי</span>
-                        </button>
-                        <!-- חלק חוזה חכם (index.html) – כפתור לפתיחת לוח החוזה החכם מתוך תפריט הפרופיל | HYPER CORE TECH -->
-                        <button type="button" class="top-bar__dropdown-item" id="topBarProfileContract">
-                            <i class="fa-solid fa-handshake"></i>
-                            <span>חוזה חכם</span>
                         </button>
                         <div class="top-bar__dropdown-sep" role="separator" aria-hidden="true"></div>
                         <button type="button" class="top-bar__dropdown-item top-bar__dropdown-item--logout" id="topBarProfileKey" title="התנתק והצג מפתח">
@@ -317,7 +306,6 @@
             </button>
             <!-- חלק ניווט משחקים (index.html) – הכפתור הוסר מכאן ועבר לסרגל העליון -->
             <!-- חלק ניווט הכרויות (index.html) – כפתור המעבר למסך הטינדר החדש -->
-            <!-- חלק ניווט חוזה (index.html) – כפתור "חוזה חכם" בקצה השמאלי להדגשת חוויית ההשקעה -->
         </nav>
         <section class="composer-card">
             <div class="composer-header">
@@ -620,245 +608,7 @@
             <div class="p2p-status" id="keyViewerStatus"></div>
         </div>
     </div>
-    <!-- חלק חוזה חכם 2 (index.html) – חלון אימות סיסמה לפני פתיחת החוזה -->
-    <div class="modal contract-password-modal" id="contractPasswordModal" aria-hidden="true" hidden>
-        <div class="modal-content contract-password-modal__content" role="dialog" aria-modal="true" aria-labelledby="contractPasswordTitle">
-            <h2 id="contractPasswordTitle">גישה לחוזה החכם</h2>
-            <p>כדי להמשיך אל מודול החוזה החכם יש להזין את קוד הגישה שנמסר לך.</p>
-            <label class="contract-password-modal__label" for="contractPasswordInput">קוד גישה</label>
-            <input type="password" id="contractPasswordInput" class="contract-password-modal__input" placeholder="הקלד/י את הסיסמה" autocomplete="off" />
-            <div class="contract-password-modal__error" id="contractPasswordError" role="alert" hidden>סיסמה שגויה. נסו שוב.</div>
-            <div class="modal-actions">
-                <button class="button-secondary" type="button" id="contractPasswordCancel">ביטול</button>
-                <button class="button-primary" type="button" id="contractPasswordSubmit">אישור</button>
-            </div>
-        </div>
-    </div>
-    <section class="growth-dashboard" id="growthDashboard" aria-hidden="true">
-        <div class="growth-dashboard__backdrop" onclick="closeGrowthDashboard()"></div>
-        <article class="growth-dashboard__panel" role="dialog" aria-modal="true">
-            <header class="growth-dashboard__header">
-                <div class="growth-dashboard__title">
-                    <i class="fa-solid fa-chart-line"></i>
-                    <div>
-                        <h2>מדד גידול הרשת</h2>
-                        <p>מעקב בזמן אמת אחרי בריאות האקו-סיסטם</p>
-                    </div>
-                </div>
-                <button class="growth-dashboard__close" type="button" onclick="closeGrowthDashboard()" aria-label="סגירת לוח הגידול">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </header>
-            <nav class="growth-dashboard__tabs" role="tablist">
-                <button class="growth-dashboard__tab is-active" data-tab="overview" role="tab">סקירה</button>
-                <button class="growth-dashboard__tab" data-tab="activity" role="tab">פעילות זמן אמת</button>
-                <button class="growth-dashboard__tab" data-tab="leaders" role="tab">מובילי רשת</button>
-            </nav>
-            <div class="growth-dashboard__content">
-                <section class="growth-dashboard__section" data-pane="overview">
-                    <div class="growth-metrics" id="growthMetrics"></div>
-                    <div class="growth-chart" id="growthChartContainer">
-                        <div class="growth-chart__ranges" role="group" aria-label="טווח היסטוריה">
-                            <button type="button" class="growth-chart__range-button" data-range="1d">יום</button>
-                            <button type="button" class="growth-chart__range-button" data-range="1w">שבוע</button>
-                            <button type="button" class="growth-chart__range-button is-active" data-range="1m">חודש</button>
-                            <button type="button" class="growth-chart__range-button" data-range="3m">3 חודשים</button>
-                            <button type="button" class="growth-chart__range-button" data-range="1y">שנה</button>
-                        </div>
-                        <canvas id="growthChart" aria-label="גרף מגמת פעילות"></canvas>
-                    </div>
-                </section>
-                <section class="growth-dashboard__section is-hidden" data-pane="activity">
-                    <div class="growth-activity" id="growthActivity"></div>
-                </section>
-                <section class="growth-dashboard__section is-hidden" data-pane="leaders">
-                    <div class="growth-leaders" id="growthLeaders"></div>
-                </section>
-            </div>
-            <footer class="growth-dashboard__footer">
-                <div class="growth-dashboard__status" id="growthStatus">מתחבר למדד...</div>
-                <div class="growth-dashboard__actions">
-                    <label class="growth-dashboard__toggle">
-                        <input type="checkbox" id="growthAutoRefresh">
-                        <span>רענון אוטומטי</span>
-                    </label>
-                    <button class="growth-dashboard__refresh" type="button" onclick="refreshGrowthDashboard()">
-                        <i class="fa-solid fa-rotate"></i>
-                        רענן כעת
-                    </button>
-                </div>
-            </footer>
-        </article>
-    </section>
-    <!-- חלק חוזה חכם 2 (index.html) – תצוגת השקעה גרפית חדשה המתמקדת בערך הנכס ובצמיחת הפעילות -->
-    <section class="contract-dashboard-v2" id="contractDashboardV2" aria-hidden="true">
-        <div class="contract-dashboard-v2__backdrop" onclick="closeContractDashboardV2()"></div>
-        <article class="contract-dashboard-v2__panel" role="dialog" aria-modal="true">
-            <header class="top-bar top-bar--profile contract-dashboard-v2__header-bar">
-                <!-- חלק חוזה חכם 2 (index.html) – פס עליון מאוחד עם כפתורי רענון/סגירה -->
-                <div class="top-bar__actions top-bar__actions--profile">
-                    <button class="circle-button top-bar__refresh" id="contractV2RefreshButton" type="button" aria-label="רענון נתוני החוזה">
-                        <i class="fa-solid fa-rotate-right"></i>
-                    </button>
-                </div>
-                <div class="top-bar__title">
-                    <span class="top-bar__title-inner">
-                        <i class="fa-solid fa-signal" aria-hidden="true"></i>
-                        <span>חוזה חכם – SPEAR ONE</span>
-                    </span>
-                    <p class="top-bar__subtitle">השקעה בטכנולוגיה המבוזרת שמשנה את האינטרנט</p>
-                </div>
-                <div class="top-bar__actions top-bar__actions--profile">
-                    <button class="circle-button top-bar__home" type="button" onclick="closeContractDashboardV2()" aria-label="סגירת חוזה חכם">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-            </header>
-            <div class="contract-dashboard-v2__body">
-                <!-- חלק פתיח (index.html) – מסר ראשי למשקיעים עם חיווי ערך בסיסי -->
-                <section class="contract-v2-hero" id="contractV2Hero">
-                    <div class="contract-v2-hero__copy">
-                        <h3>טכנולוגיה חדשנית להחזקה ותפעול של פלטפורמות אינטרנטיות ללא שרת מרכזי ועלויות תשתית.</h3>
-                        <p>
-                            SPEAR ONE היא תשתית אחת שמפעילה גם רשת חברתית מבוזרת וגם שכבת שרת סטטית – הדגמה חיה לסטארט-אפ שבונה רשתות שמחזירות את השליטה למשתמש.
-                        </p>
-                        <div class="contract-v2-hero__highlights" id="contractV2Highlights"></div>
-                        <div class="contract-v2-hero__actions">
-                            <button class="contract-v2-hero__cta" type="button" onclick="openOptionPurchase()">
-                                <i class="fa-solid fa-hand-holding-dollar"></i>
-                                רכישת יחידה ב-$50
-                            </button>
-                            <button class="contract-v2-hero__details" type="button" id="contractV2DetailsToggle">
-                                <i class="fa-solid fa-circle-info"></i>
-                                פרטים נוספים
-                            </button>
-                            <button class="contract-v2-hero__details" type="button" data-scroll-target="contractV2Calculator">
-                                <i class="fa-solid fa-calculator"></i>
-                                פתיחת מחשבון השקעה
-                            </button>
-                        </div>
-                    </div>
-                    <aside class="contract-v2-hero__glass">
-                        <div class="contract-v2-glass__metric">
-                            <span class="contract-v2-glass__label">שווי פיתוח מצטבר</span>
-                            <span class="contract-v2-glass__value" id="contractV2DevelopmentValue">₪300,000</span>
-                        </div>
-                        <div class="contract-v2-glass__metric">
-                            <span class="contract-v2-glass__label">שווי יחידה משוער</span>
-                            <span class="contract-v2-glass__value" id="contractV2UnitValue">--</span>
-                        </div>
-                        <div class="contract-v2-glass__metric">
-                            <span class="contract-v2-glass__label">תשואת פעילות רשת</span>
-                            <span class="contract-v2-glass__value" id="contractV2NetworkYield">--</span>
-                        </div>
-                    </aside>
-                </section>
-                <!-- חלק גרף (index.html) – גרף דינמי שמצמיד את ערך הנכס לפעילות הרשת -->
-                <section class="contract-v2-chart">
-                    <header class="contract-v2-chart__header">
-                        <h3>ערך הנכס מול מדד פעילות הרשת</h3>
-                        <p>הגרף מוצג בזמן אמת וממחיש כיצד גידול בפעילות, משתמשים וקרדיטים מעלה את ערך SPEAR ONE.</p>
-                    </header>
-                    <div class="contract-v2-chart__canvas">
-                        <canvas id="contractV2Chart" aria-label="גרף נכס מול פעילות"></canvas>
-                    </div>
-                    <footer class="contract-v2-chart__legend" id="contractV2Legend"></footer>
-                </section>
-                <!-- חלק עומק (index.html) – הצגת תחומי תשתית, שימושים וקהלים -->
-                <section class="contract-v2-infra">
-                    <h3>התשתית שמחזיקה את SPEAR ONE</h3>
-                    <div class="contract-v2-infra__grid" id="contractV2InfraGrid"></div>
-                </section>
-                <!-- חלק סיפורי (index.html) – מסרים שממחישים את ערך השותפות -->
-                <section class="contract-v2-narrative">
-                    <h3>למה להצטרף עכשיו?</h3>
-                    <ul class="contract-v2-narrative__list">
-                        <li>דמיינו שהייתם משקיעים $50 בביטקוין לפני עשור – כך נראית נקודת פתיחה מוקדמת.</li>
-                        <li>רשת חברתית שבה אתם הבעלים, לא המוצר – כל פוסט, Boost ומעורבות מחזירים ערך ישירות אליכם.</li>
-                        <li>פרטיות מלאה ושליטה בנתונים: המידע שלכם נשאר אצלכם, ויחידות הערך מגובות בפעילות מוכחת.</li>
-                    </ul>
-                </section>
-                <!-- חלק פרטים מורחבים (index.html) – תיבה נפתחת עם הסברים אנליטיים -->
-                <section class="contract-v2-details" id="contractV2Details" hidden>
-                    <h3>פירוט אנליטי</h3>
-                    <div class="contract-v2-details__grid">
-                        <article>
-                            <h4>חיבור לגרף לוח גידול הרשת</h4>
-                            <p>הערך הווירטואלי מחושב על בסיס מדד הפעילות (אירועים, לייקים ותגובות) המגיע מהגרף הראשי של לוח הגידול. כל עדכון פעילות מעלה או מוריד את שווי הנכס באופן שקוף.</p>
-                        </article>
-                        <article>
-                            <h4>R&D מושקע ומינוף משתמשים</h4>
-                            <p>הושקעו מעל 300,000 ₪ בפיתוח SPEAR ONE – ערך הבסיס. כל משתמש פעיל, אינטגרציה או Relay חדש משכפל את הערך באמצעות תרחישים פיננסיים konservטיביים.</p>
-                        </article>
-                        <article>
-                            <h4>מודל Units ו-Credits</h4>
-                            <p>Units נרכשים ב-$50 ומציגים ערך דינמי. Buyback מעניק עד 80% מהערך ב-Credits פנימיים לשימוש בקידום, שירותים והעברות בתוך המערכת – ללא רגולציה חיצונית.</p>
-                        </article>
-                    </div>
-                </section>
-                <!-- חלק תנאי חוזה (index.html) – תנאים משפטיים ומבניים | HYPER CORE TECH -->
-                <section class="contract-v2-terms" id="contractV2Terms">
-                    <h3>תנאי החוזה</h3>
-                    <ol class="contract-v2-terms__list" id="contractV2TermsList"></ol>
-                </section>
-                <!-- חלק תחזית (index.html) – גרף תחזית צמיחה מבוסס נתונים | HYPER CORE TECH -->
-                <section class="contract-v2-forecast" id="contractV2Forecast">
-                    <header class="contract-v2-forecast__header">
-                        <div>
-                            <h3>תחזית צמיחה לשנה קדימה</h3>
-                            <p>תרחישים מבוססי פעילות Relay, משתמשים פעילים ושותפויות עתידיות.</p>
-                        </div>
-                        <div class="contract-v2-forecast__legend" id="contractV2ForecastLegend"></div>
-                    </header>
-                    <div class="contract-v2-forecast__chart">
-                        <canvas id="contractV2ForecastChart" aria-label="גרף תחזית פעילות ושווי"></canvas>
-                    </div>
-                    <footer class="contract-v2-forecast__notes" id="contractV2ForecastNotes"></footer>
-                </section>
-                <!-- חלק מחשבון השקעה (index.html) – חישוב יחידות ותשואה | HYPER CORE TECH -->
-                <section class="contract-v2-calculator" id="contractV2Calculator">
-                    <header class="contract-v2-calculator__header">
-                        <h3>מחשבון השקעה מיידי</h3>
-                        <p>הזינו סכום ובדקו את אחוז הזכות בטכנולוגיה ואת Buyback המשוער.</p>
-                    </header>
-                    <div class="contract-v2-calculator__body">
-                        <label class="contract-v2-calculator__label" for="contractV2InvestmentInput">
-                            סכום השקעה בדולר (מינימום $50)
-                        </label>
-                        <div class="contract-v2-calculator__input">
-                            <span class="contract-v2-calculator__currency">$</span>
-                            <input type="number" id="contractV2InvestmentInput" min="50" step="50" value="50" />
-                        </div>
-                        <div class="contract-v2-calculator__summary" id="contractV2CalculatorSummary">
-                            <div class="contract-v2-calculator__item">
-                                <span class="contract-v2-calculator__item-label">אחוז בטכנולוגיה</span>
-                                <strong class="contract-v2-calculator__item-value" id="contractV2Ownership">0%</strong>
-                            </div>
-                            <div class="contract-v2-calculator__item">
-                                <span class="contract-v2-calculator__item-label">Buyback בקרדיטים</span>
-                                <strong class="contract-v2-calculator__item-value" id="contractV2Buyback">$0</strong>
-                            </div>
-                            <div class="contract-v2-calculator__item">
-                                <span class="contract-v2-calculator__item-label">קיבולת משתמשים נתמכת</span>
-                                <strong class="contract-v2-calculator__item-value" id="contractV2CapacityImpact">0</strong>
-                            </div>
-                        </div>
-                        <button class="contract-v2-calculator__cta" type="button" onclick="openOptionPurchase()">
-                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                            המשך לתהליך ההשקעה
-                        </button>
-                    </div>
-                </section>
-            </div>
-            <footer class="contract-dashboard-v2__footer">
-                <span class="contract-dashboard-v2__status" id="contractV2Status">ממתין לנתוני רשת...</span>
-                <button class="contract-dashboard-v2__cta" type="button" onclick="openOptionPurchase()">
-                    <i class="fa-solid fa-rocket"></i>
-                    הצטרפות עם יחידה אחת
-                </button>
-            </footer>
-        </article>
-    </section>
+
     <script src="https://unpkg.com/nostr-tools@2.7.2/lib/nostr.bundle.js"></script>
     <script src="./key-storage.js?pkg=889"></script>
     <script src="./identity-storage-bootstrap.js?pkg=889"></script>
@@ -946,12 +696,7 @@
     <script src="./follow-service.js"></script>
     <script src="./admin-2fa-protocol.js"></script>
     <script src="./feed.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@3.3.0/dist/chartjs-chart-financial.min.js"></script>
-    <script src="./market-dashboard.js"></script>
-    <script src="./contract-dashboard-v2.js"></script>
-    <script src="./app.js?pkg=889"></script>
+<script src="./app.js?pkg=889"></script>
     <script src="./sos-crypto-signer.js?pkg=889"></script>
     <script src="./sos-crypto-worker-vault.js?pkg=889"></script>
 

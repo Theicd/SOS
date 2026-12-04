@@ -115,8 +115,6 @@
     <link rel="stylesheet" href="./styles/live-stream.css?v=20261104confirm1">
     <!-- חלק עיצוב צ'אט משופר (videos.html) — נגן אודיו/מדיה וקומפוזר בסגנון וואטסאפ | HYPER CORE TECH -->
     <link rel="stylesheet" href="./chat-enhanced-styles.css?v=20260920rreadui1">
-    <link rel="stylesheet" href="./styles/market-dashboard.css">
-    <link rel="stylesheet" href="./styles/contract-dashboard-v2.css">
     <link rel="stylesheet" href="./styles/game-trivia.css">
     <link rel="stylesheet" href="./styles/game-doom-arena.css">
     <link rel="stylesheet" href="./styles/videos.css?v=20261204side6">
@@ -280,7 +278,7 @@
     <link rel="stylesheet" href="./styles/captions-share.css?v=20261202desk1">
     <link rel="stylesheet" href="./styles/explore.css?v=20261203exp1">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
-    <link rel="stylesheet" href="./guest-auth.css?v=20261205auth6">
+    <link rel="stylesheet" href="./guest-auth.css?v=20261205cleanup1">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
     <link rel="stylesheet" href="./styles/pwa-install.css?v=20261204guest1">
     <!-- חלק WebTorrent (videos.html) — עיצוב העברת קבצים גדולים P2P | HYPER CORE TECH -->
@@ -2470,8 +2468,7 @@
     <script src="./p2p-video-sharing.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./p2p-peer-exchange.js?v=20260916sec18" defer></script>
     <script src="./p2p-metadata-transfer.js" defer></script>
-    <script src="./contract-dashboard-v2.js" defer></script>
-    <script src="./app.js?v=20261101menu1&pkg=899s26" defer></script>
+<script src="./app.js?v=20261205cleanup1&pkg=899s26" defer></script>
     <script src="./sos-crypto-signer.js?v=20261019&pkg=899s38" defer></script>
     <script src="./sos-crypto-worker-vault.js?v=20261019&pkg=899s38" defer></script>
     <!-- חלק ניווט (videos.html) — הגדרת לשונית פעילה לוידאו וטעינת מודול הניווט | HYPER CORE TECH -->
@@ -2483,14 +2480,11 @@
     </script>
     <script src="./live-stream.js?v=20261104cam1" defer></script>
     <script src="./live-stream-ui.js?v=20261104card1" defer></script>
-    <script src="./navigation.js?v=20261203exp1" defer></script>
+    <script src="./navigation.js?v=20261205cleanup1" defer></script>
     <script src="./feed.js?v=20261203notif1&pkg=899s54" defer></script>
     <script src="./follow-service.js?v=20261005follow1&pkg=899j" defer></script>
     <script src="./media.js" defer></script>
-    <!-- חלק לוח גידול (videos.html) — טעינת ספריות הגרפים לדשבורד | HYPER CORE TECH -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" defer></script>
-    <!-- chartjs-chart-financial הוסר - גורם ל-404 ולא נדרש לממשק הנוכחי -->
+<!-- chartjs-chart-financial הוסר - גורם ל-404 ולא נדרש לממשק הנוכחי -->
     <!-- חלק Blossom (videos.html) — לקוח העלאות כדי להימנע מ-fallback ל-void.cat | HYPER CORE TECH -->
     <script src="./blossom.js?v=20261016&pkg=899s34" defer></script>
     <!-- M2/M4 media E2EE — gate default OFF; encrypts Blossom fallback only when enabled -->
@@ -2575,7 +2569,7 @@
     <script src="./sos-md4-desktop-authority.js?v=20261014&pkg=899s26" defer></script>
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
-    <script src="./sos-web-linked-devices.js?v=20261205auth5&pkg=899s60" defer></script>
+    <script src="./sos-web-linked-devices.js?v=20261205cleanup1&pkg=899s60" defer></script>
     <script src="./guest-auth.js?v=20261014&pkg=899s26" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
@@ -2624,29 +2618,7 @@
     <script src="./push-client.js?v=20261204guest1" defer></script>
     <script src="./push-trigger.js?v=20261018&pkg=899s36" defer></script>
     <script src="./native-shell-bridge.js?v=20260916sec18" defer></script>
-    <script src="./market-dashboard.js" defer></script>
-    <script>
-      // חלק לוח גידול (videos.html) — מבטיח שגלובליים מחוברים לאחר טעינת הדשבורד | HYPER CORE TECH
-      window.addEventListener('DOMContentLoaded', function () {
-        var App = window.NostrApp || (window.NostrApp = {});
-        if (typeof App.refreshGrowthSelectors === 'function') {
-          App.refreshGrowthSelectors();
-        }
-        if (typeof App.initializeGrowthDashboard === 'function') {
-          App.initializeGrowthDashboard();
-        }
-        if (typeof App.openGrowthDashboard === 'function') {
-          window.openGrowthDashboard = App.openGrowthDashboard;
-        }
-        if (typeof App.closeGrowthDashboard === 'function') {
-          window.closeGrowthDashboard = App.closeGrowthDashboard;
-        }
-        if (typeof App.refreshGrowthDashboard === 'function') {
-          window.refreshGrowthDashboard = App.refreshGrowthDashboard;
-        }
-      });
-    </script>
-    <!-- חלק אתחול צ'אט משופר (videos.html) — קומפוזר, אירועים יעילים וטעינת תמונות עצלה | HYPER CORE TECH -->
+<!-- חלק אתחול צ'אט משופר (videos.html) — קומפוזר, אירועים יעילים וטעינת תמונות עצלה | HYPER CORE TECH -->
     <script>
       window.addEventListener('DOMContentLoaded', function () {
         const App = window.NostrApp || (window.NostrApp = {});
@@ -2933,9 +2905,6 @@
 
     <!-- חלק הצגת מפתח (videos.html) — מודל ההצגה המשותף לכל העמודים | HYPER CORE TECH -->
     <div class="modal" id="keyModal" aria-hidden="true"><div class="modal-content key-modal"><h2>המפתח הפרטי שלך</h2><textarea id="keyViewerTextarea" readonly></textarea><div class="modal-actions key-modal__actions"><button type="button" class="button-secondary" onclick="closeKeyViewer()">סגור</button><button type="button" class="icon-button" onclick="copyKeyViewer()">העתק</button><button type="button" class="button-secondary" id="keyViewerBackupBtn" hidden onclick="window.NostrApp.RecoveryBackup.start()">קבלת המפתח ושמירה כקובץ</button><button type="button" class="button-secondary key-modal__logout" onclick="logoutAndSwitchUser()">התנתק</button></div><div class="p2p-status" id="keyViewerStatus"></div></div></div>
-
-    <!-- חלק לוח גידול (videos.html) — פאנל דשבורד נתוני רשת לשימוש כפתור הפרופיל | HYPER CORE TECH -->
-    <section class="growth-dashboard" id="growthDashboard" aria-hidden="true"><div class="growth-dashboard__backdrop" onclick="closeGrowthDashboard()"></div><article class="growth-dashboard__panel" role="dialog" aria-modal="true"><header class="growth-dashboard__header"><div class="growth-dashboard__title"><i class="fa-solid fa-chart-line"></i><div><h2>מדד גידול הרשת</h2><p>נתוני מובילים בזמן אמת של SphereOne Social</p></div></div><button class="growth-dashboard__close" type="button" aria-label="סגירת לוח הגידול" onclick="closeGrowthDashboard()"><i class="fa-solid fa-xmark"></i></button></header><nav class="growth-dashboard__tabs" role="tablist"><button class="growth-dashboard__tab is-active" data-tab="overview" role="tab">סקירה</button><button class="growth-dashboard__tab" data-tab="activity" role="tab">מובילים</button><button class="growth-dashboard__tab" data-tab="leaders" role="tab">מובילים</button></nav><div class="growth-dashboard__content"><section class="growth-dashboard__section" data-pane="overview"><div class="growth-metrics" id="growthMetrics"></div><div class="growth-chart" id="growthChartContainer"><div class="growth-chart__ranges" role="group" aria-label="טווח היסטוריה"><button type="button" class="growth-chart__range-button" data-range="1d">יום</button><button type="button" class="growth-chart__range-button" data-range="1w">שנה</button><button type="button" class="growth-chart__range-button is-active" data-range="1m">חודש</button><button type="button" class="growth-chart__range-button" data-range="3m">שנה</button><button type="button" class="growth-chart__range-button" data-range="1y">שנה</button></div><canvas id="growthChart" aria-label="גרף מגמת פעילות"></canvas></div></section><section class="growth-dashboard__section is-hidden" data-pane="activity"><div class="growth-activity" id="growthActivity"></div></section><section class="growth-dashboard__section is-hidden" data-pane="leaders"><div class="growth-leaders" id="growthLeaders"></div></section></div><footer class="growth-dashboard__footer"><div class="growth-dashboard__status" id="growthStatus">מתחבר למדד...</div><div class="growth-dashboard__actions"><label class="growth-dashboard__toggle"><input type="checkbox" id="growthAutoRefresh"><span>רענון אוטומטי</span></label><button class="growth-dashboard__refresh" type="button" onclick="refreshGrowthDashboard()"><i class="fa-solid fa-rotate"></i>רענן כעת</button></div></footer></article></section>
 
     <!-- חלק חלון יצירת פוסט (videos.html) — אותו קומפוזר בדיוק כמו בפיד הראשי | HYPER CORE TECH -->
     <input id="composeKeyboardHold" class="compose-keyboard-hold" aria-hidden="true" tabindex="-1" autocomplete="off">

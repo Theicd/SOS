@@ -570,12 +570,6 @@
       return;
     }
 
-    // חלק ניווט חוזה (navigation.js) – לחיצה על "חוזה חכם" מפעילה את חוויית SPEAR ONE המעודכנת
-    if (key === 'contract-v2' && typeof App.openContractDashboardV2 === 'function') {
-      App.openContractDashboardV2();
-      return;
-    }
-
     // חלק ניווט משחקים (navigation.js) – פיד משחקים בתוך אותו videos-feed | HYPER CORE TECH
     if (key === 'games') {
       if (typeof App.openGamesPanel === 'function') {

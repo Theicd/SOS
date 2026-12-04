@@ -390,10 +390,6 @@
     App.loadFeed();
   }
 
-  if (!App._bootstrapped && typeof App.initializeGrowthDashboard === 'function') {
-    App.initializeGrowthDashboard();
-  }
-
   window.openCompose = function openCompose() {
     // בדיקת מצב אורח - חסימת יצירת פוסט למשתמשים לא מחוברים | HYPER CORE TECH
     if (typeof App.requireAuth === 'function') {
@@ -460,12 +456,6 @@
   window.saveProfileSettings = App.saveProfileSettings || (() => {});
   window.likePost = App.likePost || (() => {});
   window.sharePost = App.sharePost || (() => {});
-  window.openGrowthDashboard = App.openGrowthDashboard || (() => {});
-  window.closeGrowthDashboard = App.closeGrowthDashboard || (() => {});
-  window.refreshGrowthDashboard = App.refreshGrowthDashboard || (() => {});
-  window.openOptionPurchase = App.openOptionPurchase || (() => {});
-  window.openContractDocs = App.openContractDocs || (() => {});
-
   // חלק סרגל עליון (app.js) – ניהול תפריט הפרופיל שנפתח תחת כפתור האווטר העליון
   (function initTopBarProfileMenu() {
     const profileWrapper = document.getElementById('topBarProfile');
@@ -476,10 +466,8 @@
     const profileButton = document.getElementById('topBarProfileButton');
     const profileMenu = document.getElementById('topBarProfileMenu');
     const selfButton = document.getElementById('topBarProfileSelf');
-    const growthButton = document.getElementById('topBarProfileGrowth');
     const homeButton = document.getElementById('topBarProfileHome');
     const keyButton = document.getElementById('topBarProfileKey');
-    const contractButton = document.getElementById('topBarProfileContract');
     const storageButton = document.getElementById('topBarProfileStorage');
     const miscMenuButton = document.getElementById('topBarMiscMenu');
     const miscSubmenu = document.getElementById('topBarMiscSubmenu');
@@ -562,15 +550,6 @@
       });
     }
 
-    if (growthButton) {
-      growthButton.addEventListener('click', () => {
-        closeMenu();
-        if (typeof window.openGrowthDashboard === 'function') {
-          window.openGrowthDashboard();
-        }
-      });
-    }
-
     if (homeButton) {
       homeButton.addEventListener('click', () => {
         closeMenu();
@@ -583,18 +562,6 @@
         closeMenu();
         if (typeof window.openKeyViewer === 'function') {
           window.openKeyViewer();
-        }
-      });
-    }
-
-    // חלק חוזה חכם (app.js) – כפתור בתפריט הפרופיל לפתיחת לוח החוזה החכם כמו בתפריט התחתון
-    if (contractButton) {
-      contractButton.addEventListener('click', () => {
-        closeMenu();
-        if (typeof App.openContractDashboardV2 === 'function') {
-          App.openContractDashboardV2();
-        } else if (typeof window.openContractDashboardV2 === 'function') {
-          window.openContractDashboardV2();
         }
       });
     }
