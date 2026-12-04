@@ -6542,6 +6542,23 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
   document.body.appendChild(overlay);
   try { document.body.classList.add('videos-text-open'); } catch (_) {}
 
+  // דסקטופ: עוגנים את פאנל התיאור לצד ימין של הווידאו הנצפה (ולא מעליו) | HYPER CORE TECH
+  try {
+    if (window.innerWidth >= 1024) {
+      let bestRect = null;
+      let bestArea = 0;
+      document.querySelectorAll('.videos-feed__card .videos-feed__media').forEach((m) => {
+        const r = m.getBoundingClientRect();
+        const visH = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
+        const area = visH * Math.max(0, r.width);
+        if (area > bestArea) { bestArea = area; bestRect = r; }
+      });
+      if (bestRect) {
+        overlay.style.setProperty('--sos-text-anchor-left', `${Math.round(bestRect.right + 18)}px`);
+      }
+    }
+  } catch (_) {}
+
   const closePanel = () => {
     try { document.body.classList.remove('videos-text-open'); } catch (_) {}
     try { overlay.remove(); } catch (_) {}

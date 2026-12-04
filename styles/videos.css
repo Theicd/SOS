@@ -7461,9 +7461,64 @@ body.videos-share-sheet-open {
   body:has(.videos-feed) .sos-desktop-player__autoscroll.is-on .sos-desktop-player__switch-knob {
     transform: translateX(-13px);
   }
-  /* הרמת תיאור הסרטון מעל בר הנגן התחתון בדסקטופ כדי שלא יעלו אחד על השני | HYPER CORE TECH */
-  body:has(.videos-feed) .videos-feed__card:has(.sos-desktop-player) .videos-feed__info {
-    bottom: 66px !important;
+}
+
+/* דסקטופ (>=1024px): תיאור הסרטון יושב בצד ימין של הווידאו, מחוץ למסגרת הווידאו, כמו טיקטוק | HYPER CORE TECH */
+@media (min-width: 1024px) {
+  body:has(.videos-feed) .videos-feed__card {
+    --sos-desk-media-w: min(
+      var(--desktop-media-max-w, 70vw),
+      calc(var(--desktop-media-max-h, calc(100vh - 40px)) * var(--video-ar, 0.5625))
+    );
+  }
+
+  body:has(.videos-feed) .videos-feed__card .videos-feed__info {
+    left: calc(50% + 36px + var(--sos-desk-media-w) / 2 + 18px);
+    right: auto;
+    transform: none;
+    width: max(200px, calc(50% - 36px - var(--sos-desk-media-w) / 2 - 18px));
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    bottom: 24px;
+    gap: 8px;
+    align-items: flex-start;
+    justify-content: flex-end;
+    background: none;
+  }
+
+  body:has(.videos-feed) .videos-feed__card .videos-feed__info > .videos-feed__name,
+  body:has(.videos-feed) .videos-feed__card .videos-feed__info > .videos-feed__content {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    text-align: right;
+  }
+
+  body:has(.videos-feed) .videos-feed__card .videos-feed__info .videos-feed__content {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  }
+
+  /* פאנל "עוד" בדסקטופ נפתח בצד ימין של הווידאו (ליד הפוסט), לא מעליו | HYPER CORE TECH */
+  .videos-text-overlay {
+    background: rgba(0, 0, 0, 0.18);
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding: 0;
+  }
+
+  .videos-text-panel {
+    position: absolute;
+    left: var(--sos-text-anchor-left, calc(50% + 260px));
+    bottom: 24px;
+    width: min(360px, calc(100vw - var(--sos-text-anchor-left, 0px) - 24px));
+    max-width: 360px;
+    max-height: min(68vh, calc(100dvh - 110px));
+    border-radius: 16px;
+    background: rgba(12, 12, 16, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
 }
 

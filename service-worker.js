@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204player2'; // Lift desktop video caption info above bottom player bar so they never overlap
+  const CACHE_NAME = 'sos-cache-v20261204side1'; // Desktop video description moves to the right side of the video (TikTok style); expanded panel anchors beside the video
   const PRECACHE_URLS = [
     './',
     './videos.html',
