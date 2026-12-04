@@ -1,19 +1,25 @@
-# robots.txt למשנה - הרשת החברתית הישראלית הראשונה
-# HYPER CORE TECH
+# robots.txt — SOS010
+# https://sos010.com/
 
 User-agent: *
 Allow: /
 Allow: /videos.html
 Allow: /index.html
-Allow: /LOGO.jpg
+Allow: /terms.html
+Allow: /privacy.html
 Allow: /icons/
 
-# מניעת סריקת קבצי מערכת
+# Keep crawlers and indexers off internal planning/test material
+Disallow: /docs/
+Disallow: /qa/
+Disallow: /android-shell/
 Disallow: /node_modules/
 Disallow: /*.js$
 Disallow: /*.css$
 Disallow: /auth-guard.js
 Disallow: /config.js
+Disallow: /tech.html
+Disallow: /valuation.html
+Disallow: /auth.html
 
-# Sitemap
-Sitemap: https://theicd.github.io/SOS/sitemap.xml
+Sitemap: https://sos010.com/sitemap.xml
