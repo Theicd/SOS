@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204guest1'; // Suppress push & install popups in Guest mode, fix desktop push modal stuck open after grant, unify popup colors to dark SOS UI
+  const CACHE_NAME = 'sos-cache-v20261205guest2'; // Do not auto-show desktop Guest QR welcome popup on boot; user opens QR login manually from top-left Login button
   const PRECACHE_URLS = [
     './',
     './videos.html',

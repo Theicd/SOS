@@ -2217,7 +2217,7 @@
       }
     } catch (_mq) {}
 
-    maybeShowGuestQrWelcome();
+    // לא מקפיצים אוטומטית את חלונית ה-QR בכניסת אורח בדסקטופ — המשתמש פותח חיבור ידנית מכפתור "התחבר" | HYPER CORE TECH
   }
 
   const api = Object.freeze({
