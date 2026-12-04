@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204side4'; // Desktop-only full-width video stage (no stretching, actions float on stage edge); mobile untouched
+  const CACHE_NAME = 'sos-cache-v20261204side5'; // Fix desktop stage bounds: remove negative margin so right description, player bar, video, and left actions never clip or overlap
   const PRECACHE_URLS = [
     './',
     './videos.html',

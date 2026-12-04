@@ -7470,27 +7470,40 @@ body.videos-share-sheet-open {
     position: relative;
   }
 
-  /* שטח הבמה המלא בדסקטופ (כמו טיקטוק): הכרטיס מתחיל מקצה המסך השמאלי ועד התפריט הימני, והווידאו מתפרס לפי יחס הגובה־רוחב שלו בלי מתיחה. לא משפיע על מצב תגובות פתוחות | HYPER CORE TECH */
+  /* שטח הבמה המלא בדסקטופ: נקי בין חיצי הניווט (72px משמאל) לתפריט הימני (220px מימין), בלי margin שלילי ובלי דריסה | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed {
-    transform: none;
+    transform: none !important;
+    padding-left: 72px !important;
+    padding-right: var(--videos-desktop-nav-width, 220px) !important;
+    box-sizing: border-box !important;
+  }
+
+  body:has(.videos-feed):not(.videos-comments-open) .videos-feed__viewport,
+  body:has(.videos-feed):not(.videos-comments-open) .videos-feed__stream {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card {
-    --desktop-media-max-w: calc(100vw - var(--videos-desktop-nav-width, 220px) - 24px);
-    width: calc(100% + 72px);
-    max-width: none;
-    margin-left: -72px;
-    margin-right: 0;
+    --desktop-media-max-w: calc(100vw - var(--videos-desktop-nav-width, 220px) - 164px);
+    --desktop-media-max-h: calc(100vh - 28px);
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 12px 0 80px !important;
+    box-sizing: border-box !important;
   }
 
-  /* עמודת הפעולות צפה על קצה הבמה (כמו טיקטוק) ולא תופסת שטח מהווידאו | HYPER CORE TECH */
+  /* עמודת הפעולות משמאל לבמה, נקייה מחיצי הניווט (x=72+10=82px) | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card > .videos-feed__actions {
-    position: absolute;
+    position: absolute !important;
     top: 0;
-    bottom: 0;
-    left: 12px;
+    bottom: 58px;
+    left: 10px !important;
+    right: auto !important;
     width: 60px;
     height: auto;
+    margin: 0 !important;
     display: flex;
     flex-direction: column;
     justify-content: center;
