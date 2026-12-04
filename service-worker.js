@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204contact1'; // Wire Contact Us link to encrypted group-admin contact dialog supporting both signed-in users and Guest mode
+  const CACHE_NAME = 'sos-cache-v20261204guest1'; // Suppress push & install popups in Guest mode, fix desktop push modal stuck open after grant, unify popup colors to dark SOS UI
   const PRECACHE_URLS = [
     './',
     './videos.html',

@@ -519,11 +519,18 @@
       </div>
     `;
     
-    const closeModal = () => modal.remove();
+    const closeModal = () => {
+      document.removeEventListener('keydown', onEsc);
+      try { modal.remove(); } catch (_) {}
+    };
+    const onEsc = (ev) => {
+      if (ev.key === 'Escape') closeModal();
+    };
+    document.addEventListener('keydown', onEsc);
     
     modal.querySelector('.ppm-overlay').onclick = closeModal;
     modal.querySelector('.ppm-btn--later').onclick = () => {
-      localStorage.setItem('push_modal_dismissed', Date.now().toString());
+      try { localStorage.setItem('push_modal_dismissed', Date.now().toString()); } catch (_) {}
       closeModal();
     };
     
@@ -543,18 +550,31 @@
       }
       
       const btn = modal.querySelector('.ppm-btn--enable');
-      btn.textContent = '...';
+      btn.textContent = 'מאשר...';
       btn.disabled = true;
       
-      const result = await subscribeToPush(vapidPublicKey);
-      
-      if (result.success) {
+      let result = { success: false, error: 'timeout' };
+      try {
+        result = await Promise.race([
+          subscribeToPush(vapidPublicKey),
+          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'timeout' }), 8000))
+        ]);
+      } catch (err) {
+        console.error('[PUSH] שגיאה בהפעלת התראות:', err);
+        result = { success: false, error: String(err && err.message || 'unknown') };
+      }
+
+      // אם המשתמש אישר את הרשאת הדפדפן, סוגרים את הכרטיסייה בהצלחה גם אם רישום שרת ברקע מתעכב | HYPER CORE TECH
+      const browserGranted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      if (result.success || browserGranted) {
         askStep.hidden = true;
         successStep.hidden = false;
-        localStorage.setItem('push_subscribed', 'true');
-        localStorage.removeItem('push_modal_dismissed');
+        try {
+          localStorage.setItem('push_subscribed', 'true');
+          localStorage.removeItem('push_modal_dismissed');
+        } catch (_) {}
         window.dispatchEvent(new CustomEvent('push-subscription-changed', { detail: { subscribed: true } }));
-        setTimeout(closeModal, 1500);
+        setTimeout(closeModal, 1200);
       } else {
         askStep.hidden = true;
         errorStep.hidden = false;
@@ -571,12 +591,12 @@
         } else if (result.error && result.error.includes('network')) {
           errorMsg.textContent = 'שגיאת רשת. בדוק את החיבור לאינטרנט';
         } else {
-          errorMsg.textContent = 'שגיאה בהפעלת התראות. נסה שוב מאוחר יותר';
+          errorMsg.textContent = 'לא ניתן להשלים את ההפעלה כרגע. נסה שוב מאוחר יותר';
           console.error('[PUSH] שגיאה לא מזוהה:', result.error);
         }
         
-        localStorage.setItem('push_modal_dismissed', Date.now().toString());
-        setTimeout(closeModal, 4000);
+        try { localStorage.setItem('push_modal_dismissed', Date.now().toString()); } catch (_) {}
+        setTimeout(closeModal, 3200);
       }
     };
     
@@ -657,7 +677,11 @@
         return;
       }
       
-      // הצגת המודאל גם למשתמשים לא מחוברים (אורחים) | HYPER CORE TECH
+      // במצב אורח לא מקפיצים אוטומטית את מודאל בקשת ההרשאות | HYPER CORE TECH
+      if (App.guestMode === true || !App.publicKey) {
+        console.log('[PUSH] מצב אורח - מדלג על מודאל הרשאות אוטומטי');
+        return;
+      }
       console.log('[PUSH] מציג מודאל הרשאות');
       showPushPermissionModal();
     }, 8000); // 8 שניות אחרי טעינת הדף

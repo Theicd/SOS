@@ -664,7 +664,12 @@
     scheduleInstallBanner();
   }
 
-  // חלק תזמון באנר (pwa-installer.js) – הצגת באנר התקנה בתזמון נכון | HYPER CORE TECH
+  // חלק תזמון באנר (pwa-installer.js) – הצגת באנר התקנה בתזמון נכון (למחוברים בלבד, לא לאורחים) | HYPER CORE TECH
+  function isGuestSession() {
+    const a = window.NostrApp;
+    return !a || a.guestMode === true || !a.publicKey;
+  }
+
   function scheduleInstallBanner() {
     // APK / כבר מותקן – בלי באנר התקנה | HYPER CORE TECH
     if (isInstalled || isRunningInNativeShell() || checkIfInstalled()) {
@@ -673,10 +678,10 @@
 
     const platform = getPlatformInfo();
     
-    // iOS - מציגים באנר מיד (אין beforeinstallprompt)
+    // iOS - מציגים באנר מיד (אין beforeinstallprompt), למחוברים בלבד
     if (platform.isIOS) {
       setTimeout(() => {
-        if (!isInstalled && !checkIfInstalled()) {
+        if (!isInstalled && !checkIfInstalled() && !isGuestSession()) {
           createInstallBanner();
         }
       }, 5000);
@@ -685,7 +690,7 @@
     
     // Android/Desktop - ממתינים ל-beforeinstallprompt
     let bannerTimeout = setTimeout(() => {
-      if (isRunningInNativeShell() || checkIfInstalled()) return;
+      if (isRunningInNativeShell() || checkIfInstalled() || isGuestSession()) return;
       if (!getDeferredPrompt()) {
         // Android בדפדפן: באנר מוביל לבחירה (APK) גם בלי beforeinstallprompt | HYPER CORE TECH
         console.log('[PWA] beforeinstallprompt לא התקבל עדיין');
@@ -695,11 +700,13 @@
       }
     }, 8000);
     
-    // אם beforeinstallprompt מגיע לפני הטיימאוט, מציגים באנר
+    // אם beforeinstallprompt מגיע לפני הטיימאוט, מציגים באנר (למחוברים בלבד)
     window.addEventListener('beforeinstallprompt', () => {
       if (isRunningInNativeShell() || checkIfInstalled()) return;
       clearTimeout(bannerTimeout);
-      setTimeout(createInstallBanner, 3000);
+      setTimeout(() => {
+        if (!isGuestSession()) createInstallBanner();
+      }, 3000);
     }, { once: true });
   }
 
