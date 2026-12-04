@@ -10506,7 +10506,7 @@ function createSidebarFollowersSection() {
     <div class="footer-links">
       <a href="terms.html#about">אודות</a> • 
       <a href="terms.html#community">הנחיות קהילה</a> • 
-      <a href="terms.html#contact">צור קשר</a>
+      <a href="terms.html#contact" data-action="contact-admin">צור קשר</a>
     </div>
     <div class="footer-links">
       <a href="terms.html#terms">תנאי שימוש</a> • 
@@ -10514,6 +10514,16 @@ function createSidebarFollowersSection() {
     </div>
     <div class="footer-copyright">© 2026 SOS010</div>
   `;
+  const contactLink = footer.querySelector('[data-action="contact-admin"]');
+  if (contactLink) {
+    contactLink.addEventListener('click', (e) => {
+      const GR = window.NostrApp && window.NostrApp.GroupReports;
+      if (GR && typeof GR.openContactDialog === 'function') {
+        e.preventDefault();
+        GR.openContactDialog();
+      }
+    });
+  }
   
   // הוספה לתפריט הצד – משחקים לפני חשבונות עוקבים | HYPER CORE TECH
   sidebar.appendChild(separator1);

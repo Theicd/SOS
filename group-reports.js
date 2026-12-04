@@ -445,17 +445,211 @@
     const st = document.createElement('style');
     st.id = 'sos-group-report-style';
     st.textContent =
-      '#sosReportDialog{position:fixed;inset:0;z-index:12400;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);direction:rtl;}' +
-      '#sosReportDialog .srd-box{background:#161a23;color:#f2f2f2;border-radius:14px;padding:16px;width:min(380px,92vw);border:1px solid rgba(255,255,255,.12);}' +
-      '#sosReportDialog h3{margin:0 0 10px;font-size:1.05rem;}' +
-      '#sosReportDialog label{display:flex;gap:8px;align-items:center;padding:7px 4px;cursor:pointer;}' +
-      '#sosReportDialog textarea{width:100%;box-sizing:border-box;background:#1b1e27;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px;font:inherit;margin-top:6px;}' +
-      '#sosReportDialog .srd-actions{display:flex;gap:8px;margin-top:12px;}' +
-      '#sosReportDialog button{border:0;border-radius:8px;padding:8px 14px;background:#2a3142;color:#fff;cursor:pointer;font:inherit;}' +
-      '#sosReportDialog button.primary{background:#a83a3a;}' +
-      '#sosReportDialog button[disabled]{opacity:.5;cursor:not-allowed;}' +
-      '#sosReportDialog .srd-msg{min-height:1.2em;font-size:.88rem;margin-top:8px;}';
+      '#sosReportDialog,#sosContactDialog{position:fixed;inset:0;z-index:12400;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);direction:rtl;}' +
+      '#sosReportDialog .srd-box,#sosContactDialog .srd-box{background:#161a23;color:#f2f2f2;border-radius:14px;padding:16px;width:min(400px,92vw);border:1px solid rgba(255,255,255,.12);max-height:90dvh;overflow-y:auto;}' +
+      '#sosReportDialog h3,#sosContactDialog h3{margin:0 0 10px;font-size:1.05rem;}' +
+      '#sosReportDialog label,#sosContactDialog label{display:flex;gap:8px;align-items:center;padding:7px 4px;cursor:pointer;}' +
+      '#sosReportDialog textarea,#sosContactDialog textarea,#sosContactDialog input[type="text"]{width:100%;box-sizing:border-box;background:#1b1e27;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px 10px;font:inherit;margin-top:8px;}' +
+      '#sosReportDialog .srd-actions,#sosContactDialog .srd-actions{display:flex;gap:8px;margin-top:12px;}' +
+      '#sosReportDialog button,#sosContactDialog button{border:0;border-radius:8px;padding:8px 14px;background:#2a3142;color:#fff;cursor:pointer;font:inherit;}' +
+      '#sosReportDialog button.primary,#sosContactDialog button.primary{background:#a83a3a;}' +
+      '#sosReportDialog button[disabled],#sosContactDialog button[disabled]{opacity:.5;cursor:not-allowed;}' +
+      '#sosReportDialog .srd-msg,#sosContactDialog .srd-msg{min-height:1.2em;font-size:.88rem;margin-top:8px;}';
     document.head.appendChild(st);
+  }
+
+  const CONTACT_TOPICS = Object.freeze([
+    { id: 'GENERAL', label: 'פנייה למנהל הקבוצה', reason: 'OTHER' },
+    { id: 'JOIN', label: 'בקשת הצטרפות / הרשאות', reason: 'OTHER' },
+    { id: 'COPYRIGHT', label: 'זכויות יוצרים / הסרת תוכן', reason: 'COPYRIGHT' },
+    { id: 'ABUSE', label: 'דיווח על הטרדה או תוכן פוגעני', reason: 'HARASSMENT' },
+    { id: 'TECH', label: 'תקלה טכנית בממשק', reason: 'OTHER' },
+    { id: 'OTHER', label: 'אחר', reason: 'OTHER' },
+  ]);
+  const CONTACT_RATE_PER_HOUR = 5;
+  const CONTACT_RATE_KEY = 'sos_group_contact_sent_v1';
+
+  function contactRateLimited() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CONTACT_RATE_KEY) || '[]');
+      const now = Date.now();
+      const recent = Array.isArray(raw) ? raw.filter((t) => typeof t === 'number' && now - t < 3600e3) : [];
+      return recent.length >= CONTACT_RATE_PER_HOUR;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function rememberContactSent() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CONTACT_RATE_KEY) || '[]');
+      const now = Date.now();
+      const recent = Array.isArray(raw) ? raw.filter((t) => typeof t === 'number' && now - t < 3600e3) : [];
+      recent.push(now);
+      localStorage.setItem(CONTACT_RATE_KEY, JSON.stringify(recent.slice(-20)));
+    } catch (_e) {}
+  }
+
+  function resolveContactRecipients() {
+    const list = moderatorRecipients('');
+    if (list.length) return list;
+    try {
+      const g = GCS();
+      const fallbackRoot = g && typeof g.legacyRootPubkey === 'function' ? norm(g.legacyRootPubkey()) : '';
+      if (fallbackRoot) return [fallbackRoot];
+    } catch (_e) {}
+    return [];
+  }
+
+  async function sendGuestEphemeralToModerators(body, recipients) {
+    const NT = window.NostrTools;
+    const n = nip44();
+    if (!NT || !n || typeof NT.generateSecretKey !== 'function' || typeof NT.getPublicKey !== 'function' || typeof NT.finalizeEvent !== 'function') {
+      return { ok: false, code: 'CRYPTO_UNAVAILABLE' };
+    }
+    const guestSk = NT.generateSecretKey();
+    const guestPk = norm(NT.getPublicKey(guestSk));
+    try {
+      const rumorBase = {
+        kind: RUMOR_KIND,
+        pubkey: guestPk,
+        created_at: Math.floor(Date.now() / 1000),
+        tags: [],
+        content: JSON.stringify(body),
+      };
+      const rumor = Object.assign({ id: NT.getEventHash(rumorBase) }, rumorBase);
+      let delivered = 0;
+      for (const pk of recipients) {
+        try {
+          const sealContent = n.encrypt(JSON.stringify(rumor), n.getKey(guestSk, pk));
+          const seal = NT.finalizeEvent(
+            { kind: SEAL_KIND, created_at: jitteredPast(), tags: [], content: sealContent },
+            guestSk
+          );
+          await publish(wrapSeal(seal, pk));
+          delivered += 1;
+        } catch (_e) {}
+      }
+      return delivered ? { ok: true, code: 'DELIVERED', delivered, recipients: recipients.length } : { ok: false, code: 'PUBLISH_FAILED' };
+    } finally {
+      guestSk.fill(0);
+    }
+  }
+
+  /** Sends a private encrypted contact message to group admins (works for both signed-in users and Guests). */
+  async function submitContact(topicId, message, contactInfo) {
+    const topic = CONTACT_TOPICS.find((t) => t.id === topicId);
+    if (!topic) return { ok: false, code: 'BAD_REASON' };
+    const cleanMsg = clip(message, 220);
+    if (!cleanMsg) return { ok: false, code: 'EMPTY_MESSAGE' };
+    if (contactRateLimited()) return { ok: false, code: 'RATE_LIMITED' };
+
+    const recipients = resolveContactRecipients();
+    if (!recipients.length) return { ok: false, code: 'NO_MODERATORS' };
+
+    const isGuest = App.guestMode === true || !me() || !signer() || typeof signer().signCallSeal !== 'function';
+    const cleanContact = clip(contactInfo, 70);
+    const senderTag = isGuest ? 'אורח' : 'משתמש מחובר';
+    const previewParts = ['[צור קשר · ' + senderTag + '] ' + topic.label];
+    if (cleanContact) previewParts.push('חזרה: ' + cleanContact);
+    previewParts.push(cleanMsg);
+
+    const noteParts = [topic.label];
+    if (cleanContact) noteParts.push('פרטי חזרה: ' + cleanContact);
+    noteParts.push(cleanMsg);
+
+    const contactTargetId = randomHex(32);
+    const body = {
+      schema: SCHEMA,
+      type: 'REPORT',
+      groupId: GROUP_ID,
+      reportId: randomHex(16),
+      contact: true,
+      guest: isGuest,
+      target: {
+        id: contactTargetId,
+        pubkey: isGuest ? recipients[0] : me(),
+        kind: 1,
+        parentId: '',
+        preview: clip(previewParts.join(' | '), PREVIEW_MAX),
+      },
+      reason: topic.reason,
+      note: clip(noteParts.join(' — '), NOTE_MAX),
+    };
+
+    const res = isGuest
+      ? await sendGuestEphemeralToModerators(body, recipients)
+      : await sendToModerators(body, '');
+    if (res.ok) rememberContactSent();
+    return res;
+  }
+
+  /** Opens the private Contact Group Admin card (available in both Guest mode and Signed-in mode). */
+  function openContactDialog() {
+    ensureDialogStyles();
+    const old = document.getElementById('sosContactDialog');
+    if (old) old.remove();
+    const isGuest = App.guestMode === true || !me();
+    const el = document.createElement('div');
+    el.id = 'sosContactDialog';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML =
+      '<div class="srd-box"><h3>צור קשר עם מנהל הקבוצה</h3>' +
+      '<div class="srd-reasons">' +
+      CONTACT_TOPICS.map((t, idx) => '<label><input type="radio" name="sosContactTopic" value="' + t.id + '"' + (idx === 0 ? ' checked' : '') + '> <span>' + t.label + '</span></label>').join('') +
+      '</div>' +
+      '<textarea id="sosContactText" rows="3" maxlength="220" placeholder="כתבו כאן את הפנייה שלכם למנהל הקבוצה..."></textarea>' +
+      (isGuest ? '<input id="sosContactBack" type="text" maxlength="70" placeholder="פרטי חזרה: שם / טלפון / מייל (אופציונלי)">' : '') +
+      '<div class="srd-msg" id="sosContactMsg" role="status"></div>' +
+      '<div class="srd-actions"><button type="button" class="primary" id="sosContactSend" disabled>שליחת פנייה</button>' +
+      '<button type="button" id="sosContactCancel">ביטול</button></div>' +
+      '<p style="font-size:.78rem;opacity:.7;margin:10px 0 0">הפנייה נשלחת באופן פרטי ומוצפן למנהל הקבוצה בלבד (זמין גם במצב אורח).</p></div>';
+    document.body.appendChild(el);
+
+    const send = el.querySelector('#sosContactSend');
+    const text = el.querySelector('#sosContactText');
+    const back = el.querySelector('#sosContactBack');
+    const msg = el.querySelector('#sosContactMsg');
+    const closeDialog = () => el.remove();
+
+    const syncSendState = () => {
+      const pick = el.querySelector('input[name="sosContactTopic"]:checked');
+      send.disabled = !(pick && text.value.trim().length > 0);
+    };
+
+    el.addEventListener('click', (ev) => {
+      if (ev.target === el) closeDialog();
+    });
+    el.querySelector('#sosContactCancel').addEventListener('click', closeDialog);
+    el.addEventListener('change', syncSendState);
+    text.addEventListener('input', syncSendState);
+
+    send.addEventListener('click', async () => {
+      const pick = el.querySelector('input[name="sosContactTopic"]:checked');
+      if (!pick || !text.value.trim()) return;
+      send.disabled = true;
+      msg.textContent = 'שולח באופן מוצפן…';
+      let res;
+      try {
+        res = await submitContact(pick.value, text.value, back ? back.value : '');
+      } catch (_e) {
+        res = { ok: false, code: 'PUBLISH_FAILED' };
+      }
+      if (res.ok) {
+        msg.textContent = 'תודה. הפנייה נשלחה בהצלחה למנהל הקבוצה.';
+        setTimeout(closeDialog, 1500);
+      } else {
+        msg.textContent =
+          res.code === 'EMPTY_MESSAGE'
+            ? 'יש לכתוב את תוכן הפנייה.'
+            : (SUBMIT_ERRORS[res.code] || 'שליחת הפנייה נכשלה. נסו שוב.');
+        send.disabled = res.code === 'RATE_LIMITED';
+      }
+    });
+
+    try { text.focus(); } catch (_e) {}
+    return { ok: true, code: 'DIALOG_OPEN' };
   }
 
   const SUBMIT_ERRORS = {
@@ -535,6 +729,8 @@
     canModerateReports,
     submitReport,
     openReportDialog,
+    submitContact,
+    openContactDialog,
     loadInbox,
     setStatus,
     snapshot,

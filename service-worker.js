@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204legal1'; // Remove Newsroom from sidebar footer and publish comprehensive decentralized client Terms, Community Guidelines, About, and Privacy Policy
+  const CACHE_NAME = 'sos-cache-v20261204contact1'; // Wire Contact Us link to encrypted group-admin contact dialog supporting both signed-in users and Guest mode
   const PRECACHE_URLS = [
     './',
     './videos.html',
