@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261203games3'; // Match All Games button to sidebar nav-item style and open game description modal from promo card
+  const CACHE_NAME = 'sos-cache-v20261204player1'; // Add TikTok-style desktop bottom player bar with scrubber, play/pause, speed, mute, and auto-scroll toggle
   const PRECACHE_URLS = [
     './',
     './videos.html',

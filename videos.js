@@ -4925,6 +4925,9 @@ function renderVideoCard(video) {
     }
     mediaDiv.appendChild(videoEl);
     try {
+      attachDesktopPlayerControls(mediaDiv, videoEl);
+    } catch (_) {}
+    try {
       if (video.captions && window.SosCaptionsFeed && typeof window.SosCaptionsFeed.attach === 'function') {
         window.SosCaptionsFeed.attach(mediaDiv, videoEl, video.captions);
       }
@@ -9942,6 +9945,265 @@ function setupFeedCardNavigation() {
     e.preventDefault();
     navigateFeedCard(dir, { retarget: true, keyboard: true });
   });
+}
+
+// חלק נגן דסקטופ בסגנון טיקטוק + גלילה אוטומטית (videos.js) | HYPER CORE TECH
+const DESKTOP_AUTOSCROLL_KEY = 'sos_desktop_autoscroll_v1';
+const DESKTOP_RATE_KEY = 'sos_desktop_playback_rate_v1';
+const DESKTOP_RATES = [1, 1.25, 1.5, 2, 0.5];
+
+function isDesktopAutoScrollEnabled() {
+  try { return localStorage.getItem(DESKTOP_AUTOSCROLL_KEY) === '1'; } catch (_) { return false; }
+}
+
+function setDesktopAutoScrollEnabled(enabled) {
+  const next = !!enabled;
+  try { localStorage.setItem(DESKTOP_AUTOSCROLL_KEY, next ? '1' : '0'); } catch (_) {}
+  window.dispatchEvent(new CustomEvent('sos-autoscroll-change', { detail: { enabled: next } }));
+}
+
+function getDesktopPlaybackRate() {
+  try {
+    const val = parseFloat(localStorage.getItem(DESKTOP_RATE_KEY) || '1');
+    return DESKTOP_RATES.includes(val) ? val : 1;
+  } catch (_) {
+    return 1;
+  }
+}
+
+function setDesktopPlaybackRate(rate) {
+  const next = DESKTOP_RATES.includes(rate) ? rate : 1;
+  try { localStorage.setItem(DESKTOP_RATE_KEY, String(next)); } catch (_) {}
+  window.dispatchEvent(new CustomEvent('sos-playback-rate-change', { detail: { rate: next } }));
+}
+
+function formatPlayerTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '00:00';
+  const total = Math.floor(sec);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function attachDesktopPlayerControls(mediaDiv, videoEl) {
+  if (!mediaDiv || !videoEl || mediaDiv.querySelector('.sos-desktop-player')) return;
+
+  const bar = document.createElement('div');
+  bar.className = 'sos-desktop-player';
+  bar.innerHTML = `
+    <div class="sos-desktop-player__scrub" role="slider" aria-label="התקדמות סרטון" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+      <div class="sos-desktop-player__track">
+        <div class="sos-desktop-player__fill"></div>
+        <div class="sos-desktop-player__thumb"></div>
+      </div>
+    </div>
+    <div class="sos-desktop-player__row">
+      <div class="sos-desktop-player__group sos-desktop-player__group--start">
+        <button type="button" class="sos-desktop-player__btn sos-desktop-player__play" aria-label="הפעל או השהה">
+          <i class="fa-solid fa-pause" aria-hidden="true"></i>
+        </button>
+        <span class="sos-desktop-player__time" dir="ltr">00:00 / 00:00</span>
+      </div>
+      <div class="sos-desktop-player__group sos-desktop-player__group--end">
+        <button type="button" class="sos-desktop-player__autoscroll" role="switch" aria-checked="false" title="גלילה אוטומטית לפוסט הבא בסיום">
+          <span class="sos-desktop-player__autoscroll-label">גלילה אוטומטית</span>
+          <span class="sos-desktop-player__switch" aria-hidden="true"><span class="sos-desktop-player__switch-knob"></span></span>
+        </button>
+        <button type="button" class="sos-desktop-player__btn sos-desktop-player__speed" aria-label="מהירות ניגון">1.0x</button>
+        <button type="button" class="sos-desktop-player__btn sos-desktop-player__mute" aria-label="השתקה או הפעלת שמע">
+          <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  `;
+
+  const scrub = bar.querySelector('.sos-desktop-player__scrub');
+  const fill = bar.querySelector('.sos-desktop-player__fill');
+  const thumb = bar.querySelector('.sos-desktop-player__thumb');
+  const playBtn = bar.querySelector('.sos-desktop-player__play');
+  const playIcon = playBtn.querySelector('i');
+  const timeEl = bar.querySelector('.sos-desktop-player__time');
+  const autoBtn = bar.querySelector('.sos-desktop-player__autoscroll');
+  const speedBtn = bar.querySelector('.sos-desktop-player__speed');
+  const muteBtn = bar.querySelector('.sos-desktop-player__mute');
+  const muteIcon = muteBtn.querySelector('i');
+
+  let hideTimer = null;
+  let barHovered = false;
+  let scrubbing = false;
+
+  const isDesktop = () => window.innerWidth >= 1024;
+
+  const showUi = () => {
+    if (!isDesktop()) return;
+    mediaDiv.classList.add('is-player-ui-visible');
+    if (hideTimer) clearTimeout(hideTimer);
+    if (!videoEl.paused && !barHovered && !scrubbing) {
+      hideTimer = window.setTimeout(() => {
+        if (!videoEl.paused && !barHovered && !scrubbing) {
+          mediaDiv.classList.remove('is-player-ui-visible');
+        }
+      }, 2400);
+    }
+  };
+
+  const syncPlayState = () => {
+    const paused = videoEl.paused;
+    playIcon.className = paused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+    mediaDiv.classList.toggle('is-paused', paused);
+    if (paused && isDesktop()) {
+      mediaDiv.classList.add('is-player-ui-visible');
+      if (hideTimer) clearTimeout(hideTimer);
+    } else if (!paused && !barHovered && !scrubbing) {
+      showUi();
+    }
+  };
+
+  const syncTime = () => {
+    const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 0;
+    const cur = Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+    fill.style.width = `${pct}%`;
+    thumb.style.left = `${pct}%`;
+    scrub.setAttribute('aria-valuenow', String(Math.round(pct)));
+    timeEl.textContent = `${formatPlayerTime(cur)} / ${formatPlayerTime(dur)}`;
+  };
+
+  const syncMute = () => {
+    const muted = videoEl.muted || videoEl.volume === 0;
+    muteIcon.className = muted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+  };
+
+  const syncAutoScroll = (enabled) => {
+    const active = !!enabled && isDesktop();
+    videoEl.loop = !active;
+    autoBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    autoBtn.classList.toggle('is-on', !!enabled);
+  };
+
+  const syncSpeed = (rate) => {
+    const r = DESKTOP_RATES.includes(rate) ? rate : 1;
+    try { videoEl.playbackRate = r; } catch (_) {}
+    speedBtn.textContent = `${r.toFixed(r % 1 === 0 ? 1 : 2).replace(/\.00$/, '.0')}x`;
+  };
+
+  // מניעת פתיחה/עצירה של הווידאו כשלוחצים על בר הבקרים
+  ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => {
+    bar.addEventListener(ev, (e) => e.stopPropagation());
+  });
+
+  playBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (videoEl.paused) {
+      videoEl.play().catch(() => {});
+    } else {
+      videoEl.pause();
+    }
+    syncPlayState();
+  });
+
+  autoBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDesktopAutoScrollEnabled(!isDesktopAutoScrollEnabled());
+    showUi();
+  });
+
+  speedBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = getDesktopPlaybackRate();
+    const idx = DESKTOP_RATES.indexOf(cur);
+    const next = DESKTOP_RATES[(idx + 1) % DESKTOP_RATES.length];
+    setDesktopPlaybackRate(next);
+    showUi();
+  });
+
+  muteBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    videoEl.muted = !videoEl.muted;
+    if (!videoEl.muted && videoEl.volume === 0) videoEl.volume = 1;
+    syncMute();
+    showUi();
+  });
+
+  const seekFromClientX = (clientX) => {
+    const rect = scrub.getBoundingClientRect();
+    if (!rect.width) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+      videoEl.currentTime = ratio * videoEl.duration;
+      syncTime();
+    }
+  };
+
+  scrub.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    scrubbing = true;
+    scrub.classList.add('is-scrubbing');
+    try { scrub.setPointerCapture(e.pointerId); } catch (_) {}
+    seekFromClientX(e.clientX);
+    showUi();
+  });
+
+  scrub.addEventListener('pointermove', (e) => {
+    if (!scrubbing) return;
+    e.preventDefault();
+    seekFromClientX(e.clientX);
+  });
+
+  const endScrub = (e) => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    scrub.classList.remove('is-scrubbing');
+    try { scrub.releasePointerCapture(e.pointerId); } catch (_) {}
+    showUi();
+  };
+  scrub.addEventListener('pointerup', endScrub);
+  scrub.addEventListener('pointercancel', endScrub);
+
+  bar.addEventListener('mouseenter', () => { barHovered = true; showUi(); });
+  bar.addEventListener('mouseleave', () => { barHovered = false; showUi(); });
+  mediaDiv.addEventListener('mousemove', showUi, { passive: true });
+  mediaDiv.addEventListener('mouseenter', showUi, { passive: true });
+  mediaDiv.addEventListener('mouseleave', () => {
+    barHovered = false;
+    if (!videoEl.paused && !scrubbing) {
+      mediaDiv.classList.remove('is-player-ui-visible');
+    }
+  });
+
+  videoEl.addEventListener('play', syncPlayState);
+  videoEl.addEventListener('pause', syncPlayState);
+  videoEl.addEventListener('timeupdate', syncTime);
+  videoEl.addEventListener('loadedmetadata', () => {
+    syncTime();
+    syncSpeed(getDesktopPlaybackRate());
+  });
+  videoEl.addEventListener('volumechange', syncMute);
+  videoEl.addEventListener('ended', () => {
+    if (!isDesktop() || !isDesktopAutoScrollEnabled()) return;
+    if (document.body.classList.contains('videos-share-sheet-open') || isFeedModalDialogVisible()) return;
+    if (typeof navigateFeedCard === 'function') {
+      navigateFeedCard(1, { retarget: true, keyboard: true });
+    }
+  });
+
+  const onAutoScrollChange = (e) => syncAutoScroll(e?.detail?.enabled);
+  const onRateChange = (e) => syncSpeed(e?.detail?.rate);
+  window.addEventListener('sos-autoscroll-change', onAutoScrollChange);
+  window.addEventListener('sos-playback-rate-change', onRateChange);
+
+  syncAutoScroll(isDesktopAutoScrollEnabled());
+  syncSpeed(getDesktopPlaybackRate());
+  syncMute();
+  syncPlayState();
+  syncTime();
+
+  mediaDiv.appendChild(bar);
 }
 
 // חלק כפתורי גלילה (videos.js) – יצירת כפתורי גלילה שמאליים למעלה/למטה בדסקטופ | HYPER CORE TECH

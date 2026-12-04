@@ -7287,4 +7287,185 @@ body.videos-share-sheet-open {
     opacity: 0 !important;
     pointer-events: none !important;
   }
+
+  /* נגן וידאו תחתון בדסקטופ בסגנון טיקטוק + גלילה אוטומטית | HYPER CORE TECH */
+  body:has(.videos-feed) .sos-desktop-player {
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: 28;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 26px 14px 10px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.56) 42%, rgba(0, 0, 0, 0.88) 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    user-select: none;
+  }
+
+  body:has(.videos-feed) .videos-feed__media.is-player-ui-visible .sos-desktop-player,
+  body:has(.videos-feed) .videos-feed__media.is-paused .sos-desktop-player,
+  body:has(.videos-feed) .sos-desktop-player:hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__scrub {
+    position: relative;
+    width: 100%;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    direction: ltr;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    transition: height 0.15s ease;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__scrub:hover .sos-desktop-player__track,
+  body:has(.videos-feed) .sos-desktop-player__scrub.is-scrubbing .sos-desktop-player__track {
+    height: 5px;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0%;
+    border-radius: 999px;
+    background: #fe2c55;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+    transform: translate(-50%, -50%) scale(0);
+    transition: transform 0.15s ease;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__scrub:hover .sos-desktop-player__thumb,
+  body:has(.videos-feed) .sos-desktop-player__scrub.is-scrubbing .sos-desktop-player__thumb {
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    direction: rtl;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__btn {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 28px !important;
+    padding: 0 6px !important;
+    border: 0 !important;
+    border-radius: 6px;
+    background: transparent !important;
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.16s ease, opacity 0.16s ease;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__btn:hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__play i,
+  body:has(.videos-feed) .sos-desktop-player__mute i {
+    font-size: 15px;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__time {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.9);
+    white-space: nowrap;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__autoscroll {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 28px !important;
+    padding: 0 6px !important;
+    border: 0 !important;
+    border-radius: 999px;
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__autoscroll:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__switch {
+    position: relative;
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    transition: background 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__switch-knob {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    transition: transform 0.2s ease;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__autoscroll.is-on .sos-desktop-player__switch {
+    background: #fe2c55;
+  }
+
+  body:has(.videos-feed) .sos-desktop-player__autoscroll.is-on .sos-desktop-player__switch-knob {
+    transform: translateX(-13px);
+  }
+}
+
+/* במובייל נגן הדסקטופ מוסתר לחלוטין | HYPER CORE TECH */
+@media (max-width: 1023px) {
+  .sos-desktop-player {
+    display: none !important;
+  }
 }
