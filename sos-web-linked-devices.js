@@ -2131,7 +2131,7 @@
           : cls.role === 'DESKTOP_DESTINATION'
             ? desktopLabel
             : ambiguousLabel;
-      ['btnLoginLinkPhone', 'btnStartLinkPhone', 'topBarMd2Pairing'].forEach(function (id) {
+      ['btnStartLinkPhone', 'topBarMd2Pairing'].forEach(function (id) {
         const b = document.getElementById(id);
         if (!b) return;
         const span = b.querySelector && b.querySelector('span');
@@ -2154,7 +2154,6 @@
         btn.type = 'button';
         btn.id = id;
         btn.className = 'button-secondary';
-        if (id === 'btnLoginLinkPhone') btn.style.cssText = 'width:100%;margin-top:10px;';
         btn.innerHTML = '<i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>קישור מכשיר חדש</span>';
         if (typeof mount === 'function') mount(btn);
         else mount.appendChild(btn);
@@ -2162,13 +2161,6 @@
       claimPrimaryLinkControl(document.getElementById(id));
     }
 
-    ensureLoginPrimary('btnLoginLinkPhone', function (btn) {
-      const loginStep = document.getElementById('authStepLogin');
-      if (!loginStep) return;
-      const actions = loginStep.querySelector('.guest-auth-login-actions');
-      if (actions && actions.parentNode) actions.parentNode.insertBefore(btn, actions.nextSibling);
-      else loginStep.appendChild(btn);
-    });
     ensureLoginPrimary('btnStartLinkPhone', function (btn) {
       const initial = document.getElementById('authStepInitial');
       const wrap =

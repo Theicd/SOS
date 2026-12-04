@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205auth2'; // Redesign desktop QR link modal to match TikTok/SOS card framing, compact QR box without scrollbars, circular close button, and crimson/pill buttons
+  const CACHE_NAME = 'sos-cache-v20261205auth3'; // Remove the Linked Devices CTA from the personal-key login sheet so QR linking stays only in the initial guest entry and dedicated QR modal
   const PRECACHE_URLS = [
     './',
     './videos.html',
