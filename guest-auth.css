@@ -387,37 +387,87 @@
   gap: 12px;
 }
 
+#guestAuthModal .guest-auth-login-step h2 {
+  margin-bottom: 10px;
+}
+
+#guestAuthModal .guest-auth-step-note {
+  margin: 0 0 18px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  font-size: 0.9rem !important;
+}
+
+#guestAuthModal .guest-auth-login-step textarea {
+  min-height: 148px;
+  padding: 16px 18px;
+  margin-bottom: 10px;
+  border-radius: 16px !important;
+  border: 1px solid rgba(56, 189, 248, 0.38) !important;
+  background: rgba(7, 12, 24, 0.95) !important;
+  line-height: 1.7;
+}
+
+#guestAuthModal .guest-auth-login-step textarea::placeholder {
+  color: rgba(180, 198, 218, 0.5) !important;
+}
+
+#guestAuthModal .guest-auth-login-step #loginStatus {
+  margin-bottom: 12px;
+}
+
 #guestAuthModal .guest-auth-paste-btn {
-  background: rgba(0, 175, 255, 0.1) !important;
-  border: 1px solid rgba(0, 175, 255, 0.45) !important;
-  color: #9adfff !important;
-  border-radius: 12px !important;
-  cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 #guestAuthModal .guest-auth-paste-btn:hover,
 #guestAuthModal .guest-auth-paste-btn:active {
-  background: rgba(0, 175, 255, 0.2) !important;
-  border-color: rgba(0, 175, 255, 0.7) !important;
   color: #fff !important;
 }
 
 #guestAuthModal .guest-auth-login-actions {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
 }
 
 #guestAuthModal .guest-auth-login-actions > button {
-  flex: 1 1 0;
-  width: auto !important;
-  min-width: 0;
-  padding: 14px 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 50px;
+  padding: 12px 18px !important;
   font-size: 15px !important;
   margin: 0 !important;
+  white-space: nowrap;
+}
+
+#guestAuthModal .guest-auth-login-actions > button i {
+  font-size: 15px;
+}
+
+#guestAuthModal .guest-auth-login-actions > .button-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #dff4ff !important;
+  box-shadow: none !important;
+}
+
+#guestAuthModal .guest-auth-login-actions > .button-secondary:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+#guestAuthModal .guest-auth-login-actions > #btnLoginKeyFile i {
+  color: #38bdf8;
+}
+
+#guestAuthModal .guest-auth-login-actions > #btnLoginPaste i {
+  color: #fbbf24;
+}
+
+#guestAuthModal .guest-auth-login-actions > #btnLoginSubmit i {
+  color: rgba(255, 255, 255, 0.95);
 }
 
 @media (max-width: 500px) {
@@ -429,6 +479,10 @@
 
   #guestAuthModal h2 {
     font-size: 1.15rem !important;
+  }
+
+  #guestAuthModal .guest-auth-login-actions {
+    grid-template-columns: 1fr;
   }
 
   #avatarPreview {

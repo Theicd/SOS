@@ -280,7 +280,7 @@
     <link rel="stylesheet" href="./styles/captions-share.css?v=20261202desk1">
     <link rel="stylesheet" href="./styles/explore.css?v=20261203exp1">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
-    <link rel="stylesheet" href="./guest-auth.css?v=20261205auth1">
+    <link rel="stylesheet" href="./guest-auth.css?v=20261205auth5">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
     <link rel="stylesheet" href="./styles/pwa-install.css?v=20261204guest1">
     <!-- חלק WebTorrent (videos.html) — עיצוב העברת קבצים גדולים P2P | HYPER CORE TECH -->
@@ -2575,7 +2575,7 @@
     <script src="./sos-md4-desktop-authority.js?v=20261014&pkg=899s26" defer></script>
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
-    <script src="./sos-web-linked-devices.js?v=20261205auth4&pkg=899s60" defer></script>
+    <script src="./sos-web-linked-devices.js?v=20261205auth5&pkg=899s60" defer></script>
     <script src="./guest-auth.js?v=20261014&pkg=899s26" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
@@ -3587,21 +3587,25 @@
         </div>
 
         <!-- שלב התחברות: הדבקת מפתח -->
-        <div id="authStepLogin" class="auth-step" style="display:none;">
-          <button type="button" id="btnBackFromLogin" style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; cursor: pointer; color: #666;">→</button>
-          <h2 style="margin-bottom: 20px; font-size: 22px;">הדבק את הקוד האישי שלך</h2>
-          <textarea id="loginKeyInput" placeholder="הדבק כאן את המפתח הפרטי שלך (nsec... או hex)" style="width: 100%; min-height: 120px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace; font-size: 13px; resize: vertical; margin-bottom: 12px;"></textarea>
-          <p id="loginStatus" style="margin-bottom: 12px; font-size: 14px; min-height: 20px;"></p>
+        <div id="authStepLogin" class="auth-step guest-auth-login-step" style="display:none;">
+          <button type="button" id="btnBackFromLogin">→</button>
+          <h2>הדבק את הקוד האישי שלך</h2>
+          <p class="guest-auth-step-note">הדבק כאן את המפתח האישי שלך כדי להתחבר לחשבון קיים.</p>
+          <textarea id="loginKeyInput" placeholder="הדבק כאן את המפתח הפרטי שלך (nsec... או hex)"></textarea>
+          <p id="loginStatus"></p>
           <div class="guest-auth-login-actions">
             <button type="button" class="button-secondary guest-auth-paste-btn" id="btnLoginPaste">
-              הדבק
+              <i class="fa-solid fa-paste" aria-hidden="true"></i>
+              <span>הדבק</span>
             </button>
             <input type="file" id="loginKeyFileInput" accept=".txt,text/plain" hidden />
             <button type="button" class="button-secondary guest-auth-paste-btn" id="btnLoginKeyFile">
-              קובץ מפתח
+              <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+              <span>קובץ מפתח</span>
             </button>
             <button type="button" class="button-primary" id="btnLoginSubmit">
-              כניסה
+              <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+              <span>כניסה</span>
             </button>
           </div>
         </div>

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205auth4'; // Clarify QR linking copy and icons across guest entry, QR modal, and desktop menu so the action reads as phone QR sign-in instead of technical device linking
+  const CACHE_NAME = 'sos-cache-v20261205auth5'; // Redesign the personal-key login sheet to match the guest auth modal: unified dark textarea, clean helper copy, and equal pill-shaped action buttons
   const PRECACHE_URLS = [
     './',
     './videos.html',
