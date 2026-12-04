@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204player1'; // Add TikTok-style desktop bottom player bar with scrubber, play/pause, speed, mute, and auto-scroll toggle
+  const CACHE_NAME = 'sos-cache-v20261204player2'; // Lift desktop video caption info above bottom player bar so they never overlap
   const PRECACHE_URLS = [
     './',
     './videos.html',

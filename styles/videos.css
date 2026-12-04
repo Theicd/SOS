@@ -7461,6 +7461,10 @@ body.videos-share-sheet-open {
   body:has(.videos-feed) .sos-desktop-player__autoscroll.is-on .sos-desktop-player__switch-knob {
     transform: translateX(-13px);
   }
+  /* הרמת תיאור הסרטון מעל בר הנגן התחתון בדסקטופ כדי שלא יעלו אחד על השני | HYPER CORE TECH */
+  body:has(.videos-feed) .videos-feed__card:has(.sos-desktop-player) .videos-feed__info {
+    bottom: 66px !important;
+  }
 }
 
 /* במובייל נגן הדסקטופ מוסתר לחלוטין | HYPER CORE TECH */
