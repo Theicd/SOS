@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204side6'; // Constrain absolute .videos-feed__viewport between left:72px and right:220px on desktop so video, description, actions, and player bar never clip under sidebar or nav arrows
+  const CACHE_NAME = 'sos-cache-v20261204legal1'; // Remove Newsroom from sidebar footer and publish comprehensive decentralized client Terms, Community Guidelines, About, and Privacy Policy
   const PRECACHE_URLS = [
     './',
     './videos.html',

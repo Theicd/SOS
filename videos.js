@@ -10499,21 +10499,20 @@ function createSidebarFollowersSection() {
   const gamesSeparatorAfter = document.createElement('div');
   gamesSeparatorAfter.className = 'nav-separator sidebar-games-separator';
 
-  // פוטר עם קישורים
+  // פוטר עם קישורים משפטיים ומידע (ללא חדר חדשות) | HYPER CORE TECH
   const footer = document.createElement('div');
   footer.className = 'sidebar-footer';
   footer.innerHTML = `
     <div class="footer-links">
-      <a href="terms.html">חברה</a> • 
-      <a href="terms.html">אודות</a> • 
-      <a href="news.html">חדר חדשות</a> • 
-      <a href="terms.html">צור קשר</a>
+      <a href="terms.html#about">אודות</a> • 
+      <a href="terms.html#community">הנחיות קהילה</a> • 
+      <a href="terms.html#contact">צור קשר</a>
     </div>
     <div class="footer-links">
-      <a href="terms.html">הנחיות קהילה</a> • 
-      <a href="terms.html">תנאי שימוש</a>
+      <a href="terms.html#terms">תנאי שימוש</a> • 
+      <a href="privacy.html">מדיניות פרטיות</a>
     </div>
-    <div class="footer-copyright">© 2026 SOS</div>
+    <div class="footer-copyright">© 2026 SOS010</div>
   `;
   
   // הוספה לתפריט הצד – משחקים לפני חשבונות עוקבים | HYPER CORE TECH

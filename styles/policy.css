@@ -1,37 +1,82 @@
 :root {
   color-scheme: dark;
-  font-family: 'Assistant', 'Heebo', sans-serif;
+  font-family: 'Assistant', 'Heebo', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background: #050512;
-  color: #f1f1ff;
-  font-family: 'Assistant', 'Heebo', sans-serif;
-  line-height: 1.7;
+  background: #060711;
+  color: #f1f2f9;
+  font-family: 'Assistant', 'Heebo', system-ui, -apple-system, sans-serif;
+  line-height: 1.75;
   direction: rtl;
   text-align: right;
 }
 
 main.policy {
-  max-width: 760px;
+  max-width: 860px;
   margin: 0 auto;
-  padding: 32px 20px 60px;
+  padding: 24px 20px 72px;
+}
+
+.policy__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.policy__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.policy__back:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(155, 201, 255, 0.45);
+}
+
+.policy__brand {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #9bc9ff;
 }
 
 .policy header {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
   position: relative;
   padding-top: 18px;
 }
 
 .policy__label {
   text-transform: uppercase;
-  font-size: 0.85rem;
-  letter-spacing: 2px;
+  font-size: 0.82rem;
+  letter-spacing: 1.6px;
   color: #8ea6ff;
+  margin: 0 0 6px;
+  font-weight: 700;
 }
 
 .policy header::after {
@@ -49,47 +94,139 @@ main.policy {
 }
 
 @keyframes policyAccent {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 100% 50%;
-  }
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
 }
 
 .policy h1 {
-  margin: 10px 0 6px;
+  margin: 8px 0 6px;
   font-size: 2rem;
+  line-height: 1.25;
+}
+
+.policy__meta {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(241, 242, 249, 0.62);
+}
+
+.policy__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 26px;
+}
+
+.policy__nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #d6deff;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.policy__nav a:hover,
+.policy__nav a.is-active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #fff;
+}
+
+.policy__callout {
+  background: linear-gradient(135deg, rgba(45, 136, 255, 0.12), rgba(254, 44, 85, 0.08));
+  border: 1px solid rgba(142, 166, 255, 0.3);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  font-size: 0.96rem;
+}
+
+.policy__callout strong {
+  color: #fff;
+}
+
+.policy__chapter {
+  scroll-margin-top: 20px;
+  margin-top: 28px;
+}
+
+.policy__chapter-title {
+  font-size: 1.45rem;
+  color: #fff;
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .policy section {
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.075);
   border-radius: 16px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
+  padding: 18px 22px;
+  margin-bottom: 14px;
 }
 
-.policy section h2 {
+.policy section h2,
+.policy section h3 {
   margin-top: 0;
-  font-size: 1.2rem;
+  margin-bottom: 8px;
+  font-size: 1.12rem;
   color: #9bc9ff;
 }
 
+.policy p {
+  margin: 0 0 10px;
+  color: rgba(241, 242, 249, 0.9);
+}
+
+.policy p:last-child {
+  margin-bottom: 0;
+}
+
 .policy ul {
-  padding-inline-start: 20px;
-  margin: 10px 0;
+  padding-inline-start: 22px;
+  margin: 8px 0 4px;
 }
 
 .policy li {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
+  color: rgba(241, 242, 249, 0.88);
+}
+
+.policy a {
+  color: #7cc4ff;
+}
+
+.policy__footer {
+  margin-top: 36px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: rgba(241, 242, 249, 0.55);
 }
 
 @media (max-width: 600px) {
   main.policy {
-    padding: 24px 14px 48px;
+    padding: 18px 14px 48px;
   }
+
+  .policy h1 {
+    font-size: 1.55rem;
+  }
+
   .policy section {
-    padding: 16px;
+    padding: 15px 16px;
   }
 }
