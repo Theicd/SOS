@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205auth3'; // Remove the Linked Devices CTA from the personal-key login sheet so QR linking stays only in the initial guest entry and dedicated QR modal
+  const CACHE_NAME = 'sos-cache-v20261205auth4'; // Clarify QR linking copy and icons across guest entry, QR modal, and desktop menu so the action reads as phone QR sign-in instead of technical device linking
   const PRECACHE_URLS = [
     './',
     './videos.html',

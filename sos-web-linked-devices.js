@@ -1352,8 +1352,8 @@
         '<div class="sos-ld-backdrop" data-ld-close></div>' +
         '<div class="sos-ld-shell" role="dialog" aria-modal="true" dir="rtl">' +
         '<button type="button" class="sos-ld-close-x" data-ld-close aria-label="סגור">&times;</button>' +
-        '<h2>קישור מחשב לטלפון</h2>' +
-        '<p class="sos-ld-sub">פתחו SOS בטלפון, היכנסו למכשירים מקושרים וסרקו את הקוד.</p>' +
+        '<h2>התחברות עם הטלפון</h2>' +
+        '<p class="sos-ld-sub">פתחו את SOS בטלפון וסרקו את קוד ה-QR שמופיע כאן.</p>' +
         '<div class="sos-ld-qr-wrap"><canvas id="sosLinkedPairCanvas" width="440" height="440"></canvas></div>' +
         '<p class="sos-ld-status"></p><p class="sos-ld-expiry"></p>' +
         '<div class="sos-ld-actions">' +
@@ -1388,8 +1388,8 @@
       el.innerHTML =
         '<div class="sos-ld-backdrop"></div>' +
         '<div class="sos-ld-shell" role="dialog" aria-modal="true" dir="rtl">' +
-        '<h1>חיבור SOS באמצעות הטלפון</h1>' +
-        '<p class="sos-ld-sub">פתחו SOS בטלפון, היכנסו למכשירים מקושרים וסרקו את הקוד.</p>' +
+        '<h1>התחברות עם הטלפון</h1>' +
+        '<p class="sos-ld-sub">פתחו את SOS בטלפון וסרקו את קוד ה-QR שמופיע כאן.</p>' +
         '<div class="sos-ld-qr-wrap"><canvas width="440" height="440"></canvas></div>' +
         '<p class="sos-ld-status"></p><p class="sos-ld-expiry"></p>' +
         '<div class="sos-ld-actions">' +
@@ -2054,7 +2054,7 @@
    * Sole product owner for primary Linked Devices actions.
    * Replaces the node to drop any legacy MD2 addEventListener handlers.
    */
-  function ensureLinkedDevicesMenuIcon(btn) {
+  function ensureLinkedDevicesMenuIcon(btn, role) {
     if (!btn) return;
     let ico = btn.querySelector('i');
     if (!ico) {
@@ -2062,8 +2062,13 @@
       ico.setAttribute('aria-hidden', 'true');
       btn.insertBefore(ico, btn.firstChild);
     }
-    // fa-laptop-mobile is missing in some FA kits used by SOS — use desktop (always present).
-    ico.className = 'fa-solid fa-desktop';
+    let iconClass = 'fa-solid fa-desktop';
+    if (btn.id === 'btnStartLinkPhone') {
+      iconClass = 'fa-solid fa-qrcode';
+    } else if (btn.id === 'topBarLinkedDevices' || btn.id === 'topBarMd2Pairing') {
+      iconClass = role === 'DESKTOP_DESTINATION' ? 'fa-solid fa-qrcode' : 'fa-solid fa-desktop';
+    }
+    ico.className = iconClass;
   }
 
   function claimPrimaryLinkControl(el) {
@@ -2123,8 +2128,8 @@
     function syncPrimaryLinkLabels() {
       const cls = classifyLinkedDevicesSurface();
       const mobileLabel = 'מכשירים מקושרים';
-      const desktopLabel = 'קישור מחשב לטלפון';
-      const ambiguousLabel = 'קישור מכשיר חדש';
+      const desktopLabel = 'סריקת קוד QR';
+      const ambiguousLabel = 'חיבור עם קוד QR';
       const label =
         cls.role === 'MOBILE_PRIMARY'
           ? mobileLabel
@@ -2134,15 +2139,16 @@
       ['btnStartLinkPhone', 'topBarMd2Pairing'].forEach(function (id) {
         const b = document.getElementById(id);
         if (!b) return;
+        ensureLinkedDevicesMenuIcon(b, cls.role);
         const span = b.querySelector && b.querySelector('span');
         if (span) span.textContent = label;
         else if (id !== 'topBarMd2Pairing' || !b.querySelector('i')) b.textContent = label;
       });
       const ldMenu = document.getElementById('topBarLinkedDevices');
       if (ldMenu) {
-        ensureLinkedDevicesMenuIcon(ldMenu);
+        ensureLinkedDevicesMenuIcon(ldMenu, cls.role);
         const span = ldMenu.querySelector('span');
-        if (span) span.textContent = cls.role === 'DESKTOP_DESTINATION' ? 'קישור מחשב לטלפון' : 'מכשירים מקושרים';
+        if (span) span.textContent = cls.role === 'DESKTOP_DESTINATION' ? 'סריקת קוד QR' : 'מכשירים מקושרים';
       }
     }
 
@@ -2154,7 +2160,7 @@
         btn.type = 'button';
         btn.id = id;
         btn.className = 'button-secondary';
-        btn.innerHTML = '<i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>קישור מכשיר חדש</span>';
+        btn.innerHTML = '<i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>חיבור עם קוד QR</span>';
         if (typeof mount === 'function') mount(btn);
         else mount.appendChild(btn);
       }
