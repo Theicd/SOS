@@ -5526,6 +5526,12 @@ function renderVideoCard(video) {
   article.appendChild(actionsDiv);
   article.appendChild(infoDiv);
 
+  // דסקטופ: בר הנגן מוצמד לכרטיס כולו (כמו טיקטוק) ולא רק לרוחב הווידאו | HYPER CORE TECH
+  try {
+    const desktopBar = mediaDiv.querySelector(':scope > .sos-desktop-player');
+    if (desktopBar) article.appendChild(desktopBar);
+  } catch (_) {}
+
   return { card: article, mediaReadyPromise };
 }
 
@@ -10053,12 +10059,12 @@ function attachDesktopPlayerControls(mediaDiv, videoEl) {
 
   const showUi = () => {
     if (!isDesktop()) return;
-    mediaDiv.classList.add('is-player-ui-visible');
+    bar.classList.add('is-ui-visible');
     if (hideTimer) clearTimeout(hideTimer);
     if (!videoEl.paused && !barHovered && !scrubbing) {
       hideTimer = window.setTimeout(() => {
         if (!videoEl.paused && !barHovered && !scrubbing) {
-          mediaDiv.classList.remove('is-player-ui-visible');
+          bar.classList.remove('is-ui-visible');
         }
       }, 2400);
     }
@@ -10068,8 +10074,9 @@ function attachDesktopPlayerControls(mediaDiv, videoEl) {
     const paused = videoEl.paused;
     playIcon.className = paused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
     mediaDiv.classList.toggle('is-paused', paused);
+    bar.classList.toggle('is-paused', paused);
     if (paused && isDesktop()) {
-      mediaDiv.classList.add('is-player-ui-visible');
+      bar.classList.add('is-ui-visible');
       if (hideTimer) clearTimeout(hideTimer);
     } else if (!paused && !barHovered && !scrubbing) {
       showUi();
@@ -10189,7 +10196,7 @@ function attachDesktopPlayerControls(mediaDiv, videoEl) {
   mediaDiv.addEventListener('mouseleave', () => {
     barHovered = false;
     if (!videoEl.paused && !scrubbing) {
-      mediaDiv.classList.remove('is-player-ui-visible');
+      bar.classList.remove('is-ui-visible');
     }
   });
 

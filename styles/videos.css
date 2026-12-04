@@ -7304,8 +7304,9 @@ body.videos-share-sheet-open {
     user-select: none;
   }
 
-  body:has(.videos-feed) .videos-feed__media.is-player-ui-visible .sos-desktop-player,
-  body:has(.videos-feed) .videos-feed__media.is-paused .sos-desktop-player,
+  /* הבר יושב על כל רוחב הכרטיס (כמו טיקטוק), לכן מתבסס על המחלקות שמוצמדות לו עצמו | HYPER CORE TECH */
+  body:has(.videos-feed) .sos-desktop-player.is-ui-visible,
+  body:has(.videos-feed) .sos-desktop-player.is-paused,
   body:has(.videos-feed) .sos-desktop-player:hover {
     opacity: 1;
     pointer-events: auto;
@@ -7465,22 +7466,28 @@ body.videos-share-sheet-open {
 
 /* דסקטופ (>=1024px): תיאור הסרטון יושב בצד ימין של הווידאו, מחוץ למסגרת הווידאו, כמו טיקטוק | HYPER CORE TECH */
 @media (min-width: 1024px) {
+  /* הכרטיס = שורה: פעולות | וידאו | עמודת תיאור. שטח הווידאו מצטמצם כדי לפנות לעמודה הימנית | HYPER CORE TECH */
   body:has(.videos-feed) .videos-feed__card {
-    --sos-desk-media-w: min(
-      var(--desktop-media-max-w, 70vw),
-      calc(var(--desktop-media-max-h, calc(100vh - 40px)) * var(--video-ar, 0.5625))
-    );
+    --desktop-media-max-w: calc(100vw - var(--videos-desktop-nav-width, 220px) - 440px);
+    position: relative;
   }
 
+  /* תיאור הסרטון: עמודה סטטית מימין לווידאו (לא absolute), מעל בר הנגן | HYPER CORE TECH */
   body:has(.videos-feed) .videos-feed__card .videos-feed__info {
-    left: calc(50% + 36px + var(--sos-desk-media-w) / 2 + 18px);
+    position: relative;
+    left: auto;
     right: auto;
+    top: auto;
+    bottom: auto;
     transform: none;
-    width: max(200px, calc(50% - 36px - var(--sos-desk-media-w) / 2 - 18px));
+    order: 3;
+    align-self: flex-end;
+    width: 260px;
     min-width: 0;
-    max-width: none;
+    max-width: 260px;
+    flex: 0 0 260px;
+    margin: 0 0 96px 0;
     padding: 0;
-    bottom: 24px;
     gap: 8px;
     align-items: flex-start;
     justify-content: flex-end;
