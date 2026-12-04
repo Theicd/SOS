@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205cleanup4'; // Remove the public qa/ tree so the hosted repository no longer exposes internal test reports and planning artifacts
+  const CACHE_NAME = 'sos-cache-v20261205mission1'; // Make the public product framing emergency-first (offline/mesh) with peacetime privacy and independent groups
   const PRECACHE_URLS = [
     './',
     './videos.html',

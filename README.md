@@ -1,24 +1,30 @@
-# SOS010
+# SOS010 — People Are The Network
 
 Live: https://sos010.com/
 
-SOS010 is a decentralized client interface for short-form video, direct communication, and user-owned groups.
+## What SOS010 is
 
-## What this product is
+SOS010 is first an **emergency communication system**.
 
-- Client software only — not a central host of group data
-- Groups are owned and administered by their owners
-- Privacy-first messaging and media paths where enabled
-- Client-side tools such as content filtering, captions, and smart video compression
-- Linked-device flows and emergency/P2P capabilities in supported clients
+When there is no internet, no electricity, and no normal cellular service, SOS010 is designed to keep people connected through direct device-to-device links (mesh / P2P / phone-to-phone paths in supported clients, especially the APK).
 
-## What this product is not
+In peacetime, the same client works as a normal daily network:
 
-- Not an investment product
-- Not a smart-contract / partner-share marketplace
-- Not a central network-growth analytics dashboard for the whole ecosystem
+- privacy-first messaging and calls
+- independent user-owned groups
+- short-form video and media tools
+- client-side capabilities such as content filtering, captions, and smart compression
 
-## Primary entry
+SOS010 provides **client software only**. Group owners run their own domain / hosting / relays where needed. SOS010 is not a central host of community content and not an investment product.
 
-- Feed / app shell: `videos.html`
-- Legal: `terms.html`, `privacy.html`
+## What SOS010 is not
+
+- Not a central social network that owns user communities
+- Not an investment / smart-contract / credits marketplace
+- Not a central “network growth” analytics product
+
+## Primary public pages
+
+- App shell: `videos.html`
+- About / Terms: `terms.html#about`
+- Privacy: `privacy.html`
