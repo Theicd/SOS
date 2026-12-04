@@ -7470,31 +7470,35 @@ body.videos-share-sheet-open {
     position: relative;
   }
 
-  /* שטח הבמה המלא בדסקטופ: נקי בין חיצי הניווט (72px משמאל) לתפריט הימני (220px מימין), בלי margin שלילי ובלי דריסה | HYPER CORE TECH */
+  /* שטח הבמה המלא בדסקטופ: .videos-feed__viewport ממוקם absolute ולכן חייב left: 72px ו-right: 220px כדי שלא יחרוג מתחת לתפריט הימני או מעל החיצים משמאל | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed {
     transform: none !important;
-    padding-left: 72px !important;
-    padding-right: var(--videos-desktop-nav-width, 220px) !important;
-    box-sizing: border-box !important;
+    padding: 0 !important;
   }
 
-  body:has(.videos-feed):not(.videos-comments-open) .videos-feed__viewport,
+  body:has(.videos-feed):not(.videos-comments-open) .videos-feed__viewport {
+    left: 72px !important;
+    right: var(--videos-desktop-nav-width, 220px) !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__stream {
     width: 100% !important;
     max-width: 100% !important;
   }
 
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card {
-    --desktop-media-max-w: calc(100vw - var(--videos-desktop-nav-width, 220px) - 164px);
+    --desktop-media-max-w: calc(100vw - var(--videos-desktop-nav-width, 220px) - 168px);
     --desktop-media-max-h: calc(100vh - 28px);
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 0 12px 0 80px !important;
+    padding: 0 16px 0 80px !important;
     box-sizing: border-box !important;
   }
 
-  /* עמודת הפעולות משמאל לבמה, נקייה מחיצי הניווט (x=72+10=82px) | HYPER CORE TECH */
+  /* עמודת הפעולות משמאל לבמה, נקייה לגמרי מחיצי הניווט (x=72+10=82px) | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card > .videos-feed__actions {
     position: absolute !important;
     top: 0;
