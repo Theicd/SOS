@@ -91,6 +91,15 @@
   letter-spacing: -0.35px;
 }
 
+#guestAuthModal #authStepInitial h2 {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 24%, #7dd3fc 52%, #60a5fa 68%, #fe2c55 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  text-shadow: 0 0 24px rgba(96, 165, 250, 0.14), 0 0 18px rgba(254, 44, 85, 0.12);
+}
+
 #guestAuthModal p,
 #guestAuthModal #guestAuthModalReason {
   color: rgba(255, 255, 255, 0.62) !important;

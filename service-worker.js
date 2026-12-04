@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205auth5'; // Redesign the personal-key login sheet to match the guest auth modal: unified dark textarea, clean helper copy, and equal pill-shaped action buttons
+  const CACHE_NAME = 'sos-cache-v20261205auth6'; // Make the guest auth title more vivid and logo-like with a branded blue-to-pink gradient while keeping the rest of the modal clean
   const PRECACHE_URLS = [
     './',
     './videos.html',
