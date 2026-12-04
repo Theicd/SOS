@@ -2147,7 +2147,7 @@
         btn.id = id;
         btn.className = 'button-secondary';
         if (id === 'btnLoginLinkPhone') btn.style.cssText = 'width:100%;margin-top:10px;';
-        btn.textContent = 'קישור מכשיר חדש';
+        btn.innerHTML = '<i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>קישור מכשיר חדש</span>';
         if (typeof mount === 'function') mount(btn);
         else mount.appendChild(btn);
       }

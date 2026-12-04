@@ -280,7 +280,7 @@
     <link rel="stylesheet" href="./styles/captions-share.css?v=20261202desk1">
     <link rel="stylesheet" href="./styles/explore.css?v=20261203exp1">
     <!-- חלק מצב אורח (videos.html) — עיצוב חלון התחברות/הרשמה | HYPER CORE TECH -->
-    <link rel="stylesheet" href="./guest-auth.css?v=20260830paste2">
+    <link rel="stylesheet" href="./guest-auth.css?v=20261205auth1">
     <!-- חלק PWA (videos.html) — עיצוב באנרי התקנה ומודאלי התראות | HYPER CORE TECH -->
     <link rel="stylesheet" href="./styles/pwa-install.css?v=20261204guest1">
     <!-- חלק WebTorrent (videos.html) — עיצוב העברת קבצים גדולים P2P | HYPER CORE TECH -->
@@ -2575,7 +2575,7 @@
     <script src="./sos-md4-desktop-authority.js?v=20261014&pkg=899s26" defer></script>
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
-    <script src="./sos-web-linked-devices.js?v=20261205guest2&pkg=899s60" defer></script>
+    <script src="./sos-web-linked-devices.js?v=20261205auth1&pkg=899s60" defer></script>
     <script src="./guest-auth.js?v=20261014&pkg=899s26" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
@@ -3567,18 +3567,23 @@
         
         <!-- שלב ראשוני: בחירה בין התחברות להרשמה -->
         <div id="authStepInitial" class="auth-step">
-          <h2>הצטרפו לרשת</h2>
+          <h2>התחברות ל־SOS010</h2>
           <p id="guestAuthModalReason">
             התחברו או הירשמו כדי ליצור פרופיל אישי, לייקים ותגובות.
           </p>
           <div class="guest-auth-actions">
             <button type="button" class="button-primary" id="btnStartSignup">
-              פתחו משתמש חדש
+              <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+              <span>פתחו משתמש חדש</span>
             </button>
             <button type="button" class="button-secondary" id="btnStartLogin">
-              יש לי כבר קוד אישי
+              <i class="fa-solid fa-key" aria-hidden="true"></i>
+              <span>יש לי כבר קוד אישי</span>
             </button>
           </div>
+          <p class="guest-auth-legal-note">
+            בהמשך השימוש הינך מאשר את <a href="terms.html#terms">תנאי השימוש</a> ואת <a href="privacy.html">מדיניות הפרטיות</a> של SOS010.
+          </p>
         </div>
 
         <!-- שלב התחברות: הדבקת מפתח -->

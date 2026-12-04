@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205guest2'; // Do not auto-show desktop Guest QR welcome popup on boot; user opens QR login manually from top-left Login button
+  const CACHE_NAME = 'sos-cache-v20261205auth1'; // Redesign Guest Login/Signup modal to match TikTok translucent backdrop, sleek pill rows with icons, and legal footer
   const PRECACHE_URLS = [
     './',
     './videos.html',

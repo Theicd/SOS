@@ -7,32 +7,28 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.88);
+  background: rgba(0, 0, 0, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 10000;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   direction: rtl;
 }
 
 #guestAuthModal .modal-content {
-  width: min(420px, calc(100vw - 32px));
-  max-width: 450px;
+  width: min(440px, calc(100vw - 32px));
+  max-width: 440px;
   text-align: center;
-  padding: 28px 24px;
-  background:
-    linear-gradient(145deg, rgba(8, 12, 20, 0.98) 0%, rgba(3, 10, 20, 0.99) 55%, rgba(12, 18, 28, 0.97) 100%);
+  padding: 36px 32px 26px;
+  background: #1b1b1f;
   color: #ffffff;
-  border-radius: 18px;
-  border: 1px solid rgba(40, 170, 255, 0.28);
-  box-shadow:
-    0 14px 40px rgba(0, 0, 0, 0.6),
-    0 0 18px rgba(0, 175, 255, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   position: relative;
-  animation: guestAuthSlideUp 0.28s ease-out;
+  animation: guestAuthSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   max-height: 90vh;
   overflow-y: auto;
 }
@@ -40,59 +36,67 @@
 @keyframes guestAuthSlideUp {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(18px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 #guestAuthModal .modal-close,
 #guestAuthModal [id^="btnBackFrom"] {
   position: absolute;
-  top: 12px;
-  background: none !important;
+  top: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08) !important;
   border: none !important;
-  font-size: 26px;
+  font-size: 20px;
   cursor: pointer;
-  color: rgba(232, 247, 255, 0.75) !important;
+  color: rgba(255, 255, 255, 0.85) !important;
   line-height: 1;
-  padding: 4px 8px;
-  transition: color 0.2s, transform 0.2s, opacity 0.2s;
-  opacity: 0.9;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  opacity: 0.92;
 }
 
 #guestAuthModal .modal-close {
-  left: 10px;
+  left: 16px;
   right: auto;
 }
 
 #guestAuthModal [id^="btnBackFrom"] {
-  right: 10px;
+  right: 16px;
   left: auto;
 }
 
 #guestAuthModal .modal-close:hover,
 #guestAuthModal [id^="btnBackFrom"]:hover {
-  color: #00afff !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
   opacity: 1;
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
 #guestAuthModal h2 {
-  color: #e8f7ff !important;
-  font-weight: 700;
-  margin-bottom: 12px;
-  font-size: 1.35rem;
+  color: #ffffff !important;
+  font-weight: 800;
+  margin: 4px 0 10px;
+  font-size: 1.65rem;
+  letter-spacing: -0.35px;
 }
 
 #guestAuthModal p,
 #guestAuthModal #guestAuthModalReason {
-  color: rgba(200, 220, 235, 0.78) !important;
-  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.62) !important;
+  font-size: 0.92rem;
   line-height: 1.5;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 
 .auth-step {
@@ -184,28 +188,31 @@
 
 #guestAuthModal .button-primary,
 #guestAuthModal .button-secondary {
+  position: relative;
   width: 100%;
-  padding: 13px 16px;
-  border-radius: 12px;
+  min-height: 46px;
+  padding: 12px 44px;
+  border-radius: 999px;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14.5px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
 }
 
 #guestAuthModal .button-primary {
-  background: rgba(0, 175, 255, 0.18) !important;
-  color: #e8f7ff !important;
-  border: 1px solid rgba(0, 175, 255, 0.45) !important;
-  box-shadow:
-    0 0 16px rgba(0, 175, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #fe2c55 !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 4px 16px rgba(254, 44, 85, 0.32);
 }
 
 #guestAuthModal .button-primary:hover:not(:disabled) {
-  background: rgba(0, 175, 255, 0.28) !important;
-  border-color: rgba(0, 175, 255, 0.65) !important;
-  box-shadow: 0 0 22px rgba(0, 175, 255, 0.2);
+  background: #ff4267 !important;
+  box-shadow: 0 6px 20px rgba(254, 44, 85, 0.45);
   transform: translateY(-1px);
 }
 
@@ -216,14 +223,87 @@
 }
 
 #guestAuthModal .button-secondary {
-  background: rgba(8, 14, 24, 0.9) !important;
-  color: #e8f7ff !important;
-  border: 1px solid rgba(40, 170, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
 #guestAuthModal .button-secondary:hover {
-  background: rgba(12, 22, 36, 0.98) !important;
-  border-color: rgba(0, 175, 255, 0.4) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* כפתורי הבחירה במסך הראשוני — שורות pill אחידות בסגנון טיקטוק עם אייקון בימין | HYPER CORE TECH */
+#guestAuthModal .guest-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+#guestAuthModal .guest-auth-actions > button {
+  background: rgba(255, 255, 255, 0.085) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+#guestAuthModal .guest-auth-actions > button:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  transform: translateY(-1px);
+}
+
+#guestAuthModal .guest-auth-actions > button i {
+  position: absolute;
+  right: 18px;
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+#guestAuthModal #btnStartLinkPhone {
+  order: 0;
+}
+
+#guestAuthModal #btnStartLinkPhone i {
+  color: #38bdf8;
+}
+
+#guestAuthModal #btnStartSignup {
+  order: 1;
+}
+
+#guestAuthModal #btnStartSignup i {
+  color: #fe2c55;
+}
+
+#guestAuthModal #btnStartLogin {
+  order: 2;
+}
+
+#guestAuthModal #btnStartLogin i {
+  color: #fbbf24;
+}
+
+#guestAuthModal .guest-auth-legal-note {
+  margin: 22px 0 0 !important;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  color: rgba(255, 255, 255, 0.48) !important;
+}
+
+#guestAuthModal .guest-auth-legal-note a {
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+#guestAuthModal .guest-auth-legal-note a:hover {
+  color: #fff;
+  text-decoration: underline;
 }
 
 #guestAuthModal #btnSkipAvatar {
