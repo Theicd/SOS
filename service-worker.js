@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204side3'; // Full-width TikTok desktop stage: edge-to-edge player bar, seamless bottom-right closed & open description above player bar
+  const CACHE_NAME = 'sos-cache-v20261204side4'; // Desktop-only full-width video stage (no stretching, actions float on stage edge); mobile untouched
   const PRECACHE_URLS = [
     './',
     './videos.html',
