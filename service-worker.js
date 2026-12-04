@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205auth1'; // Redesign Guest Login/Signup modal to match TikTok translucent backdrop, sleek pill rows with icons, and legal footer
+  const CACHE_NAME = 'sos-cache-v20261205auth2'; // Redesign desktop QR link modal to match TikTok/SOS card framing, compact QR box without scrollbars, circular close button, and crimson/pill buttons
   const PRECACHE_URLS = [
     './',
     './videos.html',

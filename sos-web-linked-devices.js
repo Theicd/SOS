@@ -348,20 +348,27 @@
     const style = document.createElement('style');
     style.id = 'sosLdProductStyles';
     style.textContent =
-      '#sosLdGuestWelcome,#sosLdMobilePage,#sosLinkedPairPanel{position:fixed;inset:0;z-index:12030;display:flex;align-items:center;justify-content:center}' +
+      '#sosLdGuestWelcome,#sosLdMobilePage,#sosLinkedPairPanel{position:fixed;inset:0;z-index:12030;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}' +
       '#sosLdGuestWelcome[hidden],#sosLdMobilePage[hidden],#sosLinkedPairPanel[hidden]{display:none!important}' +
-      '#sosLdMobilePage{background:var(--sos-bg,#0d0d0d);align-items:stretch;justify-content:stretch}' +
-      '.sos-ld-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.58)}' +
-      '.sos-ld-shell{position:relative;width:min(440px,94vw);max-height:94vh;overflow:auto;background:var(--sos-surface,#141414);color:var(--sos-text,#f5f5f5);border-radius:18px;padding:22px 20px;box-shadow:0 16px 48px rgba(0,0,0,.5)}' +
-      '.sos-ld-shell h1,.sos-ld-shell h2{margin:0;font-size:1.25rem;font-weight:650;line-height:1.3}' +
-      '.sos-ld-shell .sos-ld-sub{margin:10px 0 0;font-size:14px;line-height:1.5;opacity:.9}' +
-      '.sos-ld-qr-wrap{margin:18px auto 10px;width:min(440px,86vw);height:min(440px,86vw);aspect-ratio:1;background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}' +
-      '.sos-ld-qr-wrap canvas{display:block;width:100%;height:100%;max-width:408px;max-height:408px;background:#fff;image-rendering:pixelated;image-rendering:crisp-edges}' +
-      '.sos-ld-qr-wrap.is-error{background:#2a2a2a;color:#f0f0f0;text-align:center;padding:20px;font-size:14px;line-height:1.45}' +
-      '.sos-ld-status,.sos-ld-expiry{text-align:center;margin:6px 0;font-size:13px}' +
-      '.sos-ld-expiry{opacity:.8}' +
-      '.sos-ld-actions{display:flex;flex-direction:column;gap:10px;margin-top:16px}' +
-      '.sos-ld-actions .button-primary,.sos-ld-actions .button-secondary{width:100%;min-height:44px}' +
+      '#sosLdMobilePage{background:var(--sos-bg,#0d0d0d);align-items:stretch;justify-content:stretch;padding:0}' +
+      '.sos-ld-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.56);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}' +
+      '.sos-ld-shell{position:relative;box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:92vh;overflow-y:auto;overflow-x:hidden;background:#1b1b1f;color:#ffffff;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:34px 28px 24px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.65)}' +
+      '.sos-ld-close-x{position:absolute;top:16px;left:16px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.85);font-size:20px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:background .18s ease,color .18s ease,transform .18s ease}' +
+      '.sos-ld-close-x:hover{background:rgba(255,255,255,.15);color:#fff;transform:scale(1.04)}' +
+      '.sos-ld-shell h1,.sos-ld-shell h2{margin:2px 0 8px;font-size:1.5rem;font-weight:800;line-height:1.25;letter-spacing:-.3px;color:#fff}' +
+      '.sos-ld-shell .sos-ld-sub{margin:0 auto;max-width:320px;font-size:.9rem;line-height:1.5;color:rgba(255,255,255,.62)}' +
+      '.sos-ld-qr-wrap{margin:20px auto 12px;width:min(232px,66vw);height:min(232px,66vw);aspect-ratio:1;background:#ffffff;border-radius:16px;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.35)}' +
+      '.sos-ld-qr-wrap canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;background:#fff;border-radius:6px;image-rendering:pixelated;image-rendering:crisp-edges}' +
+      '.sos-ld-qr-wrap.is-error{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.82);text-align:center;padding:18px;font-size:13.5px;line-height:1.5}' +
+      '.sos-ld-status,.sos-ld-expiry{text-align:center;margin:4px 0;font-size:13px;color:rgba(255,255,255,.72)}' +
+      '.sos-ld-expiry{font-size:12px;color:rgba(255,255,255,.48)}' +
+      '.sos-ld-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}' +
+      '.sos-ld-actions .button-primary,.sos-ld-actions .button-secondary{width:100%;min-height:46px;border-radius:999px;font-size:14.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .18s ease,border-color .18s ease,transform .15s ease}' +
+      '.sos-ld-actions .button-primary{background:#fe2c55!important;color:#fff!important;border:1px solid transparent!important;box-shadow:0 4px 16px rgba(254,44,85,.32)}' +
+      '.sos-ld-actions .button-primary:hover{background:#ff4267!important;transform:translateY(-1px)}' +
+      '.sos-ld-actions .button-secondary{background:rgba(255,255,255,.085)!important;color:#fff!important;border:1px solid rgba(255,255,255,.08)!important}' +
+      '.sos-ld-actions .button-secondary:hover{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.16)!important}' +
+      '.sos-ld-footnote{margin:16px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.46)}' +
       '.sos-ld-mobile-page{position:relative;width:100%;max-width:560px;height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding:0}' +
       '.sos-ld-mobile-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}' +
       '.sos-ld-mobile-head button{background:transparent;border:0;color:inherit;font-size:22px;line-height:1;padding:4px 8px}' +
@@ -1344,12 +1351,13 @@
       el.innerHTML =
         '<div class="sos-ld-backdrop" data-ld-close></div>' +
         '<div class="sos-ld-shell" role="dialog" aria-modal="true" dir="rtl">' +
+        '<button type="button" class="sos-ld-close-x" data-ld-close aria-label="סגור">&times;</button>' +
         '<h2>קישור מחשב לטלפון</h2>' +
         '<p class="sos-ld-sub">פתחו SOS בטלפון, היכנסו למכשירים מקושרים וסרקו את הקוד.</p>' +
         '<div class="sos-ld-qr-wrap"><canvas id="sosLinkedPairCanvas" width="440" height="440"></canvas></div>' +
         '<p class="sos-ld-status"></p><p class="sos-ld-expiry"></p>' +
         '<div class="sos-ld-actions">' +
-        '<button type="button" class="button-primary" data-ld-refresh>קוד חדש</button>' +
+        '<button type="button" class="button-primary" data-ld-refresh><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>קוד חדש</span></button>' +
         '<button type="button" class="button-secondary" data-ld-close>סגור</button>' +
         '</div></div>';
       document.body.appendChild(el);
