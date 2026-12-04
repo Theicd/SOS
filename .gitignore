@@ -8,5 +8,5 @@ android-shell/.gradle/
 android-shell/local.properties
 android-shell/.idea/
 *.iml
-qa/.local/
-qa/.stage5-lab/
+# Internal QA artifacts must not ship in the public repo/hosting surface
+qa/
