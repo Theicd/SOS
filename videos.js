@@ -5529,7 +5529,16 @@ function renderVideoCard(video) {
   // דסקטופ: בר הנגן מוצמד לכרטיס כולו (כמו טיקטוק) ולא רק לרוחב הווידאו | HYPER CORE TECH
   try {
     const desktopBar = mediaDiv.querySelector(':scope > .sos-desktop-player');
-    if (desktopBar) article.appendChild(desktopBar);
+    if (desktopBar) {
+      article.appendChild(desktopBar);
+      if (typeof desktopBar._showUi === 'function') {
+        article.addEventListener('mousemove', desktopBar._showUi, { passive: true });
+        article.addEventListener('mouseenter', desktopBar._showUi, { passive: true });
+      }
+      if (typeof desktopBar._hideUiOnLeave === 'function') {
+        article.addEventListener('mouseleave', desktopBar._hideUiOnLeave, { passive: true });
+      }
+    }
   } catch (_) {}
 
   return { card: article, mediaReadyPromise };
@@ -6547,23 +6556,6 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
   `;
   document.body.appendChild(overlay);
   try { document.body.classList.add('videos-text-open'); } catch (_) {}
-
-  // דסקטופ: עוגנים את פאנל התיאור לצד ימין של הווידאו הנצפה (ולא מעליו) | HYPER CORE TECH
-  try {
-    if (window.innerWidth >= 1024) {
-      let bestRect = null;
-      let bestArea = 0;
-      document.querySelectorAll('.videos-feed__card .videos-feed__media').forEach((m) => {
-        const r = m.getBoundingClientRect();
-        const visH = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
-        const area = visH * Math.max(0, r.width);
-        if (area > bestArea) { bestArea = area; bestRect = r; }
-      });
-      if (bestRect) {
-        overlay.style.setProperty('--sos-text-anchor-left', `${Math.round(bestRect.right + 18)}px`);
-      }
-    }
-  } catch (_) {}
 
   const closePanel = () => {
     try { document.body.classList.remove('videos-text-open'); } catch (_) {}
@@ -10227,6 +10219,13 @@ function attachDesktopPlayerControls(mediaDiv, videoEl) {
   syncPlayState();
   syncTime();
 
+  bar._showUi = showUi;
+  bar._hideUiOnLeave = () => {
+    barHovered = false;
+    if (!videoEl.paused && !scrubbing) {
+      bar.classList.remove('is-ui-visible');
+    }
+  };
   mediaDiv.appendChild(bar);
 }
 

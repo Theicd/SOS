@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261204side2'; // Desktop description becomes a static right column; player bar spans the full video card like TikTok
+  const CACHE_NAME = 'sos-cache-v20261204side3'; // Full-width TikTok desktop stage: edge-to-edge player bar, seamless bottom-right closed & open description above player bar
   const PRECACHE_URLS = [
     './',
     './videos.html',
