@@ -7472,8 +7472,19 @@ body.videos-share-sheet-open {
 
 /* דסקטופ (>=1024px): במה מלאה כמו טיקטוק — בר נגן פרוס לכל הרוחב, תיאור סגור/פתוח בפינה ימנית-תחתונה מעל הנגן בלי קופסה | HYPER CORE TECH */
 @media (min-width: 1024px) {
+  body:has(.videos-feed) {
+    --videos-desktop-frame-left: 152px;
+  }
+
   body:has(.videos-feed) .videos-feed__card {
     position: relative;
+  }
+
+  /* הנגן התחתון תמיד ברוחב המסגרת עד קו הלייק, לא לפי גודל הסרטון | HYPER CORE TECH */
+  body:has(.videos-feed):not(.videos-comments-open) .sos-desktop-player {
+    left: var(--videos-desktop-frame-left) !important;
+    right: 0 !important;
+    width: auto !important;
   }
 
   /* הבמה מגיעה עד קצה המסך משמאל, מאחורי חיצי המעבר וכפתור התפריט. התפריט הימני נשאר מחוץ לבמה | HYPER CORE TECH */
@@ -7504,14 +7515,33 @@ body.videos-share-sheet-open {
     box-sizing: border-box !important;
   }
 
-  /* סרטון רחב ממלא את הבמה עד שמאל, מתחת לבר הנגן. הלייק והתגובה יושבים על התמונה | HYPER CORE TECH */
+  /* מצב מסגרת: הסרטון נשאר בתוך המסגרת עד קו הלייק, בלי מתיחה | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape,
   body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card[data-video-ar="landscape"] {
     padding: 0 !important;
   }
 
-  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape > .videos-feed__media,
-  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card[data-video-ar="landscape"] > .videos-feed__media {
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card:not(.is-stage-wide) > .videos-feed__media[data-media-type="file"] {
+    position: absolute !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: var(--videos-desktop-frame-left) !important;
+    right: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    z-index: 1;
+  }
+
+  /* מצב רחב: סרטון שממלא את המסך עובר מאחורי כפתורי הלייק. הנגן נשאר על קו המסגרת | HYPER CORE TECH */
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-stage-wide > .videos-feed__media {
     position: absolute !important;
     inset: 0 !important;
     width: 100% !important;
@@ -7527,8 +7557,9 @@ body.videos-share-sheet-open {
     z-index: 1;
   }
 
-  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape .videos-feed__media video,
-  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape .videos-feed__media-video {
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card:not(.is-stage-wide) > .videos-feed__media[data-media-type="file"] video,
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-stage-wide .videos-feed__media video,
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-stage-wide .videos-feed__media-video {
     width: 100% !important;
     height: 100% !important;
     object-fit: contain !important;

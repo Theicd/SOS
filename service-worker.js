@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206desk4'; // Desktop player stays inside the visible video frame
+  const CACHE_NAME = 'sos-cache-v20261206desk5'; // Desktop player stays one width up to the like buttons
   const PRECACHE_URLS = [
     './',
     './videos.html',

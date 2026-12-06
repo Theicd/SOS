@@ -96,6 +96,7 @@ function applyVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
       card.classList.toggle('is-landscape', kind === 'landscape');
       card.classList.toggle('is-portrait', kind === 'portrait');
       card.classList.toggle('is-square', kind === 'square');
+      syncDesktopStageMode(card, ar);
     }
   } catch (_) {}
 }
@@ -103,6 +104,32 @@ function applyVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
 // Alias — existing call sites | HYPER CORE TECH
 function applyDesktopVideoAspect(mediaEl, widthOrVideoEl, heightMaybe) {
   return applyVideoAspect(mediaEl, widthOrVideoEl, heightMaybe);
+}
+
+let desktopStageResizeBound = false;
+function syncDesktopStageMode(card, ar) {
+  if (!card) return;
+  const ratio = Number(ar);
+  if (window.innerWidth < 1024 || !(ratio > 0)) {
+    card.classList.remove('is-stage-wide');
+    return;
+  }
+  const stage = card.closest('.videos-feed__viewport') || card;
+  const rect = stage.getBoundingClientRect();
+  if (!(rect.width > 40 && rect.height > 40)) {
+    card.classList.remove('is-stage-wide');
+    return;
+  }
+  card.classList.toggle('is-stage-wide', ratio >= (rect.width / rect.height) - 0.04);
+  if (!desktopStageResizeBound) {
+    desktopStageResizeBound = true;
+    window.addEventListener('resize', () => {
+      document.querySelectorAll('.videos-feed__card').forEach((item) => {
+        const itemAr = parseFloat(item.style.getPropertyValue('--video-ar') || '');
+        if (itemAr > 0) syncDesktopStageMode(item, itemAr);
+      });
+    });
+  }
 }
 
 // חלק דסקטופ (videos.js) – כרטיס תמונה לפי היחס האמיתי; במובייל --video-ar לא בשימוש | HYPER CORE TECH
@@ -5547,10 +5574,6 @@ function renderVideoCard(video) {
       if (typeof desktopBar._hideUiOnLeave === 'function') {
         article.addEventListener('mouseleave', desktopBar._hideUiOnLeave, { passive: true });
       }
-      if (typeof desktopBar._fitFrame === 'function') {
-        desktopBar._fitFrame();
-        requestAnimationFrame(() => desktopBar._fitFrame());
-      }
     }
   } catch (_) {}
 
@@ -10040,46 +10063,6 @@ function formatPlayerTime(sec) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function fitDesktopPlayerToVideo(bar, videoEl) {
-  if (!bar || !videoEl) return;
-  if (window.innerWidth < 1024) {
-    bar.style.left = '';
-    bar.style.right = '';
-    bar.style.width = '';
-    return;
-  }
-  const host = bar.offsetParent || bar.parentElement;
-  if (!host) return;
-  const box = videoEl.getBoundingClientRect();
-  const hostBox = host.getBoundingClientRect();
-  const vw = videoEl.videoWidth || 0;
-  const vh = videoEl.videoHeight || 0;
-  if (vw < 2 || vh < 2 || box.width < 2 || box.height < 2) {
-    bar.style.left = '0px';
-    bar.style.right = '0px';
-    bar.style.width = 'auto';
-    return;
-  }
-  const scale = Math.min(box.width / vw, box.height / vh);
-  const drawnW = vw * scale;
-  const left = (box.left - hostBox.left) + (box.width - drawnW) / 2;
-  const right = hostBox.width - (left + drawnW);
-  bar.style.left = (left < 2 ? 0 : left) + 'px';
-  bar.style.right = (right < 2 ? 0 : right) + 'px';
-  bar.style.width = 'auto';
-}
-
-let desktopPlayerResizeBound = false;
-function bindDesktopPlayerResize() {
-  if (desktopPlayerResizeBound) return;
-  desktopPlayerResizeBound = true;
-  window.addEventListener('resize', () => {
-    document.querySelectorAll('.sos-desktop-player').forEach((bar) => {
-      if (typeof bar._fitFrame === 'function') bar._fitFrame();
-    });
-  });
-}
-
 function attachDesktopPlayerControls(mediaDiv, videoEl) {
   if (!mediaDiv || !videoEl || mediaDiv.querySelector('.sos-desktop-player')) return;
 
@@ -10275,20 +10258,10 @@ function attachDesktopPlayerControls(mediaDiv, videoEl) {
   videoEl.addEventListener('play', syncPlayState);
   videoEl.addEventListener('pause', syncPlayState);
   videoEl.addEventListener('timeupdate', syncTime);
-  const fitFrame = () => fitDesktopPlayerToVideo(bar, videoEl);
-  bar._fitFrame = fitFrame;
   videoEl.addEventListener('loadedmetadata', () => {
     syncTime();
     syncSpeed(getDesktopPlaybackRate());
-    fitFrame();
   });
-  videoEl.addEventListener('loadeddata', fitFrame);
-  if (typeof ResizeObserver === 'function') {
-    const frameObserver = new ResizeObserver(fitFrame);
-    frameObserver.observe(videoEl);
-    if (mediaDiv) frameObserver.observe(mediaDiv);
-  }
-  bindDesktopPlayerResize();
   videoEl.addEventListener('volumechange', syncMute);
   videoEl.addEventListener('ended', () => {
     if (!isDesktop() || !isDesktopAutoScrollEnabled()) return;
