@@ -1,63 +1,104 @@
-# SOS010
+<p align="center">
+  <img src="icons/sos-app-icon-192.png" alt="SOS010" width="96">
+</p>
 
-**נשארים מחוברים לקהילה**  
-**במצבי חירום קיצוניים ובשגרה**
+<h1 align="center">SOS010</h1>
 
-Live: https://sos010.com/
+<p align="center">
+  <strong>Stay connected to your community.</strong><br>
+  In extreme emergencies, and in everyday life.
+</p>
 
-SOS010 הוא הדור הבא של הרשתות המבוזרות: תקשורת קהילתית לשעת חירום, ובשגרה ממשק מלא ברמת פרימיום. הקבוצה שייכת למי שפתח אותה. אנשים מקבוצות שונות יכולים לדבר זה עם זה. כל קהילה שומרת את מה ששלה.
+<p align="center">
+  <a href="https://sos010.com/"><img src="https://img.shields.io/badge/Open-sos010.com-111111?style=for-the-badge" alt="Open sos010.com"></a>
+  <img src="https://img.shields.io/badge/Chat-encrypted-0b6e4f?style=for-the-badge" alt="Encrypted chat">
+  <img src="https://img.shields.io/badge/Video-short%20form%20%2B%20live-c41230?style=for-the-badge" alt="Short video and live">
+  <img src="https://img.shields.io/badge/Emergency-phone%20to%20phone-1d4e89?style=for-the-badge" alt="Phone to phone emergency">
+</p>
 
-## בחירום קיצוני
+<p align="center">
+  The next generation of decentralized networks.<br>
+  A full premium client for ordinary days. A neighborhood network when the power, the internet, and the cellular grid go dark.
+</p>
 
-כשאין אינטרנט, אין חשמל ואין סלולר, השכונה עדיין יכולה לדבר.
+---
 
-באפליקציה לטלפון, מכשירים קרובים מתחברים זה לזה ברשת אלחוטית מקומית: טלפון יכול לפתוח נקודת גישה, טלפונים לידו מצטרפים, וההודעות עוברות ביניהם בממסר מקומי. כך אנשים באותו בניין ממשיכים לדבר בין הקומות, ובין בניינים קרובים, בלי חברת סלולר ובלי שרת בחוץ.
+## The product
 
-ועד שכונה יכול לפתוח את קבוצת השכונה בלי דמי מנוי, ולהזמין את הדיירים דרך הקבוצות שכבר יש להם. שכונה שלוקחת את זה ברצינות יכולה להשאיר כמה נתבים בקומות גבוהות על גיבוי החשמל של הבניין, למשל גנרטור החירום של המעלית. כמה נתבים כאלה, עם אנטנה טובה, מחזקים את הקשר בין הבניינים כשהכול מסביב כבוי.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="readme/home.png" width="220" alt="SOS010 home feed, a vertical short video"><br>
+      <b>Home</b><br>
+      <sub>A vertical video feed. Watch, like, reply, share.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="readme/games.png" width="220" alt="SOS010 game collection"><br>
+      <b>Games</b><br>
+      <sub>A networked game floor inside the same community.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="readme/chats.png" width="220" alt="SOS010 chat list"><br>
+      <b>Chats</b><br>
+      <sub>People, voice notes, photos, and files in one list.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="readme/call.png" width="220" alt="SOS010 outgoing voice call"><br>
+      <b>Calls</b><br>
+      <sub>Voice and video, started from the person, not from a switchboard.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="readme/profile.png" width="220" alt="SOS010 public profile"><br>
+      <b>Profiles</b><br>
+      <sub>A public page, a video grid, followers, and a follow button.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="readme/live.jpg" width="220" alt="SOS010 live broadcast"><br>
+      <b>Live</b><br>
+      <sub>Go live into the community. Viewers, a host, and a comment line.</sub>
+    </td>
+  </tr>
+</table>
 
-## בשגרה
+---
 
-אותו ממשק הוא הרשת היומית של הקהילה.
+## Everyday life
 
-**הקבוצה היא של בעל הקבוצה.** מי שפותח קבוצה הוא הבעלים שלה: החברים, ההרשאות, התוכן והשרתים. התחזוקה זולה. שרתי Relay ו-Blossom ציבוריים מספיקים להתחלה, ובעל קבוצה שגדלה שוכר שרת משלו במחיר נמוך. המידע נשאר אצל הקהילה.
+The same app is the community's daily network.
 
-**קבוצה מדברת עם קבוצה.** אדם בקבוצה אחת יכול להגיע לאדם בקבוצה אחרת: צ׳אט, שיחת קול ושיחת וידאו, מוצפנים מקצה לקצה. כולם יכולים לדבר. כל קבוצה נשארת הבית של עצמה.
+| | |
+| --- | --- |
+| **Private communication** | Messages, voice notes, photos, video, and files. Voice calls and video calls. End-to-end encrypted, between the people in the conversation. |
+| **A living feed** | Short-form video on the home screen, public profiles, and live broadcast with viewers and comments. |
+| **Games with the people you already know** | Racing, 3D chess, trivia, and action arenas, opened from the same network. |
+| **On the device** | Content filtering, captions from speech, and smart video compression. Keys stay with the user. |
 
-**תקשורת פרטית ברמה של וואטסאפ.** הודעות, הודעות קוליות, שיחות קול, שיחות וידאו, תמונות, וידאו וקבצים. השיחה עוברת בין האנשים עצמם, מוצפנת, בלי מאגר הודעות מרכזי של SOS010.
+---
 
-**פיד ורשת חיה ברמה של טיקטוק.** וידאו קצר, פרופילים, ושידור חי שנכנס לפיד של הקהילה.
+## Extreme emergencies
 
-**בנוי בתוך הממשק.** סינון תוכן על המכשיר, יצירת כתוביות מדיבור על המכשיר, כיווץ וידאו חכם, ומשחקי רשת עם חברים: מרוצים, שחמט תלת-ממד, טריוויה וזירות אקשן.
+When the internet is down, the power is out, and ordinary cellular service is gone, the neighborhood can still talk.
 
-ההצפנה היא חלק מהמוצר, לא תוספת. מפתחות נשארים אצל המשתמש. הודעות פרטיות ושיחות מוצפנות מקצה לקצה.
+On the Android app, nearby phones link over a local wireless mesh. One phone can open a hotspot. Phones beside it join. Messages relay from device to device. People in the same building keep talking between floors, and between nearby buildings, with no carrier and no remote server.
 
-## English
+A neighborhood committee can open the neighborhood group at no subscription fee and invite residents through the chats they already use. A neighborhood that treats this seriously can keep a few routers on the upper floors, powered by the building's backup supply, such as the elevator emergency generator. A handful of those links extends the mesh from building to building when everything else is off.
 
-**Stay connected to your community**  
-**In extreme emergencies and in everyday life**
+---
 
-SOS010 is the next generation of decentralized networks: community communication for extreme emergencies, and a full premium network for ordinary days. The person who opens a group owns it. People in different groups can still talk to each other. Every community keeps what is theirs.
+## Groups that belong to their owners
 
-### Extreme emergencies
+| | |
+| --- | --- |
+| **The opener owns the group** | Members, permissions, content, and servers stay with the person who opened the group. |
+| **Upkeep stays cheap** | Public Relay and Blossom servers are enough to start. A group that grows rents its own server at a low cost. The community keeps its own data. |
+| **Groups talk to other groups** | Someone in one group can reach someone in another: encrypted chat, voice, and video. Everyone can talk. Each group remains its own home. |
 
-When internet, power, and ordinary cellular service are gone, the neighborhood can keep talking.
+---
 
-On the Android app, nearby phones link over a local wireless mesh. One phone can open a hotspot, others join, and messages relay from device to device. People in the same building keep talking between floors, and between nearby buildings, without a carrier and without a remote server.
+## Open it
 
-A neighborhood committee can open the neighborhood group at no subscription fee and invite residents through the chats they already use. A neighborhood that treats this seriously can keep a few routers on upper floors, powered by the building’s backup supply, such as the elevator emergency generator. A handful of those routers, with a strong antenna, extends the link from building to building when everything else is off.
+**[sos010.com](https://sos010.com/)**
 
-### Everyday life
-
-The same client is the community’s daily network.
-
-**The group belongs to its owner.** Members, permissions, content, and servers stay with the person who opened the group. Upkeep is inexpensive: public Relay and Blossom servers are enough to start, and a group that grows can rent its own server cheaply. The community keeps its own data.
-
-**Groups talk to other groups.** Someone in one group can reach someone in another: encrypted chat, voice, and video. Everyone can talk. Each group remains its own home.
-
-**Private communication at a WhatsApp level.** Messages, voice notes, voice calls, video calls, photos, video, and files. The conversation runs between the people in it, end to end encrypted, with no central SOS010 message archive.
-
-**A living network at a TikTok level.** Short-form video, profiles, and live broadcast into the community feed.
-
-**Built into the client.** On-device content filtering, on-device captions from speech, smart video compression, and networked games with friends: racing, 3D chess, trivia, and action arenas.
-
-Encryption is part of the product. Keys stay with the user. Private messages and calls are end-to-end encrypted.
+Stay connected to your community. In extreme emergencies, and in everyday life.
