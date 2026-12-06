@@ -7288,6 +7288,12 @@ body.videos-share-sheet-open {
     pointer-events: none !important;
   }
 
+  /* בדסקטופ נשאר רק בר הנגן הרחב. פס המובייל לא מוצג לידו | HYPER CORE TECH */
+  body:has(.videos-feed) .videos-feed__media > .video-progress-bar,
+  body:has(.videos-feed) .videos-feed__media > .video-time-display {
+    display: none !important;
+  }
+
   /* נגן וידאו תחתון בדסקטופ בסגנון טיקטוק + גלילה אוטומטית | HYPER CORE TECH */
   body:has(.videos-feed) .sos-desktop-player {
     position: absolute;
