@@ -7476,14 +7476,14 @@ body.videos-share-sheet-open {
     position: relative;
   }
 
-  /* שטח הבמה המלא בדסקטופ: .videos-feed__viewport ממוקם absolute ולכן חייב left: 72px ו-right: 220px כדי שלא יחרוג מתחת לתפריט הימני או מעל החיצים משמאל | HYPER CORE TECH */
+  /* הבמה מגיעה עד קצה המסך משמאל, מאחורי חיצי המעבר וכפתור התפריט. התפריט הימני נשאר מחוץ לבמה | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed {
     transform: none !important;
     padding: 0 !important;
   }
 
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__viewport {
-    left: 72px !important;
+    left: 0 !important;
     right: var(--videos-desktop-nav-width, 220px) !important;
     width: auto !important;
     max-width: none !important;
@@ -7531,17 +7531,17 @@ body.videos-share-sheet-open {
   body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape .videos-feed__media-video {
     width: 100% !important;
     height: 100% !important;
-    object-fit: cover !important;
+    object-fit: contain !important;
     object-position: center center !important;
     border-radius: 0 !important;
   }
 
-  /* עמודת הפעולות משמאל לבמה, נקייה לגמרי מחיצי הניווט (x=72+10=82px) | HYPER CORE TECH */
+  /* עמודת הפעולות על הווידאו, מימין לחיצי המעבר (החצים יושבים על 20–68px) | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card > .videos-feed__actions {
     position: absolute !important;
     top: 0;
     bottom: 58px;
-    left: 10px !important;
+    left: 84px !important;
     right: auto !important;
     width: 60px;
     height: auto;

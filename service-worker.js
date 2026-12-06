@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206desk2'; // Wide desktop videos fill the stage under the action buttons
+  const CACHE_NAME = 'sos-cache-v20261206desk3'; // Wide videos use the left edge without stretching
   const PRECACHE_URLS = [
     './',
     './videos.html',
