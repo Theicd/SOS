@@ -1,310 +1,199 @@
-SOS SOFTWARE LICENSE
-Version 1.0, September 25, 2025
+SOS010 TERMS OF USE, COMMUNITY GUIDELINES, AND PRIVACY
+Version 2.0 — December 2026
 
-**Note: This is a Source Available License, not an Open Source License. Modification and distribution of modified versions are prohibited. See terms below for details.**
+This is the English statement of the rules published on the live site.
+The binding pages are:
 
-Copyright (c) 2025 HYPER CORE TECH
-All rights reserved.
+- Terms of use, about, and community guidelines: https://sos010.com/terms.html
+- Privacy policy: https://sos010.com/privacy.html
 
-================================================================================
-                         SOFTWARE LICENSE AGREEMENT
-================================================================================
+Those pages and this file are the same version. If a wording difference ever appears, the pages at sos010.com control.
 
-1. DEFINITIONS
+Copyright (c) 2026 SOS010. All rights reserved.
+The software, the interface design, and the SOS010 and SO-CALL marks belong to SOS010.
 
-"Software" - The SOS source code, all files, documentation, and associated materials.
-"Developer" - HYPER CORE TECH, the creator of the Software and copyright holder.
-"Operator" - Any entity that installs and operates the Software on their own infrastructure.
-"Site" - Any installation of the Software operated by an Operator.
-"End User" - Any individual who uses a Site operated by an Operator.
-"SO-CALL" - The proprietary chat and messaging system integrated into the Software, a trademark of the Developer.
+This is a limited license to use the interface. It is not an open-source license.
 
 ================================================================================
-
-2. NATURE OF THE LICENSE (FEDERATED MODEL)
-
-   a) The Software is provided for free use under a federated model similar to Fediverse/Mastodon.
-   b) The Developer provides only Software code - not a service or platform.
-   c) The Developer has no users - the users belong to the Operators (similar to instance administrators in federated networks).
-   d) Each Operator is the full owner of their Site (instance).
-   e) Each Operator is fully responsible for their Site (instance) and its users.
-   f) The Developer is not a party to any relationship between an Operator and their End Users.
-   g) The federated model allows independent instances to communicate while maintaining autonomy.
-
+1. ACCEPTANCE
 ================================================================================
 
-3. DEVELOPER'S RIGHTS
+Using the SOS010 interface, opening a group, deploying the interface, connecting a cryptographic key, joining a group, or using SO-CALL is full acceptance of these terms, the community guidelines, and the privacy policy.
 
-   a) Full ownership of the source code and copyrights.
-   b) Right to sell, transfer, or assign the Software.
-   c) Right to discontinue providing updates at any time.
-   d) Right to modify the license terms in future versions.
-   e) Changes to license terms will apply only to new versions of the Software, and existing Operators may continue using the version under the original terms they agreed to, unless they choose to update to a new version.
-   f) The Developer retains sole and exclusive ownership of the Software code at all times, regardless of how it is used by Operators.
-   g) The Developer reserves the right to publish posts or announcements in any group or community using the Software, at any time, for purposes such as updates, promotions, or network-wide communications.
-   h) The Developer retains full control over the SO-CALL chat system, including the requirement for user registration with a phone number in the central system to enable cross-group communication.
+If you do not accept them, do not use the interface.
 
 ================================================================================
-
-4. OPERATOR'S RIGHTS AND OBLIGATIONS
-
-The Operator is granted:
-
-   a) The right to install and operate the Software.
-   b) Full ownership of the Site they establish.
-   c) Ownership of their domain, hosting, and infrastructure.
-   d) Full responsibility for their users.
-   e) The right to use the Software as a personal relay server, Blossom server, and P2P backup for their group, as provided by the Developer.
-   f) The right to distribute applications (APK for Android, iOS, and desktop) provided by the Developer to their users, without modification.
-   g) The right to manage their group independently, including content, users, and backups of chats and data, which remain under their control.
-   h) The right to invite users to their group exclusively via phone number invitations, which are registered in the Developer's central system.
-   i) The right to create a social network in a TikTok-style format using the Software.
-
-The Operator agrees and undertakes:
-
-   j) They are the sole owner and responsible party for their Site.
-   k) They are responsible for all content on their Site.
-   l) They are responsible for all users on their Site.
-   m) They are responsible for compliance with all relevant laws.
-   n) They are responsible for copyright, DMCA, and reporting to authorities.
-   o) The Developer bears no responsibility for their Site.
-   p) All users registering through their Site or applications must also be registered in the Developer's central system via phone number for interoperability across groups.
-   q) The Software, including the SO-CALL chat system, remains a trademark of the Developer, and Operators acknowledge this in their use and distribution.
-   r) User keys for the chat system are provided by the Developer's central server to enable functionality, while group-specific data and backups remain under the Operator's control.
-
+2. WHAT SOS010 IS
 ================================================================================
 
-5. CODE RESTRICTIONS AND INTELLECTUAL PROPERTY PROTECTION
+SOS010 provides client software and the user interface only.
 
-Prohibited actions:
+SOS010 is not the publisher of community content, not the host of that content, and not the operator of a group's Relay servers, Blossom servers, or domain.
 
-   a) Modifying the source code in any way.
-   b) Distributing modified versions.
-   c) Removing credit or attribution.
-   d) Claiming ownership of the code.
-   e) Copying the code to another project.
-   f) Any attempt to alter or adapt the Software, as it must remain unchanged to preserve the Developer's ownership and integrity.
-   g) Reverse engineering, decompiling, or disassembling the Software.
-   h) Using portions or snippets of the code in other projects.
-   i) Creating derivative works based on the Software.
-   j) Sublicensing, renting, or leasing the Software.
-   k) Removing or altering any proprietary notices, labels, or marks on the Software.
-   l) Using the Software to develop competing products.
+SOS010 does not pre-screen, edit, or verify posts, media, live broadcasts, or messages.
+
+The code, the interface design, and the SOS010 / SO-CALL marks are the intellectual property of SOS010.
 
 ================================================================================
-
-6. ABSOLUTE DISCLAIMER
-
-   a) The Developer provides only Software code.
-   b) The Developer does not operate any Site, service, or platform, except for the central SO-CALL registration server.
-   c) The Developer is not responsible for any content on any Site using the Software.
-   d) The Developer is not a party to any relationship between an Operator and their End Users.
-   e) The Software is provided AS-IS without any warranty of any kind.
-   f) The Developer does not know the Operators, their Sites, or their users.
-   g) The SO-CALL central server is provided AS-IS without any warranty of availability or uptime.
-
+3. WHAT YOU MAY DO
 ================================================================================
 
-7. RESPONSIBILITY FOR CONTENT AND USERS
+You may:
 
-   a) Each Operator is solely responsible for their Site.
-   b) Each Operator is solely responsible for their users.
-   c) Each Operator is solely responsible for the content on their Site.
-   d) The Developer is not responsible for offensive, illegal, or harmful content.
-   e) The Developer is not responsible for copyright infringements.
-   f) The Developer is not responsible for actions or omissions of Operators.
+   a) Use the SOS010 client in everyday life and in an extreme emergency.
+   b) Open a group. The person who opens the group owns that group: members, permissions, content, domain, storage, and the servers they choose.
+   c) Invite people into a group you own, and moderate that group with the tools in the interface.
+   d) Talk to a person in another group by encrypted chat, voice, and video (SO-CALL), when that person can be reached under their own settings.
+   e) Publish short video, go live, use profiles, and play the games included in the client.
+   f) Use public Relay and Blossom servers, or rent your own from an outside provider. The contract for a rented server is between the group owner and that provider.
+   g) Keep your keys on your device. Private messages and call setup are end-to-end encrypted. SOS010 does not keep a central archive of private messages and cannot read them.
 
-================================================================================
-
-8. COPYRIGHT AND INFRINGEMENTS - DMCA
-
-   a) Complaints about copyright infringement should be directed to the relevant Site Operator.
-   b) The Developer is not responsible for copyright infringements on Sites.
-   c) Operators are responsible for handling DMCA complaints on their Sites.
-   d) Operators are responsible for removing infringing content from their Sites.
-   e) The Developer is not obligated to act on copyright matters.
+There is no ongoing subscription fee to SOS010 for this use.
 
 ================================================================================
-
-9. ILLEGAL CONTENT AND REPORTING TO AUTHORITIES
-
-   a) Operators are responsible for identifying and removing illegal content on their Sites.
-   b) Operators are responsible for reporting to authorities as required by law.
-   c) The Developer does not monitor content and is not obligated to report.
-   d) The Developer is not responsible for criminal content on Sites using the Software.
-   e) The Developer has no access to Operators' Sites.
-
+4. WHAT YOU MAY NOT DO
 ================================================================================
 
-10. DECENTRALIZED NETWORK - NOSTR PROTOCOL
+You may not use the interface for any of the following. These are absolute:
 
-   a) The Software is based on the decentralized and open Nostr protocol.
-   b) The Developer did not create the Nostr protocol and is not responsible for it.
-   c) Content is stored on a decentralized network not controlled by the Developer.
-   d) Deletion of content is not guaranteed on a decentralized network.
-   e) The Operator understands the nature of the decentralized network and accepts responsibility.
-   f) While the network is decentralized, the SO-CALL chat system requires connection to the Developer's central server for user registration and cross-group communication.
-   g) The Operator acknowledges that the SO-CALL functionality depends on the Developer's central server, and the Developer is not liable for any downtime or unavailability of this server.
+   a) Sexual exploitation or abuse of minors, in any form. Zero tolerance.
+   b) Terrorism, severe violence, credible threats, or encouraging self-harm.
+   c) Copyright or other intellectual-property infringement, impersonation, identity theft, or financial fraud.
+   d) Publishing someone's private information without consent (doxxing), extortion, or systematic harassment.
+   e) Malware, phishing, automated spam, or attempts to attack users or Relay / Blossom servers.
+   f) Harassment, fraud, spam, or invasion of privacy through chat, calls, files, or live broadcast.
+   g) Any other activity that is illegal under Israeli law or under the law of the place where the user or the group owner is located.
 
-================================================================================
+You may not, without prior written permission from SOS010:
 
-11. PRIVACY & COMPLIANCE
+   h) Remove, bypass, or interfere with official SOS010 messages, brand identification, or the security mechanisms of the interface.
+   i) Claim ownership of the SOS010 software, the interface design, or the SOS010 / SO-CALL marks.
+   j) Copy the software into another product, distribute a modified client, or present a modified client as SOS010.
 
-   a) The Operator is solely responsible for compliance with all privacy laws.
-   b) The Operator is responsible for compliance with GDPR (European Union).
-   c) The Operator is responsible for compliance with CCPA (California) and any other regulations.
-   d) The Operator is responsible for creating and publishing a privacy policy for their Site.
-   e) The Operator is responsible for obtaining consents from their users.
-   f) The Operator is responsible for handling data deletion/update requests.
-   g) The Developer does not collect data on End Users and is not responsible for such collection, except for phone number registration data required for the SO-CALL chat system.
+A report on a post, comment, or user inside a group is delivered privately to the moderators of that group. An outside Relay or Blossom operator may also block keys or content that break that operator's own policy.
 
 ================================================================================
-
-12. DATA COLLECTION
-
-   a) The Operator is responsible for all data collection on their Site.
-   b) The Operator is responsible for securing the data of their users.
-   c) The Operator is responsible for notifying users about the type of data collected.
-   d) The Operator is responsible for reporting data breaches to authorities.
-   e) The Developer does not collect, store, or process personal data, except for phone number registration data required for the SO-CALL chat system.
-   f) The Developer is not a party to any privacy agreement between an Operator and their users, except for matters related to the SO-CALL chat system.
-   g) The Developer has no access to user data on Operators' Sites, except for phone number registration data required for the SO-CALL chat system.
-
+5. THE GROUP OWNER
 ================================================================================
 
-13. SOFTWARE VALUE AND COMMERCIAL USE
+Every group opened with SOS010 is the independent property of its owner, run on the owner's hosting, domain, and chosen servers.
 
-   a) The Software is provided for free despite its high value.
-   b) The Operator is permitted to use the Software for commercial purposes.
-   c) The Operator may profit from their Site without payment to the Developer.
-   d) The Operator may sell services, advertising, or subscriptions on their Site.
-   e) The Operator acknowledges that the Software is worth hundreds of thousands of dollars.
-   f) Free use does not grant the Operator any rights over the Software.
-   g) The Operator is responsible for paying taxes on their revenues.
+The group owner is solely responsible for what happens in that group, including members and permissions, the group's rules and their enforcement, removal of infringing content, complaints, the privacy of members, and compliance with applicable law.
+
+SOS010 has no access, control, or legal authority over the group's assets, the owner's third-party accounts, or the databases and servers the owner chose.
 
 ================================================================================
-
-14. OPERATOR INDEPENDENCE (FEDERATED INSTANCE MODEL)
-
-   a) Each Operator is completely independent and manages their own Site (instance), similar to Mastodon instance administrators.
-   b) The Operator is responsible for their server, hosting, and infrastructure.
-   c) The Operator is responsible for updating the Software on their server.
-   d) The Operator is responsible for backups and security.
-   e) The Operator is responsible for their domain and SSL certificates.
-   f) There is no legal relationship between different Operators (instances).
-   g) There is no legal relationship between the Developer and Operators.
-   h) The Developer does not provide a service - only Software code (similar to Mastodon gGmbH providing only the Mastodon software).
-   i) Operators maintain full autonomy over their groups and communities while using the Software as provided, without altering its code.
-   j) There is no direct legal agreement between the Developer and Operators, and Operators bear full responsibility for their businesses, servers, and users.
-   k) Like in the Fediverse, each instance (Operator's Site) can set its own rules, moderation policies, and terms of service for its users.
-
+6. RELAY AND BLOSSOM SERVERS
 ================================================================================
 
-15. LIMITATION OF LIABILITY
+Posts, messages, and media move over the Nostr protocol and Blossom media servers operated by independent third parties.
 
-   a) Under no circumstances shall the Developer be liable for direct damages in any country or jurisdiction.
-   b) Under no circumstances shall the Developer be liable for indirect damages in any country or jurisdiction.
-   c) Under no circumstances shall the Developer be liable for loss of profits.
-   d) Under no circumstances shall the Developer be liable for loss of data.
-   e) Under no circumstances shall the Developer be liable for damage to reputation.
-   f) Use of the Software is at the Operator's sole risk.
+Public servers have their own limits on load, size, availability, and filtering, and their operators may restrict or delete material at their discretion.
+
+A group owner who needs more capacity rents dedicated Relay and Blossom servers directly from an outside provider, not from SOS010. Payment, security, service level, and liability for those servers are between the owner and that provider.
 
 ================================================================================
-
-16. INDEMNIFICATION
-
-   a) The Operator agrees to indemnify the Developer against any claims in any country or jurisdiction.
-   b) Indemnification includes claims from the Operator's End Users.
-   c) Indemnification includes claims related to privacy violations and regulatory issues.
-   d) Indemnification includes legal expenses, damages, and defense costs.
-   e) Indemnification applies even after cessation of Software use.
-
+7. CROSS-GROUP COMMUNICATION (SO-CALL)
 ================================================================================
 
-17. WAIVER OF CLAIMS
+People in different groups can find one another and talk through decentralized encrypted protocols (SO-CALL / Nostr / WebRTC), including lookup by phone number or public identifier when the user has chosen to attach one.
 
-   a) By installing the Software, the Operator waives the right to sue the Developer.
-   b) The Operator waives the right to class action lawsuits.
-   c) The waiver applies to all types of claims and damages.
-   d) The waiver applies even if the Developer was aware of the possibility of damage.
+Attaching a phone number or identifier is the user's own choice, made so other people can reach them. It is not a requirement that SOS010 hold a central directory of every user.
 
-================================================================================
+The people in a conversation are solely responsible for every message, file, or broadcast they send or receive.
 
-18. FREE SOFTWARE
-
-   a) The Software is provided free of charge to any user worldwide, regardless of geographic location.
-   b) There is no commitment to updates or fixes.
-   c) There is no commitment to technical support.
-   d) There is no commitment to compatibility or quality.
-   e) The Developer may cease development at any time.
-   f) There is no right to compensation for bugs or issues.
+SOS010 does not hold the private messages and cannot read end-to-end encrypted content or listen to calls. The user is responsible for keeping and backing up their personal key. The root key stays on the user's device and is not transferred to SOS010 servers.
 
 ================================================================================
-
-19. TERMINATION
-
-   a) The license terminates automatically upon violation of the terms.
-   b) Upon termination, the Operator must cease using the Software.
-   c) The Developer reserves the right to revoke the license for a specific Operator.
-   d) Termination of the license does not affect existing data or Sites of the Operator, but continued use of the Software code is prohibited.
-   e) The Operator is responsible for backing up their data before ceasing use of the Software.
-
+8. OFFICIAL MESSAGES AND SPONSORED MESSAGES
 ================================================================================
 
-20. APPLICABLE LAW
+Use of the interface includes express consent, by the group owner and by each end user, that SOS010 may send, show, and distribute to users and groups:
 
-This license is subject to relevant international laws.
-Jurisdiction shall be determined based on the Operator's place of residence or by agreement between the parties.
+   a) System messages, security notices, and software updates.
+   b) Official posts from SOS010.
+   c) Advertising, marketing, and sponsored messages, which fund development and upkeep of the interface.
 
-================================================================================
+Sponsored messages are labeled as such. Accepting these terms is express prior consent to receive them, including under section 30A of the Israeli Communications Law (Bezeq and Broadcasts), 5742-1982, and comparable communications laws elsewhere.
 
-21. PATENT CLAIMS
-
-   a) The Developer grants a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to use the Software as provided, without modification.
-   b) This patent license applies only to using the Software as-is and does not grant any rights to modify, copy, or create derivative works.
-   c) This patent license does not grant any rights to the SO-CALL trademark or the central server infrastructure.
-   d) If any entity institutes patent litigation against the Operator for using the Software, then any patent licenses granted to that entity under this agreement shall terminate as of the date such litigation is filed.
-   e) The patent license terminates automatically if the Operator violates any terms of this agreement.
+A person who does not want these messages can stop using the interface at any time. Sponsored messages do not expose private conversations to advertisers.
 
 ================================================================================
-
-22. SO-CALL SYSTEM (FEDERATED MESSAGING)
-
-   a) SO-CALL is a proprietary chat and messaging system, a trademark of the Developer.
-   b) The SO-CALL system enables cross-group (cross-instance) communication between users of different Operators, similar to how ActivityPub enables communication across Fediverse instances.
-   c) All users must register with the Developer's central server via phone number to use SO-CALL functionality (this is the key differentiator from pure federated systems).
-   d) The Developer maintains full control and ownership of the SO-CALL system and its infrastructure.
-   e) User keys for SO-CALL are generated and managed by the Developer's central server.
-   f) The Operator has no rights to the SO-CALL system beyond using it as provided.
-   g) The Developer may modify, update, or discontinue the SO-CALL system at any time.
-   h) Group-specific chat data and backups remain under the Operator's control, but the SO-CALL functionality depends on the Developer's central server.
-   i) The Developer is not liable for any data loss, service interruption, or damages related to the SO-CALL system.
-   j) Unlike fully decentralized protocols, SO-CALL provides a unified user registry that enables features like phone-based user search across all instances.
-
+9. COPYRIGHT AND TAKEDOWN
 ================================================================================
 
-23. TRADEMARK PROTECTION
+Each user is solely responsible for making sure that videos, images, music, and files they publish do not infringe someone else's copyright, trademark, or other intellectual property.
 
-   a) "SOS" and "SO-CALL" are trademarks of HYPER CORE TECH.
-   b) Operators may not use these trademarks in a way that suggests endorsement or affiliation with the Developer beyond the licensed use.
-   c) Operators must display appropriate trademark notices when using the Software.
-   d) Operators may not register any trademarks that are confusingly similar to SOS or SO-CALL.
-   e) The Developer retains all rights to the trademarks and may take legal action against unauthorized use.
-   f) Upon termination of the license, the Operator must cease all use of the trademarks.
+SOS010 does not store user content and does not control third-party Relay or Blossom servers, so SOS010 has no technical or legal ability to delete material stored on those independent servers.
 
-================================================================================
+A takedown demand, including a DMCA notice or a copyright or defamation claim, goes to the person who published the material, to the owner of the relevant group (who can hide or remove it inside that group's interface), and/or to the operator of the specific Relay or Blossom server that stores the file.
 
-24. ENTIRE AGREEMENT
-
-   a) This license constitutes the entire agreement between the Developer and the Operator.
-   b) No oral or written statements outside this license shall modify its terms.
-   c) If any provision of this license is found to be unenforceable, the remaining provisions shall remain in effect.
-   d) The Developer's failure to enforce any provision does not waive the right to enforce it later.
-   e) This license may only be modified in writing by the Developer.
+Public posts, profile fields, likes, and public comments are distributed to Relay and Blossom servers. Material published on open relays can be copied by many independent nodes, so complete deletion from every third-party server is not guaranteed.
 
 ================================================================================
+10. PRIVACY
+================================================================================
 
-For contact, commercial licensing, or inquiries:
-GitHub: https://github.com/THEICD
+SOS010 does not run a central store of user content or private messages.
 
-HYPER CORE TECH 2025
+On the device, the client keeps cryptographic keys and linked-device credentials in the local signing vault, plus interface preferences, drafts, local chat history, and a local thumbnail cache. The interface does not use cookies to track people for third parties or to sell personal information.
+
+Public posts and profile fields travel to Relay and Blossom servers chosen in the network. Operators of Relay, Blossom, or STUN/TURN services may log basic technical metadata, such as IP address, timestamps, and event identifiers, under their own privacy policies.
+
+The group owner is the independent controller of personal data inside the group they operate, and is responsible for the privacy laws that apply to that group, including requests to delete data held on that group's servers.
+
+A person can delete the local data on their own device at any time by signing out or clearing the browser or app data.
+
+SOS010 may update the privacy policy. The date on https://sos010.com/privacy.html is the date of the latest version.
+
+================================================================================
+11. LICENSE TO USE THE SOFTWARE
+================================================================================
+
+Subject to these terms, SOS010 grants a limited, non-exclusive, revocable license to run the interface.
+
+The license does not transfer ownership of the code, the design, or the SOS010 / SO-CALL marks.
+
+The license ends automatically if these terms are broken. When it ends, use of the software must stop. Data that already belongs to a group owner is not confiscated by the end of the license. SOS010 may revoke the license for a specific operator.
+
+Third-party games and libraries shipped beside the client remain under their own licenses.
+
+================================================================================
+12. AS-IS, AND LIMITS OF LIABILITY
+================================================================================
+
+The software and the interface are provided "AS IS" and "AS AVAILABLE", without any express or implied warranty, including any warranty of continuous availability, compatibility, absolute security, or fitness for a particular purpose.
+
+To the maximum extent allowed by law, SOS010, its owners, developers, and representatives are not liable for direct, indirect, consequential, or special damages, loss of data, loss of profits, or third-party claims arising from use of the interface, from independent groups, from user content, or from failures of Relay, Blossom, GitHub, or other third-party providers.
+
+================================================================================
+13. INDEMNITY
+================================================================================
+
+Each group owner and each user will indemnify SOS010, its owners, and its developers against any claim, demand, fine, damage, loss, or legal expense, including attorneys' fees, brought by a third party or an authority, arising from:
+
+   a) content they published or transmitted, or content published in their group;
+   b) infringement of copyright, privacy, or defamation;
+   c) operation of the group, or a breach of these terms or of applicable law.
+
+================================================================================
+14. AGE, CHANGES, AND GOVERNING LAW
+================================================================================
+
+The interface is for adults, age 18 or older, or for use with the consent of a legal guardian where the applicable law allows it.
+
+SOS010 may update these terms. Continuing to use the interface after an update is acceptance of the updated text.
+
+If one section cannot be enforced, the rest stays in effect.
+
+These terms are governed only by the laws of the State of Israel. The courts of the Tel Aviv–Jaffa district have exclusive jurisdiction.
+
+================================================================================
+15. WHO TO CONTACT
+================================================================================
+
+Removal of content, copyright, or members inside a group: the group owner, through the group's domain or the report button, and/or the operator of the Relay or Blossom server that hosts the content.
+
+Partnerships, advertising, technical support, and questions about the SOS010 interface: https://sos010.com
+
+© 2026 SOS010

@@ -97,6 +97,20 @@ A neighborhood committee can open the neighborhood group at no subscription fee 
 
 ---
 
+## Rules of use
+
+Version 2.0, December 2026. The same text as the live site: [terms and community guidelines](https://sos010.com/terms.html) and the [privacy policy](https://sos010.com/privacy.html). The full English statement is in [LICENSE](LICENSE).
+
+**You may** use the client, open a group and own it, talk to people in other groups, and run on public or rented Relay and Blossom servers. Keys stay on the device. Private messages are end-to-end encrypted.
+
+**You may not** use the interface for sexual exploitation of minors, terrorism or severe violence, credible threats, encouraging self-harm, copyright infringement, impersonation, identity theft, financial fraud, doxxing, extortion, systematic harassment, malware, phishing, automated spam, or attacks on users or servers. Anything illegal under Israeli law, or under the law where the user or the group owner is located, is forbidden.
+
+**You may not** remove official SOS010 messages, the brand, or the security mechanisms, and you may not republish the software as your own product. Those acts need prior written permission.
+
+A group owner is responsible for the group. SOS010 provides the client. It does not host the group's content.
+
+---
+
 ## Open it
 
 **[sos010.com](https://sos010.com/)**
