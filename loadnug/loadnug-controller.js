@@ -18,27 +18,27 @@ const STORY_BEATS = [
   {
     t: 12,
     title: 'תקשורת קהילתית לשעת חירום',
-    sub: 'השכנים הם הרשת — גם כשהכול כבוי',
+    sub: 'השכונה נשארת מחוברת גם כשאין אינטרנט, אין חשמל ואין סלולר',
   },
   {
     t: 26,
     title: 'בין הקומות ובין הבניינים',
-    sub: 'בחירום קיצוני הטלפונים מתחברים זה לזה, בלי אינטרנט ובלי סלולר',
+    sub: 'בחירום קיצוני הטלפונים מתחברים זה לזה ברשת מקומית, בלי סלולר ובלי שרת בחוץ',
   },
   {
     t: 42,
-    title: 'הקבוצה של מי שפתח אותה',
-    sub: 'ואדם מקבוצה אחת יכול לדבר עם אדם מקבוצה אחרת',
+    title: 'הקבוצה שייכת למי שפתח אותה',
+    sub: 'החברים, התוכן והשרתים נשארים אצלו. התחזוקה זולה עם שרתי Relay ו-Blossom',
   },
   {
     t: 58,
-    title: 'שגרה ברמה של פרימיום',
-    sub: 'צ׳אט מוצפן, שיחות, פיד, שידור חי, משחקים, סינון וכתוביות',
+    title: 'קבוצה מדברת עם קבוצה',
+    sub: 'אדם מקבוצה אחת מגיע לאדם מקבוצה אחרת בצ׳אט, בשיחת קול ובשיחת וידאו מוצפנים',
   },
   {
     t: 74,
-    title: 'הדור הבא של הרשתות המבוזרות',
-    sub: 'כולם ביחד. כל קהילה שומרת על מה ששלה',
+    title: 'בשגרה זה ממשק מלא',
+    sub: 'צ׳אט מוצפן, שיחות, פיד וידאו, שידור חי, משחקי רשת, סינון תוכן וכתוביות על המכשיר',
   },
 ];
 
@@ -151,6 +151,7 @@ export class LoadNugController {
       'body:has(.videos-feed) .primary-nav{position:fixed!important;z-index:3000!important;display:flex!important;visibility:visible!important;opacity:1!important;transform:none!important;pointer-events:auto!important}',
       `#sosLoadNugOverlay,#sosLoadNugOverlay.videos-feed__card,#sosLoadNugOverlay.videos-feed__card--loadnug{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:calc(56px + var(--safe-bottom, 0px))!important;inset:auto!important;z-index:2950!important;width:100%!important;height:auto!important;min-height:calc(100dvh - 56px - var(--safe-bottom, 0px))!important;max-width:none!important;margin:0!important;flex-shrink:0!important;overflow:hidden!important;background:#070b19 url('${bg}') center / cover no-repeat!important;scroll-snap-align:none!important}`,
       '#sosLoadNugOverlay.sos-loadnug--leaving{opacity:0;pointer-events:none}',
+      '#sosLoadNugOverlay .sos-loadnug__facts{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
       '#sosLoadNugBg{position:absolute;inset:0;z-index:1;pointer-events:none;background:transparent}',
     ].join('');
     const oldCrit = document.getElementById('sos-loadnug-critical');
@@ -185,6 +186,14 @@ export class LoadNugController {
           <p class="sos-loadnug__explain-title">נשארים מחוברים לקהילה</p>
           <p class="sos-loadnug__explain-sub">במצבי חירום קיצוניים ובשגרה</p>
         </div>
+        <ul class="sos-loadnug__facts">
+          <li>נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה.</li>
+          <li>תקשורת קהילתית לשעת חירום: השכונה נשארת מחוברת גם כשאין אינטרנט, אין חשמל ואין סלולר.</li>
+          <li>בין הקומות ובין הבניינים: בחירום קיצוני הטלפונים מתחברים זה לזה ברשת מקומית, בלי סלולר ובלי שרת בחוץ.</li>
+          <li>הקבוצה שייכת למי שפתח אותה. החברים, התוכן והשרתים נשארים אצלו, והתחזוקה זולה עם שרתי Relay ו-Blossom.</li>
+          <li>קבוצה מדברת עם קבוצה: אדם מקבוצה אחת מגיע לאדם מקבוצה אחרת בצ׳אט, בשיחת קול ובשיחת וידאו מוצפנים.</li>
+          <li>בשגרה זה ממשק מלא: צ׳אט מוצפן, שיחות, פיד וידאו, שידור חי, משחקי רשת, סינון תוכן וכתוביות על המכשיר.</li>
+        </ul>
       </div>`;
 
     const bootShell = document.getElementById('feedBootShell');
