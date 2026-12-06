@@ -3270,15 +3270,22 @@
     }
   }
 
-  async function registerComment(event, parentId) {
+  async function registerComment(event, parentId, opts) {
     // חלק פיד (feed.js) – מוסיף תגובה למאגר המקומי ומעדכן את ה-UI של הפוסט
     if (!event || !parentId) {
       return;
     }
-    if (App.feedSeal && typeof App.feedSeal.presentComment === 'function') {
-      const view = await App.feedSeal.presentComment(event);
-      if (!view) return;
-      event = view;
+    if (!opts || opts.opened !== true) {
+      if (App.feedSeal && typeof App.feedSeal.presentComment === 'function') {
+        const view = await App.feedSeal.presentComment(event);
+        if (!view) {
+          if (App.feedSeal.holdComment && typeof event.content === 'string' && event.content.indexOf('enc.feed.v1.') === 0) {
+            App.feedSeal.holdComment(event, parentId);
+          }
+          return;
+        }
+        event = view;
+      }
     }
     // תגובות שנמחקו (kind 5) לא חוזרות למאגר גם אם הריליי שולח אותן שוב | HYPER CORE TECH
     if (App.deletedEventIds instanceof Set && event.id && App.deletedEventIds.has(event.id)) {
@@ -3304,6 +3311,9 @@
     }
     saveCommentsToStorage();
     updateCommentsForParent(parentId);
+    if (typeof App.refreshVideoComments === 'function') {
+      try { App.refreshVideoComments(parentId); } catch (_) {}
+    }
     handleNotificationForComment(event, parentId);
     retryModerationForTarget(event.id);
   }
@@ -5450,7 +5460,7 @@ async function loadFeed() {
   const BOOTSTRAP_LOAD_DELAY = 100;
   const FEED_MAX_PARALLEL = 2;
 
-  const FEED_CODE_VERSION = '2.4.2-video-seal';
+  const FEED_CODE_VERSION = '2.4.3-comment-seal';
   console.log(`%c🔧 Feed.js גרסה: ${FEED_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
   async function processVideoLoadQueue() {

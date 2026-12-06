@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.29-video-show';
+const VIDEOS_CODE_VERSION = '2.6.30-comment-seal';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -6010,6 +6010,17 @@ function getVisibleCommentCount(eventId) {
 }
 
 // חלק יאללה וידאו (videos.js) – עדכון כפתור תגובות בדף הווידאו
+function refreshVideoComments(eventId) {
+  updateVideoCommentButton(eventId);
+  const list = document.getElementById('videoCommentsList');
+  if (list && list.dataset.parentId === eventId && typeof loadCommentsForPost === 'function') {
+    loadCommentsForPost(eventId);
+  }
+}
+try {
+  if (window.NostrApp) window.NostrApp.refreshVideoComments = refreshVideoComments;
+} catch (_) {}
+
 function updateVideoCommentButton(eventId) {
   if (!eventId) return;
   const button = document.querySelector(`button[data-comment-button][data-event-id="${eventId}"]`);

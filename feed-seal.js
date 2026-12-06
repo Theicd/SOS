@@ -173,10 +173,10 @@
       }
     });
     if (listed && out.size > 1) registryReady = true;
-    return Array.from(out).slice(0, 120);
+    return Array.from(out);
   }
 
-  async function publishCarrier(id, b64, recipients) {
+  async function publishCarrierChunk(id, b64, recipients) {
     const s = signer();
     if (!s || typeof s.signFeedEvent !== 'function' || !App.pool) return;
     const tags = [['t', SEAL_TAG], ['t', network()], ['d', id]];
@@ -202,6 +202,14 @@
     }
   }
 
+  async function publishCarrier(id, b64, recipients) {
+    const list = Array.isArray(recipients) ? recipients.filter(Boolean) : [];
+    const size = 30;
+    for (let start = 0; start < list.length; start += size) {
+      await publishCarrierChunk(id, b64, list.slice(start, start + size));
+    }
+  }
+
   async function ingestCarrier(event) {
     if (!isCarrier(event)) return;
     const id = tagValue(event, 'd');
@@ -213,7 +221,10 @@
       if (!Array.isArray(t) || t[0] !== 'w' || norm(t[1]) !== me || !t[2]) continue;
       try {
         const b64 = await unwrapKey(t[2], event.pubkey);
-        if (b64) await remember(b64, !currentId);
+        if (b64) {
+          await remember(b64, !currentId);
+          flushPendingComments();
+        }
       } catch (_) {}
     }
   }
@@ -266,6 +277,58 @@
     if (!b64) return '';
     const packed = await aesEncrypt(b64, new TextEncoder().encode(JSON.stringify(obj)));
     return PREFIX + id + '.' + bytesToB64(packed);
+  }
+
+  function sealKeyId(content) {
+    if (!isSealed(content)) return '';
+    const rest = content.slice(PREFIX.length);
+    const dot = rest.indexOf('.');
+    return dot > 0 ? rest.slice(0, dot) : '';
+  }
+
+  const pendingComments = new Map();
+  let pullingKey = false;
+  let flushingComments = false;
+
+  async function pullCarrierFor(keyId) {
+    if (!keyId || keys.has(keyId) || pullingKey) return;
+    if (!App.pool || typeof App.pool.list !== 'function' || !Array.isArray(App.relayUrls)) return;
+    pullingKey = true;
+    let evs = [];
+    try {
+      evs = await App.pool.list(App.relayUrls, [{ kinds: [1], '#t': [SEAL_TAG], '#d': [keyId], limit: 8 }]);
+    } catch (_) {
+      evs = [];
+    }
+    const list = evs || [];
+    for (let i = 0; i < list.length; i += 1) {
+      await ingestCarrier(list[i]);
+    }
+    pullingKey = false;
+  }
+
+  function holdComment(event, parentId) {
+    if (!event || !event.id || !parentId || !isSealed(event.content)) return;
+    pendingComments.set(event.id, { event, parentId });
+    if (keys.has(sealKeyId(event.content))) flushPendingComments();
+  }
+
+  async function flushPendingComments() {
+    if (flushingComments || !pendingComments.size) return;
+    flushingComments = true;
+    const batch = Array.from(pendingComments.values());
+    for (let i = 0; i < batch.length; i += 1) {
+      const item = batch[i];
+      const opened = await openJson(item.event.content);
+      if (!opened || !opened.body) continue;
+      pendingComments.delete(item.event.id);
+      const text = typeof opened.body.text === 'string' ? opened.body.text : '';
+      const view = Object.assign({}, item.event, { content: text });
+      if (typeof App.registerComment === 'function') {
+        try { await App.registerComment(view, item.parentId, { opened: true }); } catch (_) {}
+      }
+    }
+    flushingComments = false;
   }
 
   async function openJson(content) {
@@ -380,7 +443,11 @@
     if (!hasTag(event, 't', network())) return null;
     if (!(await admitAuthor(event.pubkey))) return null;
     if (!isSealed(event.content)) return event;
-    const opened = await openJson(event.content);
+    let opened = await openJson(event.content);
+    if (!opened) {
+      await pullCarrierFor(sealKeyId(event.content));
+      opened = await openJson(event.content);
+    }
     if (!opened || !opened.body) return null;
     const text = typeof opened.body.text === 'string' ? opened.body.text : '';
     return Object.assign({}, event, { content: text });
@@ -437,6 +504,7 @@
     sealPost,
     sealUploadBlob,
     presentComment,
+    holdComment,
     presentPost,
     admitAuthor,
     recheckComments,

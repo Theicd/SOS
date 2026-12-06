@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206vid2'; // A new post is not hidden because an older copy of the same file failed
+  const CACHE_NAME = 'sos-cache-v20261206vid3'; // Comments wait for the seal key instead of disappearing
   const PRECACHE_URLS = [
     './',
     './videos.html',
