@@ -7504,6 +7504,38 @@ body.videos-share-sheet-open {
     box-sizing: border-box !important;
   }
 
+  /* סרטון רחב ממלא את הבמה עד שמאל, מתחת לבר הנגן. הלייק והתגובה יושבים על התמונה | HYPER CORE TECH */
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape,
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card[data-video-ar="landscape"] {
+    padding: 0 !important;
+  }
+
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape > .videos-feed__media,
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card[data-video-ar="landscape"] > .videos-feed__media {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    z-index: 1;
+  }
+
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape .videos-feed__media video,
+  body:has(.videos-feed):not(.videos-comments-open):not(.videos-feed-mode-live-tv) .videos-feed__card.is-landscape .videos-feed__media-video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    border-radius: 0 !important;
+  }
+
   /* עמודת הפעולות משמאל לבמה, נקייה לגמרי מחיצי הניווט (x=72+10=82px) | HYPER CORE TECH */
   body:has(.videos-feed):not(.videos-comments-open) .videos-feed__card > .videos-feed__actions {
     position: absolute !important;
