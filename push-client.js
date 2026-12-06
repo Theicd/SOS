@@ -495,7 +495,7 @@
       <div class="ppm-overlay"></div>
       <div class="ppm-content">
         <div class="ppm-step ppm-step--ask">
-          <img class="ppm-logo" src="./icons/sos-logo-mobile.png?v=20260802x" alt="SOS" width="64" height="64">
+          <img class="ppm-logo" src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" width="64" height="64">
           <h3>התראות חכמות ל-SOS</h3>
           <p class="ppm-lead">קבל עדכונים חשובים ישירות למכשיר</p>
           <ul class="ppm-bullets">
@@ -509,7 +509,7 @@
           </div>
         </div>
         <div class="ppm-step ppm-step--success" hidden>
-          <img class="ppm-logo" src="./icons/sos-logo-mobile.png?v=20260802x" alt="SOS" width="64" height="64">
+          <img class="ppm-logo" src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" width="64" height="64">
           <p>מעולה! תקבל התראות לנייד</p>
         </div>
         <div class="ppm-step ppm-step--error" hidden>

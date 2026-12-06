@@ -3926,7 +3926,7 @@ function showSoftFeedLoading() {
     el.className = 'videos-soft-loading';
     el.setAttribute('role', 'status');
     el.setAttribute('aria-label', 'טוען');
-    el.innerHTML = '<img class="videos-soft-loading__logo" src="./icons/sos-logo-mobile.png?v=20260731j" alt="SOS">';
+    el.innerHTML = '<img class="videos-soft-loading__logo" src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS">';
     document.body.appendChild(el);
   } else if (el.parentElement !== document.body) {
     // viewport עם contain שובר position:fixed — חייב body | HYPER CORE TECH

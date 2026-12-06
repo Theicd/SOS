@@ -302,7 +302,7 @@
     dialog.className = 'pwa-install-dialog';
     dialog.innerHTML = `
       <div class="pwa-install-dialog__content">
-        <img src="./icons/sos-logo-mobile.png?v=20260802aa" alt="SOS" class="pwa-install-dialog__logo" width="64" height="64">
+        <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-install-dialog__logo" width="64" height="64">
         <h2>התקנה במחשב</h2>
         <div class="pwa-install-steps">
           <div class="pwa-install-step">
@@ -487,7 +487,7 @@
     dialog.className = 'pwa-install-dialog';
     dialog.innerHTML = `
       <div class="pwa-install-dialog__content">
-        <img src="./icons/sos-logo-mobile.png?v=20260802aa" alt="SOS" class="pwa-install-dialog__logo" width="64" height="64">
+        <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-install-dialog__logo" width="64" height="64">
         <h2>התקנת SOS באייפון</h2>
         <p class="pwa-install-dialog__lead">ב־Safari בלבד — אין התקנה אוטומטית באייפון</p>
         <div class="pwa-install-steps">
@@ -583,7 +583,7 @@
     banner.className = 'pwa-install-banner';
     banner.innerHTML = `
       <div class="pwa-install-banner__content">
-        <img src="./icons/sos-logo-mobile.png?v=20260802ad" alt="SOS" class="pwa-install-banner__icon">
+        <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-install-banner__icon">
         <div class="pwa-install-banner__text">
           <strong>התקן את אפליקציית SOS</strong>
           <span>התראות גם כשהמסך כבוי</span>
@@ -830,7 +830,7 @@
     toast.setAttribute('role', 'dialog');
     toast.setAttribute('aria-label', 'עדכון גרסה');
     toast.innerHTML = `
-      <img src="./icons/sos-logo-mobile.png?v=20260802ac" alt="SOS" class="pwa-update-toast__logo">
+      <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-update-toast__logo">
       <div class="pwa-update-toast__content">
         <span class="pwa-update-toast__title">גרסה חדשה זמינה</span>
         <span class="pwa-update-toast__subtitle">${remoteLabel ? `גרסה ${remoteLabel} מוכנה להתקנה` : 'עדכון ממשק חדש מוכן להתקנה'}</span>
@@ -948,7 +948,7 @@
     toast.id = 'apk-update-toast';
     toast.className = 'pwa-update-toast apk-update-toast';
     toast.innerHTML = `
-      <img src="./icons/sos-logo-mobile.png?v=20260802ac" alt="SOS" class="pwa-update-toast__logo">
+      <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-update-toast__logo">
       <div class="pwa-update-toast__content">
         <span class="pwa-update-toast__title">עדכון אפליקציה זמין</span>
         <span class="pwa-update-toast__subtitle">גרסה ${remoteVer}. אם כתוב שהחבילה מתנגשת — הסירו את SOS ואז התקינו שוב.</span>

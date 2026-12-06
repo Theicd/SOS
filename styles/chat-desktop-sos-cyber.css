@@ -492,7 +492,7 @@
     background-color: var(--sos-bg) !important;
     background-image:
       linear-gradient(180deg, rgba(3, 10, 20, 0.42) 0%, rgba(3, 10, 20, 0.62) 100%),
-      url('../icons/chat-desktop-cyber-bg.png') !important;
+      url('../icons/chat-desktop-cyber-bg.png?v=20261206logo1') !important;
     background-repeat: no-repeat !important;
     background-size: cover !important;
     background-position: center !important;
@@ -900,7 +900,7 @@
     background:
       radial-gradient(ellipse 70% 45% at 50% 18%, rgba(0, 175, 255, 0.1), transparent 58%),
       linear-gradient(180deg, rgba(3, 10, 20, 0.5), rgba(3, 10, 20, 0.78)),
-      url('../icons/chat-desktop-cyber-bg.png') center / cover no-repeat !important;
+      url('../icons/chat-desktop-cyber-bg.png?v=20261206logo1') center / cover no-repeat !important;
     border-bottom: none !important;
     color: var(--sos-text) !important;
     gap: 16px;

@@ -1,7 +1,7 @@
 // חלק בחירת התקנה (pwa-install-chooser.js) – כרטיסיית PC / Android / iPhone | HYPER CORE TECH
 (function initPwaInstallChooser(window) {
   const App = window.NostrApp || (window.NostrApp = {});
-  const LOGO = './icons/sos-logo-mobile.png?v=20260802aa';
+  const LOGO = './icons/sos-logo-mobile.png?v=20261206logo1';
 
   function getPlatformInfo() {
     if (typeof App.getPlatformInfo === 'function') {
