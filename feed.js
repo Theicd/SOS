@@ -4829,7 +4829,6 @@ async function loadFeed() {
         const sealed = await App.feedSeal.sealPost(payload);
         if (sealed) {
           wireContent = sealed;
-          hideMediaTags = true;
         }
       } catch (_) {}
     }
@@ -5451,7 +5450,7 @@ async function loadFeed() {
   const BOOTSTRAP_LOAD_DELAY = 100;
   const FEED_MAX_PARALLEL = 2;
 
-  const FEED_CODE_VERSION = '2.4.1-feed-src-resume';
+  const FEED_CODE_VERSION = '2.4.2-video-seal';
   console.log(`%c🔧 Feed.js גרסה: ${FEED_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
   async function processVideoLoadQueue() {

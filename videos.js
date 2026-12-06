@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.27-text-sheet';
+const VIDEOS_CODE_VERSION = '2.6.28-video-seal';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -3445,6 +3445,23 @@ function mountFeedAlbum(mediaDiv, urls, seconds) {
   });
 }
 
+// חלק חותם פיד (videos.js) – פותח טקסט מוצפן לפני הניגון, ומשאיר תגיות מדיה אם אין מפתח | HYPER CORE TECH
+async function openFeedEventForVideo(event) {
+  const seal = (window.NostrApp || {}).feedSeal;
+  if (!event || !seal) return event;
+  if (typeof seal.isCarrier === 'function' && seal.isCarrier(event)) {
+    try { await seal.ingestCarrier(event); } catch (_) {}
+    return null;
+  }
+  if (typeof seal.isSealed !== 'function' || !seal.isSealed(event.content)) return event;
+  try {
+    if (typeof seal.ready === 'function') await seal.ready();
+    const view = typeof seal.presentPost === 'function' ? await seal.presentPost(event) : null;
+    if (view) return view;
+  } catch (_) {}
+  return Object.assign({}, event, { content: '' });
+}
+
 // חלק עדכון בזמן אמת (videos.js) – המרת אירוע Nostr לפריט פיד וידאו | HYPER CORE TECH
 function parseEventToVideoItem(event, currentApp) {
   if (!event || event.kind !== 1) return null;
@@ -3582,24 +3599,28 @@ function onVideoPostPublished(signedEvent) {
     app.eventAuthorById.set(signedEvent.id, authorKey);
   }
 
-  const video = parseEventToVideoItem(signedEvent, app);
-  if (!video) {
-    console.warn('[videos] onVideoPostPublished: no displayable media', { id: signedEvent.id });
-    return;
-  }
+  Promise.resolve(openFeedEventForVideo(signedEvent)).then((opened) => {
+    const video = parseEventToVideoItem(opened || signedEvent, app);
+    if (!video) {
+      console.warn('[videos] onVideoPostPublished: no displayable media', { id: signedEvent.id });
+      return;
+    }
 
-  try {
-    registerVideoSourceEvent(signedEvent);
-  } catch (_) {}
+    try {
+      registerVideoSourceEvent(signedEvent);
+    } catch (_) {}
 
-  upsertVideoInState(video, { forceShow: true });
+    upsertVideoInState(video, { forceShow: true });
 
-  const viewport = document.querySelector('.videos-feed__viewport');
-  if (viewport) {
-    viewport.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+    const viewport = document.querySelector('.videos-feed__viewport');
+    if (viewport) {
+      viewport.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-  console.log('[videos] onVideoPostPublished: added to feed', { id: video.id });
+    console.log('[videos] onVideoPostPublished: added to feed', { id: video.id });
+  }).catch((err) => {
+    console.warn('[videos] onVideoPostPublished failed', err);
+  });
 }
 
 App.onVideoPostPublished = onVideoPostPublished;
@@ -8180,7 +8201,7 @@ async function loadMoreVideos() {
       );
       untilTime = oldestFetched < untilTime ? oldestFetched : untilTime - 1;
 
-      const batchVideos = processEventsToVideos(moreEvents, currentApp);
+      const batchVideos = await processEventsToVideos(moreEvents, currentApp);
       batchVideos.forEach((v) => {
         if (!collectedVideos.some((x) => x.id === v.id)) {
           collectedVideos.push(v);
@@ -8239,10 +8260,16 @@ async function loadMoreVideos() {
   }
 }
 
-function processEventsToVideos(events, currentApp) {
+async function processEventsToVideos(events, currentApp) {
   const videoEvents = [];
-  
-  events.forEach((event) => {
+  const openedEvents = [];
+  const list = Array.isArray(events) ? events : [];
+  for (let eventIndex = 0; eventIndex < list.length; eventIndex += 1) {
+    const opened = await openFeedEventForVideo(list[eventIndex]);
+    if (opened) openedEvents.push(opened);
+  }
+
+  openedEvents.forEach((event) => {
     if (!event || event.kind !== 1) return;
     if (currentApp?.deletedEventIds?.has(event.id)) {
       try { console.log('[DELETE-LIFECYCLE] FILTER_BLOCK', { id: event.id, source: 'processEventsToVideos' }); } catch (_) {}
@@ -8257,7 +8284,7 @@ function processEventsToVideos(events, currentApp) {
     lines.forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      if (trimmed.startsWith('http') || trimmed.startsWith('data:')) {
+      if (trimmed.startsWith('http') || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
         mediaLinks.push(trimmed);
       } else {
         textLines.push(trimmed);
@@ -9220,7 +9247,12 @@ async function loadVideos() {
   }
 
   const videoEvents = [];
-  sourceEvents.forEach((event) => {
+  const openedSourceEvents = [];
+  for (let sourceIndex = 0; sourceIndex < sourceEvents.length; sourceIndex += 1) {
+    const opened = await openFeedEventForVideo(sourceEvents[sourceIndex]);
+    if (opened) openedSourceEvents.push(opened);
+  }
+  openedSourceEvents.forEach((event) => {
     if (!event || event.kind !== 1) return;
     if (currentApp?.deletedEventIds?.has(event.id)) {
       try {
@@ -9237,7 +9269,7 @@ async function loadVideos() {
     lines.forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      if (trimmed.startsWith('http') || trimmed.startsWith('data:')) {
+      if (trimmed.startsWith('http') || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
         mediaLinks.push(trimmed);
       } else {
         textLines.push(trimmed);
@@ -9494,9 +9526,14 @@ function setupVideoRealtimeSubscription(eventIds = []) {
       if (event.kind === 1) {
         registerVideoSourceEvent(event);
         registerVideoEngagementEvent(event);
-        try { maybeInsertLiveVideoPost(event, subState, app); } catch (err) {
+        Promise.resolve(openFeedEventForVideo(event)).then((opened) => {
+          if (!opened) return;
+          try { maybeInsertLiveVideoPost(opened, subState, app); } catch (err) {
+            console.warn('[videos] live post insert failed', err);
+          }
+        }).catch((err) => {
           console.warn('[videos] live post insert failed', err);
-        }
+        });
       } else if (event.kind === 5) {
         if (typeof app.registerDeletion === 'function') {
           app.registerDeletion(event);

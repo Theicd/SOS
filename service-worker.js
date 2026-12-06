@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206seal1'; // Feed seal: member-only comments, ciphertext on relay and Blossom
+  const CACHE_NAME = 'sos-cache-v20261206vid1'; // Video feed opens sealed captions and keeps playable media tags
   const PRECACHE_URLS = [
     './',
     './videos.html',

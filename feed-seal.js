@@ -12,7 +12,8 @@
   const keys = new Map();
   let currentId = '';
   let readyPromise = null;
-  const authorCache = new Map();
+  let registryReady = false;
+  const knownAuthors = new Set();
 
   function network() {
     return (typeof App.NETWORK_TAG === 'string' && App.NETWORK_TAG.trim()) || 'israel-network';
@@ -145,13 +146,18 @@
   async function listRegistered() {
     const out = new Set();
     const me = norm(App.publicKey);
-    if (me) out.add(me);
+    if (me) {
+      out.add(me);
+      knownAuthors.add(me);
+    }
     if (!App.pool || typeof App.pool.list !== 'function' || !Array.isArray(App.relayUrls)) {
       return Array.from(out);
     }
     let evs = [];
+    let listed = false;
     try {
       evs = await App.pool.list(App.relayUrls, [{ kinds: [REGISTRY_KIND], '#t': ['email-registry'], limit: 300 }]);
+      listed = true;
     } catch (_) {
       evs = [];
     }
@@ -161,8 +167,12 @@
       if (tags.indexOf('email-registry') === -1 || tags.indexOf(network()) === -1) return;
       if (typeof App.strictVerifyNostrEvent === 'function' && App.strictVerifyNostrEvent(ev) !== true) return;
       const pk = norm(ev.pubkey);
-      if (pk) out.add(pk);
+      if (pk) {
+        out.add(pk);
+        knownAuthors.add(pk);
+      }
     });
+    if (listed && out.size > 1) registryReady = true;
     return Array.from(out).slice(0, 120);
   }
 
@@ -352,19 +362,8 @@
     const pk = norm(pubkey);
     if (!pk) return false;
     if (pk === norm(App.publicKey)) return true;
-    if (authorCache.has(pk)) return authorCache.get(pk);
-    const FG = App.FirstGroupAdmin;
-    if (!FG || typeof FG.isKnownSosAccount !== 'function') {
-      return true;
-    }
-    let ok = false;
-    try {
-      ok = await FG.isKnownSosAccount(pk);
-    } catch (_) {
-      return true;
-    }
-    authorCache.set(pk, ok === true);
-    return ok === true;
+    if (!registryReady) return true;
+    return knownAuthors.has(pk);
   }
 
   async function presentComment(event) {
@@ -388,7 +387,10 @@
     const opened = await openJson(event.content);
     if (!opened || !opened.body) return null;
     const shown = await displayFromBody(opened.body, opened.id);
-    const tags = (event.tags || []).filter((t) => !Array.isArray(t) || t[0] !== 'media').concat(shown.tags);
+    let tags = Array.isArray(event.tags) ? event.tags : [];
+    if (shown.tags.length) {
+      tags = tags.filter((t) => !Array.isArray(t) || t[0] !== 'media').concat(shown.tags);
+    }
     return Object.assign({}, event, { content: shown.content, tags });
   }
 
