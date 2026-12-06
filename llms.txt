@@ -1,0 +1,27 @@
+# SOS010
+
+> נשארים מחוברים לקהילה. במצבי חירום קיצוניים ובשגרה.
+> Stay connected to your community. In extreme emergencies and in everyday life.
+
+Live: https://sos010.com/
+
+SOS010 is the next generation of decentralized networks: a community communication system for extreme emergencies, and a premium everyday network.
+
+## Extreme emergencies
+
+When internet, electricity, and ordinary cellular service are down, nearby phones keep a community talking. The Android app links devices over a local wireless mesh: one phone can open a hotspot, nearby phones join, and messages relay from device to device. People in the same building can talk between floors, and between nearby buildings, without a carrier or a remote server.
+
+A neighborhood committee can open the neighborhood group at no subscription fee and invite residents through chats they already use. A neighborhood can strengthen building-to-building coverage by keeping a few routers on upper floors, powered by the building’s backup supply, such as an elevator emergency generator.
+
+## Everyday life
+
+The same client is a full daily network.
+
+- The person who opens a group owns it: members, permissions, content, and servers. Public Relay and Blossom servers are enough to start, and an owner can rent a cheap server as the group grows. The community keeps its own data.
+- A person in one group can reach a person in another group by encrypted chat, voice, and video. Each group stays its own home.
+- Private communication at a WhatsApp level: messages, voice notes, voice calls, video calls, photos, video, and files, end-to-end encrypted, with no central SOS010 message archive.
+- A social surface at a TikTok level: short-form video, profiles, and live broadcast into the community feed.
+- On the device: content filtering, captions from speech, and smart video compression.
+- Networked games with friends: racing, 3D chess, trivia, and action arenas.
+
+Keys stay with the user. Private messages and calls are end-to-end encrypted.

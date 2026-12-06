@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261205mission1'; // Make the public product framing emergency-first (offline/mesh) with peacetime privacy and independent groups
+  const CACHE_NAME = 'sos-cache-v20261206community1'; // Slogan and public copy: stay connected to the community in extreme emergencies and everyday life
   const PRECACHE_URLS = [
     './',
     './videos.html',

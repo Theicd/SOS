@@ -1,7 +1,7 @@
 {
-  "name": "SOS010 – Emergency & Everyday Network",
+  "name": "SOS010 – נשארים מחוברים לקהילה",
   "short_name": "SOS010",
-  "description": "Emergency-ready communication that works when internet and power fail, and a privacy-first client for independent groups in peacetime.",
+  "description": "Stay connected to your community in extreme emergencies and in everyday life. Nearby phones keep talking when the network is down. Everyday: owner-run groups, encrypted chat and calls, short video, live broadcast, games, captions, and content filtering.",
   "categories": ["social", "communication", "utilities"],
   "lang": "he",
   "dir": "rtl",
