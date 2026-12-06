@@ -441,7 +441,6 @@
   async function presentComment(event) {
     if (!event || isCarrier(event)) return null;
     if (!hasTag(event, 't', network())) return null;
-    if (!(await admitAuthor(event.pubkey))) return null;
     if (!isSealed(event.content)) return event;
     let opened = await openJson(event.content);
     if (!opened) {
@@ -483,7 +482,7 @@
       const ids = Array.from(map.keys());
       for (let j = 0; j < ids.length; j += 1) {
         const c = map.get(ids[j]);
-        const drop = !c || !hasTag(c, 't', network()) || isSealed(c.content) || !(await admitAuthor(c.pubkey));
+        const drop = !c || !hasTag(c, 't', network()) || isSealed(c.content);
         if (drop) {
           map.delete(ids[j]);
           parents.push(parentId);

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206vid3'; // Comments wait for the seal key instead of disappearing
+  const CACHE_NAME = 'sos-cache-v20261206vid4'; // Comments publish as readable notes for the other device
   const PRECACHE_URLS = [
     './',
     './videos.html',

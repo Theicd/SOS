@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.30-comment-seal';
+const VIDEOS_CODE_VERSION = '2.6.31-comment-plain';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH

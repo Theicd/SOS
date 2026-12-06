@@ -4187,13 +4187,7 @@
     }
 
     const now = Math.floor(Date.now() / 1000);
-    let wireContent = content;
-    if (App.feedSeal && typeof App.feedSeal.sealText === 'function') {
-      try {
-        const sealed = await App.feedSeal.sealText(content, 'comment');
-        if (sealed) wireContent = sealed;
-      } catch (_) {}
-    }
+    const wireContent = content;
     const draft = {
       kind: 1,
       pubkey: App.publicKey,
@@ -5460,7 +5454,7 @@ async function loadFeed() {
   const BOOTSTRAP_LOAD_DELAY = 100;
   const FEED_MAX_PARALLEL = 2;
 
-  const FEED_CODE_VERSION = '2.4.3-comment-seal';
+  const FEED_CODE_VERSION = '2.4.4-comment-plain';
   console.log(`%c🔧 Feed.js גרסה: ${FEED_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
   async function processVideoLoadQueue() {
