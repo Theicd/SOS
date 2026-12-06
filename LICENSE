@@ -1,13 +1,8 @@
 SOS010 TERMS OF USE, COMMUNITY GUIDELINES, AND PRIVACY
 Version 2.0 — December 2026
 
-This is the English statement of the rules published on the live site.
-The binding pages are:
-
-- Terms of use, about, and community guidelines: https://sos010.com/terms.html
-- Privacy policy: https://sos010.com/privacy.html
-
-Those pages and this file are the same version. If a wording difference ever appears, the pages at sos010.com control.
+This file is the license for this repository. It is written in English.
+It states what you may and may not do with the SOS010 interface.
 
 Copyright (c) 2026 SOS010. All rights reserved.
 The software, the interface design, and the SOS010 and SO-CALL marks belong to SOS010.
@@ -144,7 +139,7 @@ The group owner is the independent controller of personal data inside the group 
 
 A person can delete the local data on their own device at any time by signing out or clearing the browser or app data.
 
-SOS010 may update the privacy policy. The date on https://sos010.com/privacy.html is the date of the latest version.
+SOS010 may update this privacy statement. The version and date at the top of this file are the current GitHub text.
 
 ================================================================================
 11. LICENSE TO USE THE SOFTWARE

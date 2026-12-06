@@ -1,10 +1,3 @@
-This file is not a separate license.
+The license for this repository is the English file LICENSE.
 
-The current SOS010 terms are Version 2.0, December 2026, in LICENSE at the root of this repository.
-
-The same version is published at:
-
-- https://sos010.com/terms.html
-- https://sos010.com/privacy.html
-
-The September 2025 text that used to live here is withdrawn. It described a central phone registry and developer-held keys. That is not how SOS010 works, and it is not the license.
+Version 2.0, December 2026. Read LICENSE. Do not use any older file.

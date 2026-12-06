@@ -99,7 +99,7 @@ A neighborhood committee can open the neighborhood group at no subscription fee 
 
 ## Rules of use
 
-Version 2.0, December 2026. The same text as the live site: [terms and community guidelines](https://sos010.com/terms.html) and the [privacy policy](https://sos010.com/privacy.html). The full English statement is in [LICENSE](LICENSE).
+Version 2.0, December 2026. The license on GitHub is English: [LICENSE](LICENSE).
 
 **You may** use the client, open a group and own it, talk to people in other groups, and run on public or rented Relay and Blossom servers. Keys stay on the device. Private messages are end-to-end encrypted.
 
