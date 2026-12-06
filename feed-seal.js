@@ -308,13 +308,12 @@
       seen.add(url);
       files.push({ url, mime });
     });
-    const sealedMedia = !!(media && media.feedSealed && files.length);
     return sealJson({
       v: 1,
       kind: 'post',
       text: String((payload && payload.text) || ''),
-      files: sealedMedia ? files : [],
-      sealedMedia,
+      files,
+      sealedMedia: false,
     });
   }
 
@@ -345,6 +344,16 @@
   async function displayFromBody(body, keyId) {
     const text = body && typeof body.text === 'string' ? body.text : '';
     const tags = [];
+    if (body && body.sealedMedia !== true && Array.isArray(body.files)) {
+      let content = text;
+      body.files.forEach((file) => {
+        const url = file && file.url;
+        if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+        content += (content ? '\n' : '') + url;
+        tags.push(['media', (file && file.mime) || 'application/octet-stream', url]);
+      });
+      return { content, tags };
+    }
     if (!body || !body.sealedMedia || !Array.isArray(body.files)) return { content: text, tags };
     let content = text;
     for (let i = 0; i < body.files.length; i += 1) {

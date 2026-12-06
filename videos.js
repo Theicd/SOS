@@ -2,7 +2,7 @@
 
 // גרסת קוד לזיהוי עדכונים
 // גרסת קוד לזיהוי עדכונים
-const VIDEOS_CODE_VERSION = '2.6.28-video-seal';
+const VIDEOS_CODE_VERSION = '2.6.29-video-show';
 console.log(`%c🔧 Videos.js גרסה: ${VIDEOS_CODE_VERSION}`, 'color: #FF5722; font-weight: bold; font-size: 14px');
 
 // הסרת כפתורי דילוג ±5 שנשארו מ־DOM/קאש ישן (במיוחד דסקטופ) | HYPER CORE TECH
@@ -2409,18 +2409,8 @@ function saveFailedMediaBlacklist() {
 
 function isMediaUnavailable(videoOrId) {
   if (!videoOrId) return false;
-  if (typeof videoOrId === 'string') {
-    return failedMediaIds.has(videoOrId);
-  }
-  const hash = videoOrId.hash ? String(videoOrId.hash).toLowerCase() : '';
-  try {
-    const cachedHashes = window.NostrApp?.mediaCacheHashSet;
-    if (hash && cachedHashes && (cachedHashes.has(hash) || cachedHashes.has(String(videoOrId.hash)))) {
-      return false;
-    }
-  } catch (_) {}
-  if (hash && (failedMediaHashes.has(hash) || failedMediaHashes.has(String(videoOrId.hash)))) return true;
-  return false;
+  if (typeof videoOrId === 'string') return failedMediaIds.has(videoOrId);
+  return !!(videoOrId.id && failedMediaIds.has(videoOrId.id));
 }
 
 function extractMediaHashFromEvent(event) {
@@ -2443,11 +2433,9 @@ function isEventBlockedByFailedMedia(event) {
     if (hash && cached && cached.has(hash)) {
       if (failedMediaIds.has(event.id)) failedMediaIds.delete(event.id);
       if (failedMediaHashes.has(hash)) failedMediaHashes.delete(hash);
-      return false;
     }
   } catch (_) {}
-  if (hash && failedMediaHashes.has(hash)) return true;
-  return false;
+  return failedMediaIds.has(event.id);
 }
 
 function markMediaUnavailable(videoId, hash = null) {
