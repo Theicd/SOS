@@ -684,7 +684,15 @@
       let uploadedUrl = '';
       if (typeof App.uploadToBlossom === 'function') {
         try {
-          uploadedUrl = await App.uploadToBlossom(state.media.imageBlob);
+          let imageBlob = state.media.imageBlob;
+          if (App.feedSeal && typeof App.feedSeal.sealUploadBlob === 'function') {
+            const sealedBlob = await App.feedSeal.sealUploadBlob(imageBlob);
+            if (sealedBlob) {
+              imageBlob = sealedBlob;
+              state.media.feedSealed = true;
+            }
+          }
+          uploadedUrl = await App.uploadToBlossom(imageBlob);
         } catch (err) {
           console.warn('[COMPOSE] Image Blossom upload failed, falling back to inline data URL:', err?.message || err);
         }
@@ -723,7 +731,15 @@
       if (allUploaded) {
         for (let i = 0; i < blobs.length; i += 1) {
           try {
-            const url = await App.uploadToBlossom(blobs[i]);
+            let albumBlob = blobs[i];
+            if (App.feedSeal && typeof App.feedSeal.sealUploadBlob === 'function') {
+              const sealedBlob = await App.feedSeal.sealUploadBlob(albumBlob);
+              if (sealedBlob) {
+                albumBlob = sealedBlob;
+                state.media.feedSealed = true;
+              }
+            }
+            const url = await App.uploadToBlossom(albumBlob);
             if (url) uploadedUrls.push(url);
             else { allUploaded = false; break; }
           } catch (_) {
@@ -884,7 +900,15 @@
     try {
       // ניסיון העלאה דרך uploadToBlossom אם קיים
       if (typeof App.uploadToBlossom === 'function') {
-        const url = await App.uploadToBlossom(blob);
+        let videoBlob = blob;
+        if (App.feedSeal && typeof App.feedSeal.sealUploadBlob === 'function') {
+          const sealedBlob = await App.feedSeal.sealUploadBlob(blob);
+          if (sealedBlob) {
+            videoBlob = sealedBlob;
+            if (state.media) state.media.feedSealed = true;
+          }
+        }
+        const url = await App.uploadToBlossom(videoBlob);
         return { url, hash };
       }
 

@@ -957,7 +957,7 @@
         App.relayUrls,
         [{ kinds: [25051], '#r': [roomId], since }],
         {
-          onevent: (ev) => {
+          onevent: async (ev) => {
             try {
               if (!ev || !ev.id) return;
               if (seenLiveEventIds.has(ev.id)) return;
@@ -989,8 +989,18 @@
               }
 
               if (kind !== 'live-chat') return;
+              let rawLive = ev.content || '';
+              if (App.feedSeal && typeof rawLive === 'string' && rawLive.indexOf('enc.feed.v1.') === 0 && typeof App.feedSeal.presentComment === 'function') {
+                const openedLive = await App.feedSeal.presentComment(Object.assign({}, ev, {
+                  kind: 1,
+                  tags: [['t', App.NETWORK_TAG || 'israel-network']],
+                  content: rawLive,
+                }));
+                if (!openedLive || !openedLive.content) return;
+                rawLive = openedLive.content;
+              }
               let payload = {};
-              try { payload = JSON.parse(ev.content || '{}'); } catch (_) {}
+              try { payload = JSON.parse(rawLive || '{}'); } catch (_) {}
               const text = payload.text || '';
               if (!text) return;
               const cached = lookupProfileSync(ev.pubkey);
@@ -1043,12 +1053,18 @@
       const picture = (id.picture && id.picture.length < 2500 && !id.picture.startsWith('data:'))
         ? id.picture
         : (id.picture && id.picture.startsWith('data:') && id.picture.length < 2500 ? id.picture : '');
-      const content = JSON.stringify({
+      let content = JSON.stringify({
         text: msg.slice(0, 280),
         name: id.name,
         picture,
         roomId: rid
       });
+      if (App.feedSeal && typeof App.feedSeal.sealText === 'function') {
+        try {
+          const sealed = await App.feedSeal.sealText(content, 'live');
+          if (sealed) content = sealed;
+        } catch (_) {}
+      }
       const ev = {
         kind: 25051,
         pubkey: App.publicKey,
@@ -1506,7 +1522,7 @@
         App.relayUrls,
         [{ kinds: [25051], '#r': [roomId], since }],
         {
-          onevent: (ev) => {
+          onevent: async (ev) => {
             try {
               if (!ev || !ev.id || entry.seen.has(ev.id)) return;
               entry.seen.add(ev.id);
@@ -1529,8 +1545,18 @@
                 return;
               }
               if (kind !== 'live-chat') return;
+              let rawLive = ev.content || '';
+              if (App.feedSeal && typeof rawLive === 'string' && rawLive.indexOf('enc.feed.v1.') === 0 && typeof App.feedSeal.presentComment === 'function') {
+                const openedLive = await App.feedSeal.presentComment(Object.assign({}, ev, {
+                  kind: 1,
+                  tags: [['t', App.NETWORK_TAG || 'israel-network']],
+                  content: rawLive,
+                }));
+                if (!openedLive || !openedLive.content) return;
+                rawLive = openedLive.content;
+              }
               let payload = {};
-              try { payload = JSON.parse(ev.content || '{}'); } catch (_) {}
+              try { payload = JSON.parse(rawLive || '{}'); } catch (_) {}
               const text = payload.text || '';
               if (!text) return;
               const cached = lookupProfileSync(ev.pubkey);

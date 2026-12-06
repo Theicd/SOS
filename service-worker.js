@@ -2,12 +2,13 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206same1'; // Emergency keeps the full interface, with tighter media and traffic
+  const CACHE_NAME = 'sos-cache-v20261206seal1'; // Feed seal: member-only comments, ciphertext on relay and Blossom
   const PRECACHE_URLS = [
     './',
     './videos.html',
     './videos.js',
     './feed.js',
+    './feed-seal.js',
     './app.js',
     './chat-ui.js',
     './chat-state.js',

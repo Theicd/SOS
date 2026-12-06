@@ -170,6 +170,9 @@
       if (typeof syncTs === 'number' && syncTs > App.commentLastSyncTs) {
         App.commentLastSyncTs = syncTs;
       }
+      if (App.feedSeal && typeof App.feedSeal.recheckComments === 'function') {
+        Promise.resolve(App.feedSeal.recheckComments()).catch(() => {});
+      }
     } catch (err) {
       console.warn('Restore comments cache failed', err);
     }
@@ -3267,10 +3270,15 @@
     }
   }
 
-  function registerComment(event, parentId) {
+  async function registerComment(event, parentId) {
     // חלק פיד (feed.js) – מוסיף תגובה למאגר המקומי ומעדכן את ה-UI של הפוסט
     if (!event || !parentId) {
       return;
+    }
+    if (App.feedSeal && typeof App.feedSeal.presentComment === 'function') {
+      const view = await App.feedSeal.presentComment(event);
+      if (!view) return;
+      event = view;
     }
     // תגובות שנמחקו (kind 5) לא חוזרות למאגר גם אם הריליי שולח אותן שוב | HYPER CORE TECH
     if (App.deletedEventIds instanceof Set && event.id && App.deletedEventIds.has(event.id)) {
@@ -3308,6 +3316,7 @@
       if (!c?.id) return false;
       if (deleted && deleted.has(c.id)) return false;
       if (isAuthorSuppressed(c.pubkey)) return false;
+      if (typeof c.content === 'string' && c.content.indexOf('enc.feed.v1.') === 0) return false;
       return true;
     });
     comments.sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
@@ -4168,6 +4177,13 @@
     }
 
     const now = Math.floor(Date.now() / 1000);
+    let wireContent = content;
+    if (App.feedSeal && typeof App.feedSeal.sealText === 'function') {
+      try {
+        const sealed = await App.feedSeal.sealText(content, 'comment');
+        if (sealed) wireContent = sealed;
+      } catch (_) {}
+    }
     const draft = {
       kind: 1,
       pubkey: App.publicKey,
@@ -4177,7 +4193,7 @@
         ['e', parentId, App.relayUrls?.[0] || '', 'reply'],
         ['t', resolveFeedNetworkTag(App._interactionCommunitySnapshot && App._interactionCommunitySnapshot.networkTag)],
       ],
-      content,
+      content: wireContent,
     };
     const event = draft.kind === 5 ? await Promise.resolve(App.SosCryptoSigner.signDelete(draft)) : await Promise.resolve(App.SosCryptoSigner.signFeedEvent(draft));
     await App.pool.publish(App.relayUrls, event);
@@ -4248,6 +4264,9 @@ async function loadFeed() {
     // מניעת כפל טעינה
     if (App._homeFeedLoadingInProgress) {
       return;
+    }
+    if (App.feedSeal && typeof App.feedSeal.ready === 'function') {
+      try { await App.feedSeal.ready(); } catch (_) {}
     }
     App._homeFeedLoadingInProgress = true;
     
@@ -4373,7 +4392,17 @@ async function loadFeed() {
     if (!App._homeFeedFirstBatchShown && App.EventSync?.loadCachedEvents) {
       try {
         const cachedPosts = await App.EventSync.loadCachedEvents({ kinds: [1], limit: 30 });
-        const validPosts = cachedPosts.filter((e) => !extractParentId(e) && !App.deletedEventIds.has(e.id));
+        const validPosts = [];
+        for (let ci = 0; ci < cachedPosts.length; ci += 1) {
+          const cached = cachedPosts[ci];
+          if (!cached || extractParentId(cached) || (App.deletedEventIds && App.deletedEventIds.has(cached.id))) continue;
+          if (App.feedSeal && typeof App.feedSeal.isCarrier === 'function' && App.feedSeal.isCarrier(cached)) continue;
+          let view = cached;
+          if (App.feedSeal && typeof App.feedSeal.presentPost === 'function') {
+            try { view = await App.feedSeal.presentPost(cached); } catch (_) { view = null; }
+          }
+          if (view) validPosts.push(view);
+        }
         if (validPosts.length >= 5) {
           console.log('[FEED CACHE] First paint from cache:', validPosts.length, 'posts');
           setWelcomeLoading(50);
@@ -4422,6 +4451,7 @@ async function loadFeed() {
         const initialEvents = await App.pool.list(App.relayUrls, filters);
         if (Array.isArray(initialEvents)) {
           setWelcomeLoading(45);
+          const pendingPlainPosts = [];
           initialEvents.forEach((event) => {
             if (!event || seenEventIds.has(event.id)) {
               return;
@@ -4436,6 +4466,10 @@ async function loadFeed() {
               App.EventSync.ingestEvent(event, { source: 'feed-initial' });
             }
             if (event.kind === 1) {
+              if (App.feedSeal && typeof App.feedSeal.isCarrier === 'function' && App.feedSeal.isCarrier(event)) {
+                Promise.resolve(App.feedSeal.ingestCarrier(event)).catch(() => {});
+                return;
+              }
               const parentId = extractParentId(event);
               if (parentId) {
                 // בדיקה אם זה mirror update
@@ -4453,7 +4487,7 @@ async function loadFeed() {
               } else if (App.deletedEventIds instanceof Set && App.deletedEventIds.has(event.id)) {
                 logDeleteLifecycle('FILTER_BLOCK', { id: event.id, source: 'feed-initial' });
               } else {
-                events.push(event);
+                pendingPlainPosts.push(event);
               }
               return;
             }
@@ -4488,6 +4522,14 @@ async function loadFeed() {
             }
             events.push(event);
           });
+          for (let pi = 0; pi < pendingPlainPosts.length; pi += 1) {
+            const rawPost = pendingPlainPosts[pi];
+            let view = rawPost;
+            if (App.feedSeal && typeof App.feedSeal.presentPost === 'function') {
+              try { view = await App.feedSeal.presentPost(rawPost); } catch (_) { view = null; }
+            }
+            if (view) events.push(view);
+          }
           if (events.length > 0 && !App._homeFeedFirstBatchShown) {
             setWelcomeLoading(65);
             setWelcomeStatus('מרנדר פוסטים...');
@@ -4542,10 +4584,20 @@ async function loadFeed() {
           App.EventSync.ingestEvent(event, { source: 'feed-subscription' });
         }
         if (event.kind === 1) {
+          if (App.feedSeal && typeof App.feedSeal.isCarrier === 'function' && App.feedSeal.isCarrier(event)) {
+            Promise.resolve(App.feedSeal.ingestCarrier(event)).catch(() => {});
+            return;
+          }
           const parentId = extractParentId(event);
           if (parentId) {
             registerComment(event, parentId);
           } else {
+            let view = event;
+            if (App.feedSeal && typeof App.feedSeal.presentPost === 'function') {
+              try { view = await App.feedSeal.presentPost(event); } catch (_) { view = null; }
+            }
+            if (!view) return;
+            event = view;
             events.push(event);
             // חלק שמירת state (feed.js) – הוספת פוסט חדש בזמן אמת ללא רענון
             if (App._homeFeedFirstBatchShown && allFeedEvents) {
@@ -4770,18 +4822,29 @@ async function loadFeed() {
       }
     } catch (_) {}
 
+    let wireContent = payload.content;
+    let hideMediaTags = false;
+    if (App.feedSeal && typeof App.feedSeal.sealPost === 'function') {
+      try {
+        const sealed = await App.feedSeal.sealPost(payload);
+        if (sealed) {
+          wireContent = sealed;
+          hideMediaTags = true;
+        }
+      } catch (_) {}
+    }
     const draft = {
       kind: 1,
       pubkey: App.publicKey,
       created_at: Math.floor(Date.now() / 1000),
       tags: [['t', networkTag]],
-      content: payload.content,
+      content: wireContent,
     };
     if (App.composeState && App.composeState.fx) {
       draft.tags.push(['fx', String(App.composeState.fx)]);
     }
     // חלק וידאו (feed.js) – הוספת תגיות media לוידאו
-    if (Array.isArray(payload.mediaTags) && payload.mediaTags.length > 0) {
+    if (!hideMediaTags && Array.isArray(payload.mediaTags) && payload.mediaTags.length > 0) {
       payload.mediaTags.forEach(tag => draft.tags.push(tag));
     }
     // חלק עריכה (feed.js) – אם מדובר בעריכה, מוסיפים תג שמקשר לפוסט המקורי לצורך עקיבות
