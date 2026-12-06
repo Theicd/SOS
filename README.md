@@ -64,9 +64,13 @@
 
 ---
 
+## One interface, both modes
+
+SOS010 is a full interface in everyday life and in an extreme emergency. Chat, voice notes, calls, the video feed, live broadcast, games, content filtering, and captions stay available. Everyday, it runs on the normal network. In an emergency it keeps running between nearby devices.
+
 ## Everyday life
 
-The same app is the community's daily network.
+On the normal network, nothing is stripped down.
 
 | | |
 | --- | --- |
@@ -79,9 +83,11 @@ The same app is the community's daily network.
 
 ## Extreme emergencies
 
-When the internet is down, the power is out, and ordinary cellular service is gone, the neighborhood can still talk.
+When the internet is down, the power is out, and ordinary cellular service is gone, the same interface continues. It does not drop to a lighter product.
 
-On the Android app, nearby phones link over a local wireless mesh. One phone can open a hotspot. Phones beside it join. Messages relay from device to device. People in the same building keep talking between floors, and between nearby buildings, with no carrier and no remote server.
+People still send text and voice notes. They still post video to the feed, and that video is distributed across the network so everyone on it can watch. What changes is the weight. Images are compressed further, and traffic is limited, so the local network can keep carrying the full interface.
+
+On the Android app, nearby phones link over a local wireless mesh. One phone can open a hotspot. Phones beside it join. Traffic moves from device to device, between floors and between nearby buildings, with no carrier and no remote server.
 
 A neighborhood committee can open the neighborhood group at no subscription fee and invite residents through the chats they already use. A neighborhood that treats this seriously can keep a few routers on the upper floors, powered by the building's backup supply, such as the elevator emergency generator. A handful of those links extends the mesh from building to building when everything else is off.
 

@@ -5,17 +5,17 @@
 
 Live: https://sos010.com/
 
-SOS010 is the next generation of decentralized networks: a community communication system for extreme emergencies, and a premium everyday network.
+SOS010 is the next generation of decentralized networks. It is a full interface in everyday life and in an extreme emergency. The emergency mode does not remove features. It keeps the same client running between nearby devices, with heavier image compression and tighter traffic limits so the local network holds.
 
 ## Extreme emergencies
 
-When internet, electricity, and ordinary cellular service are down, nearby phones keep a community talking. The Android app links devices over a local wireless mesh: one phone can open a hotspot, nearby phones join, and messages relay from device to device. People in the same building can talk between floors, and between nearby buildings, without a carrier or a remote server.
+When internet, electricity, and ordinary cellular service are down, people still send text and voice notes. They still post video to the feed, and that video is distributed across the network so everyone on it can watch. Images are compressed further and traffic is limited. The Android app links devices over a local wireless mesh: one phone can open a hotspot, nearby phones join, and traffic moves from device to device, between floors and between nearby buildings, without a carrier or a remote server.
 
 A neighborhood committee can open the neighborhood group at no subscription fee and invite residents through chats they already use. A neighborhood can strengthen building-to-building coverage by keeping a few routers on upper floors, powered by the building’s backup supply, such as an elevator emergency generator.
 
 ## Everyday life
 
-The same client is a full daily network.
+The same full client runs on the normal network, without the emergency traffic limit.
 
 - The person who opens a group owns it: members, permissions, content, and servers. Public Relay and Blossom servers are enough to start, and an owner can rent a cheap server as the group grows. The community keeps its own data.
 - A person in one group can reach a person in another group by encrypted chat, voice, and video. Each group stays its own home.

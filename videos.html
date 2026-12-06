@@ -17,7 +17,7 @@
     <meta property="og:site_name" content="SOS010" />
     <meta property="og:locale" content="he_IL" />
     <meta property="og:title" content="SOS010 – נשארים מחוברים לקהילה" />
-    <meta property="og:description" content="במצבי חירום קיצוניים ובשגרה. בחירום הטלפונים בשכונה מתחברים זה לזה גם בלי אינטרנט וסלולר. בשגרה: קבוצה בבעלות מי שפתח אותה, צ׳אט מוצפן, שיחות, פיד, שידור חי, משחקים, סינון וכתוביות." />
+    <meta property="og:description" content="אותו ממשק מלא בשגרה ובחירום. בחירום נמשכות הודעות טקסט, הודעות קוליות ופוסט וידאו לכולם ברשת. התמונות נדחסות יותר והתעבורה מוגבלת. מי שפותח קבוצה הוא הבעלים." />
     <meta property="og:url" content="https://sos010.com/" />
     <meta property="og:image" content="https://sos010.com/icons/sos-og.jpg" />
     <meta property="og:image:secure_url" content="https://sos010.com/icons/sos-og.jpg" />
@@ -74,7 +74,7 @@
       }
     </style>
     <title>SOS010 – נשארים מחוברים לקהילה</title>
-    <meta name="description" content="נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה. בחירום הטלפונים בשכונה מתחברים זה לזה גם בלי אינטרנט וסלולר. בשגרה: קבוצה בבעלות מי שפתח אותה, צ׳אט מוצפן, שיחות, פיד וידאו, שידור חי, משחקים, סינון תוכן וכתוביות." />
+    <meta name="description" content="נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה. אותו ממשק ממשיך בחירום: הודעות טקסט, הודעות קוליות, ופוסט וידאו שכולם ברשת רואים. התמונות נדחסות יותר והתעבורה מוגבלת. מי שפותח קבוצה הוא הבעלים." />
     <meta name="keywords" content="SOS010, תקשורת קהילתית, שעת חירום, שכונה, קבוצות, הצפנה, שידור חי, וידאו קצר, כתוביות" />
     <!-- חלק PWA (videos.html) — קישור ל-manifest והגדרות iOS | HYPER CORE TECH -->
     <link rel="manifest" href="manifest.webmanifest" />
@@ -2902,11 +2902,11 @@
         </div>
         <ul class="sos-loadnug__facts">
           <li>נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה.</li>
-          <li>תקשורת קהילתית לשעת חירום: השכונה נשארת מחוברת גם כשאין אינטרנט, אין חשמל ואין סלולר.</li>
-          <li>בין הקומות ובין הבניינים: בחירום קיצוני הטלפונים מתחברים זה לזה ברשת מקומית, בלי סלולר ובלי שרת בחוץ.</li>
+          <li>אותו ממשק ממשיך בחירום: הודעות טקסט, הודעות קוליות, ופוסט וידאו לפיד שכולם ברשת רואים.</li>
+          <li>בין הקומות ובין הבניינים: בלי אינטרנט וסלולר המכשירים הקרובים נושאים את הרשת. התמונות נדחסות יותר והתעבורה מוגבלת.</li>
           <li>הקבוצה שייכת למי שפתח אותה. החברים, התוכן והשרתים נשארים אצלו, והתחזוקה זולה עם שרתי Relay ו-Blossom.</li>
           <li>קבוצה מדברת עם קבוצה: אדם מקבוצה אחת מגיע לאדם מקבוצה אחרת בצ׳אט, בשיחת קול ובשיחת וידאו מוצפנים.</li>
-          <li>בשגרה זה ממשק מלא: צ׳אט מוצפן, שיחות, פיד וידאו, שידור חי, משחקי רשת, סינון תוכן וכתוביות על המכשיר.</li>
+          <li>הממשק מלא בשגרה ובחירום: צ׳אט מוצפן, שיחות, פיד וידאו, שידור חי, משחקי רשת, סינון תוכן וכתוביות. בחירום הקבצים קלים יותר כדי שהרשת תחזיק.</li>
         </ul>
       </div>
     </div>
@@ -4229,6 +4229,6 @@
     </script>
 
     <script>window.addEventListener('load',function(){var App=window.NostrApp||(window.NostrApp={});try{var cold=window.SosCallColdBoot;if(cold&&typeof cold.detectFromPage==='function'&&cold.detectFromPage()){cold.enable(cold.detectSource?cold.detectSource():'videos-load');}if(cold&&typeof cold.isActive==='function'&&cold.isActive()){try{if(typeof App.publicKey==='string'&&App.publicKey&&typeof App.privateKey==='string'&&App.privateKey){console.log('CALL_REQUIRED_IDENTITY_BOOTSTRAP ok=1 deferred=0');}else{console.log('CALL_REQUIRED_IDENTITY_BOOTSTRAP pending=1 deferred=0');}}catch(e){}if(typeof cold.defer==='function'){cold.defer('notifications-restore',function(){try{if(typeof App.publicKey==='string'&&App.publicKey&&!App.notificationsRestored&&typeof App.restoreNotificationsFromStorage==='function'){App.restoreNotificationsFromStorage();App.notificationsRestored=true;}if(typeof App.setupNotificationUI==='function'){App.setupNotificationUI();}}catch(e){console.error('[VIDEOS] deferred notification setup error:',e);}});cold.defer('full-chat-history-bootstrap',function(){try{if(typeof App.bootstrapChatContacts==='function'){App.bootstrapChatContacts();App._videosChatBootstrapped=true;}if(typeof App.bootstrapChatConversation==='function'){App.bootstrapChatConversation();}}catch(e){}});}return;}}catch(e){}console.log('[VIDEOS] Page loaded, initializing notifications');setTimeout(function(){console.log('[VIDEOS] Initializing notifications system');try{App=window.NostrApp||(window.NostrApp={});if(typeof App.publicKey==='string'&&App.publicKey&&!App.notificationsRestored){console.log('[VIDEOS] Restoring notifications from localStorage for pubkey:',App.publicKey.slice(0,8));if(typeof App.restoreNotificationsFromStorage==='function'){App.restoreNotificationsFromStorage();App.notificationsRestored=true;console.log('[VIDEOS] Notifications restored, count:',App.notifications&&App.notifications.length||0);}else{console.warn('[VIDEOS] restoreNotificationsFromStorage not available');}}else{console.log('[VIDEOS] Skip restore - publicKey:',!!App.publicKey,'notificationsRestored:',!!App.notificationsRestored);}if(typeof App.setupNotificationUI==='function'){console.log('[VIDEOS] Calling setupNotificationUI');App.setupNotificationUI();console.log('[VIDEOS] setupNotificationUI completed');}else{console.warn('[VIDEOS] setupNotificationUI not available');}}catch(e){console.error('[VIDEOS] Notification setup error:',e);}},300);try{if(typeof window.openCompose!=='function'){window.openCompose=function(){var innerApp=window.NostrApp||{};if(typeof innerApp.openCompose==='function'){innerApp.openCompose();}else{console.warn('[VIDEOS] openCompose not available');}};}}catch(e){console.warn('[VIDEOS] Failed to bind openCompose fallback',e);}var attempts=0;function ensureChatReady(){if(App._videosChatBootstrapped){return;}if(!App.pool||!Array.isArray(App.relayUrls)||!App.relayUrls.length){if(attempts++<25){setTimeout(ensureChatReady,400);return;}}if(typeof App.bootstrapChatContacts==='function'){App.bootstrapChatContacts();App._videosChatBootstrapped=true;}if(typeof App.bootstrapChatConversation==='function'){App.bootstrapChatConversation();}}ensureChatReady();var triviaButton=document.getElementById('videosTriviaLauncher');if(triviaButton){triviaButton.addEventListener('click',function(){if(typeof window.NostrApp?.openTriviaGame==='function'){window.NostrApp.openTriviaGame();}else{console.warn('[VIDEOS] Trivia game not ready');}});}var doomButton=document.getElementById('videosDoomLauncher');if(doomButton){doomButton.addEventListener('click',function(){console.log('[VIDEOS] Doom Multiplayer button clicked');window.open('./doom-multiplayer.html','doomGame','width=1200,height=800');});}});</script>
-      <script type="module" src="./loadnug/loadnug-controller.js?v=20261206facts1"></script>
+      <script type="module" src="./loadnug/loadnug-controller.js?v=20261206same1"></script>
 </body>
 </html>

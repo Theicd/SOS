@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261206facts1'; // Loader facts: six full product sentences are in the page source
+  const CACHE_NAME = 'sos-cache-v20261206same1'; // Emergency keeps the full interface, with tighter media and traffic
   const PRECACHE_URLS = [
     './',
     './videos.html',

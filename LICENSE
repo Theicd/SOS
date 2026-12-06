@@ -35,7 +35,7 @@ The code, the interface design, and the SOS010 / SO-CALL marks are the intellect
 
 You may:
 
-   a) Use the SOS010 client in everyday life and in an extreme emergency.
+   a) Use the SOS010 client in everyday life and in an extreme emergency. The same interface continues in an emergency: text, voice notes, and video posts to the feed stay available, and a video post is distributed across the network. In an emergency, images are compressed further and traffic is limited so the local network can keep working.
    b) Open a group. The person who opens the group owns that group: members, permissions, content, domain, storage, and the servers they choose.
    c) Invite people into a group you own, and moderate that group with the tools in the interface.
    d) Talk to a person in another group by encrypted chat, voice, and video (SO-CALL), when that person can be reached under their own settings.
