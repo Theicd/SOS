@@ -116,6 +116,8 @@
   }
 
   function shouldUseWorkerCreate() {
+    // הצגת המפתח למשתמש בהרשמה. להחזרת הכספת: App.SHOW_KEY_ON_SIGNUP = false
+    if (App.SHOW_KEY_ON_SIGNUP !== false) return false;
     try {
       if (window.SosNativeShell && typeof window.SosNativeShell.isNativeShell === 'function' && window.SosNativeShell.isNativeShell() === true) {
         return false;
@@ -564,7 +566,25 @@
       btnFinalConnect.disabled = !(confirmChecked && policyChecked && rightsChecked);
     }
 
+    function groupAdmissionMode() {
+      var api = App.GroupControlState;
+      var st = api && api.getVerifiedControlState && api.getVerifiedControlState('israel-network');
+      return st && st.verified ? st.admissionMode : null;
+    }
+    async function waitForAdmissionMode() {
+      if (groupAdmissionMode()) return;
+      var net = App.FirstGroupNetworkAuthority;
+      if (net && net.start) net.start();
+      for (var i = 0; i < 16 && !groupAdmissionMode(); i++) await new Promise(function(r) { setTimeout(r, 250); });
+    }
+    setInterval(function() {
+      var note = document.getElementById('openGroupNote');
+      if (note) note.hidden = groupAdmissionMode() !== 'OPEN';
+    }, 1500);
+
     function requireInviteEnabled() {
+      // open group (signed by the owner): no invite. Unknown state: invite still required
+      if (groupAdmissionMode() === 'OPEN') return false;
       return App.REQUIRE_INVITE_FOR_SIGNUP !== false;
     }
 
@@ -583,8 +603,9 @@
     // מעבר לשלבים
     if (btnStartLogin) btnStartLogin.addEventListener('click', function() { showStep('authStepLogin'); });
     if (btnStartSignup) {
-      btnStartSignup.addEventListener('click', function() {
+      btnStartSignup.addEventListener('click', async function() {
         var inviteCode = prefillInviteFromUrl(true);
+        if (!inviteCode) await waitForAdmissionMode();
         if (inviteCode || requireInviteEnabled()) {
           showStep('authStepInvite');
           if (inviteCode) {
@@ -951,6 +972,7 @@
         if (signupData.workerCreate || !generatedKeyDisplay || !generatedKeyDisplay.value) return;
         try {
           await navigator.clipboard.writeText(generatedKeyDisplay.value);
+          markKeySaved();
           setStatus('keyStatus', 'המפתח הועתק ללוח', false);
         } catch (e) {
           setStatus('keyStatus', 'לא הצלחתי להעתיק', true);
@@ -966,12 +988,39 @@
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'nostr-private-key.txt';
+        a.download = 'SOS-personal-key.txt';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        markKeySaved();
         setStatus('keyStatus', 'הקובץ נשמר', false);
+      });
+    }
+
+    function markKeySaved() {
+      var box = document.getElementById('keyConfirmCheckbox');
+      if (box) box.checked = true;
+      updateFinalConnectState();
+    }
+
+    // שיתוף המפתח: חלון השיתוף של המכשיר (וואטסאפ וכו'). המפתח לא נכנס לכתובת URL
+    var btnShareKey = document.getElementById('btnShareKey');
+    if (btnShareKey) {
+      btnShareKey.addEventListener('click', async function() {
+        if (signupData.workerCreate || !generatedKeyDisplay || !generatedKeyDisplay.value) return;
+        var text = generatedKeyDisplay.value;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: 'המפתח האישי שלי ב-SOS', text: text });
+          } else {
+            await navigator.clipboard.writeText(text);
+            setStatus('keyStatus', 'המפתח הועתק. הדביקו אותו בוואטסאפ, בצ׳אט עם עצמכם', false);
+          }
+          markKeySaved();
+        } catch (e) {
+          if (!e || e.name !== 'AbortError') setStatus('keyStatus', 'השיתוף נכשל, נסו להעתיק', true);
+        }
       });
     }
 

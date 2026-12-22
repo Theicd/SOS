@@ -12,6 +12,7 @@
     SET_GROUP_DISPLAY_NAME: 'SET_GROUP_DISPLAY_NAME',
     SET_GROUP_METADATA: 'SET_GROUP_METADATA',
     SET_INVITE_POLICY: 'SET_INVITE_POLICY',
+    SET_ADMISSION_MODE: 'SET_ADMISSION_MODE',
     GRANT_CAPABILITY: 'GRANT_CAPABILITY',
     REVOKE_CAPABILITY: 'REVOKE_CAPABILITY',
     RESOLVE_CONTROL_CONFLICT: 'RESOLVE_CONTROL_CONFLICT',
@@ -55,6 +56,7 @@
       rootAdminPubkey: state.rootAdminPubkey,
       capabilities: caps,
       invitePolicy: state.invitePolicy,
+      admissionMode: state.admissionMode || 'INVITE_ONLY',
       blockedPubkeys: (state.blockedPubkeys || []).slice(),
       membershipEpoch: state.membershipEpoch,
       groupSettings: Object.assign(
@@ -305,6 +307,12 @@
         if (l) next.groupSettings.logoRef = l;
         else delete next.groupSettings.logoRef;
       }
+    } else if (type === MUTATION.SET_ADMISSION_MODE) {
+      if (!actorIsRoot(actor, base)) throw Object.assign(new Error('UNAUTHORIZED'), { code: 'UNAUTHORIZED' });
+      if (mutation.admissionMode !== 'OPEN' && mutation.admissionMode !== 'INVITE_ONLY') {
+        throw Object.assign(new Error('BAD_ADMISSION_MODE'), { code: 'BAD_ADMISSION_MODE' });
+      }
+      next.admissionMode = mutation.admissionMode;
     } else if (type === MUTATION.SET_INVITE_POLICY) {
       if (!actorHas(actor, 'MANAGE_INVITES', base) && !actorIsRoot(actor, base)) {
         throw Object.assign(new Error('UNAUTHORIZED'), { code: 'UNAUTHORIZED' });
@@ -480,6 +488,7 @@
         if (mutation.logoRef != null) req.logoRef = mutation.logoRef;
       }
       if (op === 'SET_INVITE_POLICY') req.invitePolicy = mutation.invitePolicy;
+      if (op === 'SET_ADMISSION_MODE') req.admissionMode = mutation.admissionMode;
       if (op === 'GRANT_CAPABILITY' || op === 'REVOKE_CAPABILITY') {
         req.targetPubkey = mutation.targetPubkey;
         req.capability = mutation.capability;

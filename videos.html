@@ -2450,10 +2450,10 @@
     <script src="./community-feed-selection.js?pkg=899g4" defer></script>
     <script src="./access-control-v2-local-test.js?v=20260926acv2prod1" defer></script>
     <script src="./access-control.js?v=20260923ac1" defer></script>
-    <script src="./admin-signing-policy.js?pkg=899p4" defer></script>
+    <script src="./admin-signing-policy.js?pkg=899p4&om=1" defer></script>
     <script src="./guest-access-control.js?v=20261014&pkg=899s31" defer></script>
     <script src="./guest-p2p-schema.js?pkg=899g4" defer></script>
-    <script src="./group-control-state.js?pkg=899p4" defer></script>
+    <script src="./group-control-state.js?pkg=899p4&om=1" defer></script>
     <script src="./key-utils.js?v=20261012&pkg=899s15" defer></script>
     <script src="./utils.js?v=20260916sec18" defer></script>
     <script src="./nostr-event-integrity.js?pkg=899" defer></script>
@@ -2559,17 +2559,17 @@
     <script src="./invite-policy.js?pkg=899p4" defer></script>
     <script src="./moderation-policy.js?pkg=899q" defer></script>
     <script src="./membership-state.js?pkg=899g4" defer></script>
-    <script src="./group-control-mutations.js?pkg=899p4" defer></script>
+    <script src="./group-control-mutations.js?pkg=899p4&om=1" defer></script>
     <script src="./member-admin-operations.js?pkg=899p" defer></script>
     <script src="./first-group-admission-client.js?pkg=899p" defer></script>
     <script src="./first-group-network-authority.js?pkg=899p" defer></script>
     <script src="./admin-2fa-client.js?pkg=899p4" defer></script>
     <script src="./admin-pin-lock.js?pkg=899p4" defer></script>
-    <script src="./first-group-admin.js?pkg=899q" defer></script>
+    <script src="./first-group-admin.js?pkg=899q&om=1" defer></script>
     <script src="./admin-settings-ui.js?pkg=899j" defer></script>
     <script src="./member-directory-ui.js?v=20260923ac7" defer></script>
     <script src="./group-reports.js?v=20261204contact1&pkg=899m" defer></script>
-    <script src="./group-admin-product-ui.js?pkg=899q" defer></script>
+    <script src="./group-admin-product-ui.js?pkg=899q&om=1" defer></script>
     <script src="./invite-service.js?pkg=899p" defer></script>
     <script src="./vendor/qrcode-browser.js?v=20260926web1" defer></script>
     <script src="./sos-invite-qr-ui.js?v=20260926web1" defer></script>
@@ -2583,7 +2583,7 @@
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
     <script src="./sos-web-linked-devices.js?v=20261205cleanup1&pkg=899s60" defer></script>
-    <script src="./guest-auth.js?v=20261014&pkg=899s26" defer></script>
+    <script src="./guest-auth.js?v=20261222-keyshare" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./chat-e2ee.js?v=20260929cb1" defer></script>
@@ -3561,6 +3561,7 @@
           <p id="guestAuthModalReason">
             נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה. התחברו כדי לפתוח פרופיל, להיכנס לקבוצה שלכם, ולדבר עם אנשים גם מקבוצות אחרות.
           </p>
+          <p id="openGroupNote" hidden>הקבוצה פתוחה: אפשר לפתוח משתמש חדש בלי הזמנה.</p>
           <div class="guest-auth-actions">
             <button type="button" class="button-primary" id="btnStartSignup">
               <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
@@ -3682,7 +3683,7 @@
           </div>
           <div id="legacyKeyWarning" style="background: rgba(255, 193, 7, 0.15); border: 2px solid #ffc107; border-radius: 10px; padding: 15px; margin-bottom: 20px; text-align: right;">
             <p style="font-size: 14px; color: #ffc107; margin: 0; line-height: 1.6;">
-              ⚠️ <strong>חשוב מאוד!</strong> שמור את המפתח הזה במקום בטוח. <strong>לא ניתן לשחזר אותו!</strong>
+              ⚠️ <strong>חשוב מאוד!</strong> שמור את המפתח הזה במקום בטוח. <strong>לא ניתן לשחזר אותו!</strong> מי שמחזיק בו שולט בחשבון: אל תשלחו אותו לאחרים.
             </p>
           </div>
           <div class="auth-legal-block">
@@ -3706,6 +3707,9 @@
             </button>
             <button type="button" class="button-secondary" id="btnDownloadKey" style="flex: 1; padding: 10px; font-size: 14px;">
               💾 שמור כקובץ
+            </button>
+            <button type="button" class="button-secondary" id="btnShareKey" style="flex: 1; padding: 10px; font-size: 14px;">
+              📤 שתף
             </button>
           </div>
           <div id="workerIdentityDone" hidden style="text-align: right; margin-bottom: 20px;">

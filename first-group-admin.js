@@ -343,6 +343,7 @@
     'UNBLOCK_MEMBER',
     'GRANT_MEMBER_ACTIVE',
     'SET_INVITE_POLICY',
+    'SET_ADMISSION_MODE',
     'CREATE_INVITE',
     'REVOKE_INVITE',
     'SET_ADMISSION_DELEGATE',
@@ -1502,6 +1503,12 @@
       .map((r) => ({ pubkey: r.pubkey, status: r.caps.indexOf('FINALIZE_MEMBERSHIP_ADMISSION') !== -1 ? 'ACTIVE' : 'RETIRED' }));
   }
 
+  async function setAdmissionMode(mode, opts) {
+    const g = await nguard('SET_ADMISSION_MODE', ['MANAGE_INVITES']);
+    if (!g.ok) return g;
+    return mutate({ type: 'SET_ADMISSION_MODE', admissionMode: mode }, opts);
+  }
+
   async function setInvitePolicy(policy, opts) {
     const g = await nguard('SET_INVITE_POLICY', ['MANAGE_INVITES']);
     if (!g.ok) return g;
@@ -2007,6 +2014,7 @@
     revokeAdmissionDelegate,
     admissionDelegates,
     listPendingJoins,
+    setAdmissionMode,
     setInvitePolicy,
     createInvite,
     revokeInvite,

@@ -565,6 +565,7 @@
       description: (s && s.description) || '',
       logoRef: (s && s.logoRef) || '',
       invitePolicy: st && st.verified ? st.invitePolicy : '',
+      admissionMode: st && st.verified ? st.admissionMode : '',
       epoch: st && st.verified ? st.controlEpoch : null,
       root: st && st.verified ? st.rootAdminPubkey : '',
     };
@@ -665,6 +666,7 @@
     GRANT_CAPABILITY: 'הענקת הרשאה',
     REVOKE_CAPABILITY: 'הסרת הרשאה',
     SET_INVITE_POLICY: 'שינוי מדיניות הזמנות',
+    SET_ADMISSION_MODE: 'פתיחה/סגירה של הקבוצה',
     SET_GROUP_METADATA: 'עריכת פרטי הקבוצה',
     BLOCKLIST_CHANGED: 'שינוי רשימת חסימה',
     MEMBER_ACTIVE: 'חבר צורף',
@@ -1481,6 +1483,13 @@
         '</select></div>' +
         '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-policy" data-mutation="1">שמירת הגדרות</button></div>';
     }
+    if (info.root && info.root === String(App.publicKey || '').toLowerCase()) {
+      html +=
+        '<div class="gap-row"><label for="sosGapAdmissionMode">הצטרפות לקבוצה</label><select id="sosGapAdmissionMode">' +
+        '<option value="INVITE_ONLY">קבוצה סגורה (רק עם הזמנה)</option>' +
+        '<option value="OPEN"' + (info.admissionMode === 'OPEN' ? ' selected' : '') + '>קבוצה פתוחה (כל אחד יכול להירשם)</option></select></div>' +
+        '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-admission" data-mutation="1">שמירה</button></div>';
+    }
     if (canActivateControl()) {
       html +=
         '<h3>הפעלת מערכת הניהול</h3>' +
@@ -2098,6 +2107,10 @@
       inviteLifecycle = null;
       renderTab('invites');
       return res;
+    }
+    if (act === 'save-admission') {
+      const v = (document.getElementById('sosGapAdmissionMode') || {}).value;
+      return run('שמירת מצב הקבוצה', () => f.setAdmissionMode(v));
     }
     if (act === 'save-policy') {
       const v = (document.getElementById('sosGapPolicy') || {}).value;

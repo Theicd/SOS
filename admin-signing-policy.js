@@ -50,6 +50,7 @@
     SET_GROUP_DISPLAY_NAME: 'SET_GROUP_DISPLAY_NAME',
     SET_GROUP_METADATA: 'SET_GROUP_METADATA',
     SET_INVITE_POLICY: 'SET_INVITE_POLICY',
+    SET_ADMISSION_MODE: 'SET_ADMISSION_MODE',
     GRANT_CAPABILITY: 'GRANT_CAPABILITY',
     REVOKE_CAPABILITY: 'REVOKE_CAPABILITY',
     ADD_MEMBER_TO_BLOCKLIST: 'ADD_MEMBER_TO_BLOCKLIST',
@@ -69,6 +70,7 @@
     ADMIN_OP.SET_GROUP_DISPLAY_NAME,
     ADMIN_OP.SET_GROUP_METADATA,
     ADMIN_OP.SET_INVITE_POLICY,
+    ADMIN_OP.SET_ADMISSION_MODE,
     ADMIN_OP.GRANT_CAPABILITY,
     ADMIN_OP.REVOKE_CAPABILITY,
     ADMIN_OP.ADD_MEMBER_TO_BLOCKLIST,
@@ -195,6 +197,7 @@
       rootAdminPubkey: state.rootAdminPubkey,
       capabilities: caps,
       invitePolicy: state.invitePolicy,
+      admissionMode: state.admissionMode || 'INVITE_ONLY',
       blockedPubkeys: (state.blockedPubkeys || []).slice(),
       membershipEpoch: state.membershipEpoch,
       groupSettings,
@@ -352,6 +355,10 @@
         if (logoRef) next.groupSettings.logoRef = logoRef;
         else delete next.groupSettings.logoRef;
       }
+    } else if (operation === ADMIN_OP.SET_ADMISSION_MODE) {
+      if (actor !== baseRecord.rootAdminPubkey) fail('UNAUTHORIZED');
+      if (p.admissionMode !== 'OPEN' && p.admissionMode !== 'INVITE_ONLY') fail('BAD_ADMISSION_MODE');
+      next.admissionMode = p.admissionMode;
     } else if (operation === ADMIN_OP.SET_INVITE_POLICY) {
       if (!actorHas(actor, 'MANAGE_INVITES', baseRecord)) fail('UNAUTHORIZED');
       if (INVITE_POLICIES.indexOf(p.invitePolicy) === -1) fail('BAD_INVITE_POLICY');
@@ -582,6 +589,7 @@
       SET_GROUP_DISPLAY_NAME: ADMIN_OP.SET_GROUP_DISPLAY_NAME,
       SET_GROUP_METADATA: ADMIN_OP.SET_GROUP_METADATA,
       SET_INVITE_POLICY: ADMIN_OP.SET_INVITE_POLICY,
+      SET_ADMISSION_MODE: ADMIN_OP.SET_ADMISSION_MODE,
       GRANT_CAPABILITY: ADMIN_OP.GRANT_CAPABILITY,
       REVOKE_CAPABILITY: ADMIN_OP.REVOKE_CAPABILITY,
       ADD_TO_BLOCKLIST: ADMIN_OP.ADD_MEMBER_TO_BLOCKLIST,
