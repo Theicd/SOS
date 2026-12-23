@@ -885,26 +885,35 @@
   }
 
   // approved = owner, anyone with an admin capability, or an ACTIVE member.
-  // While the signed group state is not loaded yet, nothing is blocked or hidden.
+  // Fails closed: while the signed group state is not verified, only the group's own admin key counts as approved.
   function isApproved(pubkey, controlState) {
     const pk = normalizePubkey(pubkey);
+    if (!pk) return false;
+    if ((App.adminSourceKeys || []).some((k) => normalizePubkey(k) === pk)) return true;
     const state = controlState || getVerifiedControlOrNull();
-    if (!state || !pk) return true;
+    if (!state) return false;
     if (pk === normalizePubkey(state.rootAdminPubkey)) return true;
-    if (state.capabilities && state.capabilities[pk]) return true;
+    const caps = state.capabilities && state.capabilities[pk];
+    if (Array.isArray(caps) && caps.length) return true;
     return getMemberState(pk) === STATUS.ACTIVE;
   }
 
+  const APPROVAL_ACTIONS = Object.freeze(['post_create', 'comment_reply', 'group_media_publish']);
+
   function canPerformMemberAction(pubkey, action) {
-    if (!isV2()) return { ok: true, code: 'LEGACY_V2_OFF' };
     const pk = normalizePubkey(pubkey);
+    if (App.REQUIRE_ADMIN_APPROVAL && APPROVAL_ACTIONS.indexOf(action) !== -1) {
+      if (!pk) return { ok: false, code: 'NO_PRINCIPAL' };
+      if (!isApproved(pk)) {
+        if (!isV2() || !getVerifiedControlOrNull()) return { ok: false, code: 'APPROVAL_UNVERIFIED' };
+        const st = getMemberState(pk);
+        return { ok: false, code: st === STATUS.BLOCKED || st === STATUS.REMOVED ? st : 'PENDING_APPROVAL' };
+      }
+    }
+    if (!isV2()) return { ok: true, code: 'LEGACY_V2_OFF' };
     if (!pk) return { ok: false, code: 'NO_PRINCIPAL' };
     if (NON_MEMBERSHIP_GATED_ACTIONS.indexOf(action) !== -1) {
       return { ok: true, code: 'NOT_GATED' };
-    }
-    if (App.REQUIRE_ADMIN_APPROVAL && ['post_create', 'comment_reply', 'group_media_publish'].indexOf(action) !== -1
-      && !isApproved(pk)) {
-      return { ok: false, code: 'PENDING_APPROVAL' };
     }
     if (MEMBERSHIP_GATED_ACTIONS.indexOf(action) === -1) {
       return { ok: true, code: 'UNLISTED_ALLOW' };

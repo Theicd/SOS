@@ -338,18 +338,18 @@
       .sort((a, b) => b.created_at - a.created_at);
   }
 
-  function isSuppressedByHostGroup(pubkey) {
+  function isSuppressedByHostGroup(pubkey, createdAt) {
     try {
       const host = window.parent && window.parent !== window ? window.parent : null;
       const MP = host && host.NostrApp && host.NostrApp.ModerationPolicy;
-      return !!(MP && typeof MP.isAuthorSuppressed === 'function' && pubkey && MP.isAuthorSuppressed(pubkey));
+      return !!(MP && typeof MP.isAuthorSuppressed === 'function' && pubkey && MP.isAuthorSuppressed(pubkey, null, createdAt));
     } catch (_) {
       return false;
     }
   }
 
   function renderTimeline(posts, replies) {
-    const notSuppressed = (event) => !isSuppressedByHostGroup(event && event.pubkey);
+    const notSuppressed = (event) => !isSuppressedByHostGroup(event && event.pubkey, event && event.created_at);
     const sortedPosts = sortEvents((posts || []).filter(notSuppressed));
     const sortedReplies = sortEvents((replies || []).filter(notSuppressed));
 

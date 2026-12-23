@@ -244,18 +244,28 @@
    */
   const BLOCK_CONTENT_ENFORCEMENT_MODEL = 'pubkey_suppression_from_current_verified_blocklist';
 
+  /** True once the signed group state is verified, i.e. a "not approved" answer is final and not just "not loaded". */
+  function approvalKnown() {
+    return isV2() && !!getVerifiedControlOrNull();
+  }
+
+  /** New content of an author who is not (or cannot be confirmed as) approved. Content from before the rule stays visible. */
+  function isUnapproved(author, state, createdAt) {
+    if (!App.REQUIRE_ADMIN_APPROVAL || Number(createdAt) < App.APPROVAL_SINCE) return false;
+    const MS = App.MembershipState || window.SosMembershipState;
+    return !(MS && typeof MS.isApproved === 'function' && MS.isApproved(author, state));
+  }
+
   function isAuthorSuppressed(authorPubkey, controlState, createdAt) {
-    if (!isV2()) return false;
     const author = normalizePubkey(authorPubkey);
     if (!author) return false;
+    if (isUnapproved(author, controlState || (isV2() ? getVerifiedControlOrNull() : null), createdAt)) return true;
+    if (!isV2()) return false;
     const state = controlState || getVerifiedControlOrNull();
     if (!state) return false;
     if (isRootAdmin(author, state)) return false;
     if (Array.isArray(state.blockedPubkeys) && state.blockedPubkeys.indexOf(author) !== -1) return true;
     const MS = App.MembershipState || window.SosMembershipState;
-    // hide new content from authors the admin has not approved yet
-    if (App.REQUIRE_ADMIN_APPROVAL && createdAt >= App.APPROVAL_SINCE
-      && MS && typeof MS.isApproved === 'function' && !MS.isApproved(author, state)) return true;
     if (MS && typeof MS.getMemberState === 'function') {
       try {
         return MS.getMemberState(author) === 'BLOCKED';
@@ -430,6 +440,7 @@
     BLOCK_CONTENT_ENFORCEMENT_MODEL,
     isV2,
     isAuthorSuppressed,
+    approvalKnown,
     canAuthorDelete,
     canModerateContent,
     canViewerRemoveContent,

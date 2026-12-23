@@ -181,6 +181,19 @@
     return true;
   }
 
+  const LOCAL_ATTESTATIONS_KEY = 'sos_group_attestations_v1_' + GROUP_ID;
+  const MAX_LOCAL_ATTESTATIONS = 500;
+  let localAttestationsLoaded = false;
+  /** Untrusted input like any relay event: the protocol store verifies every co-signature. */
+  function loadLocalAttestations() {
+    if (localAttestationsLoaded) return;
+    localAttestationsLoaded = true;
+    try {
+      const rows = JSON.parse(window.localStorage.getItem(LOCAL_ATTESTATIONS_KEY) || '[]');
+      if (Array.isArray(rows)) rows.slice(0, MAX_LOCAL_ATTESTATIONS).forEach(keepAttestation);
+    } catch (_e) {}
+  }
+
   function localControlEvents() {
     try {
       const raw = window.localStorage.getItem('sos_group_control_v1_' + GROUP_ID);
@@ -240,6 +253,7 @@
     if (!isV2()) return { ok: false, code: 'V2_OFF' };
     const t0 = Date.now();
     if (!state.everSynced) state.status = 'LOADING';
+    loadLocalAttestations();
     let res = await fetchFromRelays(authorityFilters());
     if (res.relaysOk === 0 && res.codes.some((c) => /^(TIMEOUT|CLOSED|SUBSCRIBE_FAILED|CONNECT_FAILED)/.test(String(c)))) {
       // Dead relays were evicted above; one fresh attempt covers sockets lost in a network drop. Still fails closed.
@@ -275,7 +289,44 @@
     if (applied.changed || first) notify('network');
     if (started) startLive();
     pushControlToAdmission();
+    republishMissing(res.events);
     return { ok: true, code: 'SYNCED', controlEpoch: applied.controlEpoch, relaysOk: res.relaysOk, latencyMs: state.lastLatencyMs };
+  }
+
+  /**
+   * Public relays may drop old events, and then new visitors cannot verify the group at all. The main admin's device
+   * holds the full signed set, so it re-sends (each event once per session) what no relay returned: already signed, unchanged.
+   */
+  const resent = new Set();
+  function republishMissing(fetched) {
+    const f = App.FirstGroupAdmin || window.SosFirstGroupAdmin;
+    const m = MS();
+    if (App.guestMode === true || !f || !m || !f.isConfiguredRoot(App.publicKey) || !App.pool) return;
+    const onRelays = new Set((fetched || []).map((ev) => ev.id));
+    const mine = new Map();
+    const A = App.Admin2faProtocol;
+    localControlEvents()
+      .concat(m.exportMembershipEvents(GROUP_ID) || [])
+      .forEach((ev) => {
+        if (!ev || !ev.id) return;
+        mine.set(ev.id, ev);
+        if (A && typeof A.attestationsFor === 'function') A.attestationsFor(ev.id).forEach((a) => mine.set(a.id, a));
+      });
+    try {
+      // The co-signatures are needed to verify the group and are kept nowhere else on this device.
+      const atts = Array.from(mine.values()).filter((ev) => ev.kind === KIND_ATTESTATION).slice(-MAX_LOCAL_ATTESTATIONS);
+      window.localStorage.setItem(LOCAL_ATTESTATIONS_KEY, JSON.stringify(atts));
+    } catch (_e) {}
+    const missing = Array.from(mine.values()).filter((ev) => !onRelays.has(ev.id) && !resent.has(ev.id)).slice(0, 300);
+    if (!missing.length) return;
+    console.log('[GROUP] re-sending group state missing from relays', { count: missing.length });
+    missing.forEach((ev) => {
+      resent.add(ev.id);
+      try {
+        const r = App.pool.publish(relayList(), ev);
+        (Array.isArray(r) ? r : [r]).forEach((p) => Promise.resolve(p).catch(() => {}));
+      } catch (_e) {}
+    });
   }
 
   /** Concurrent callers share one fetch; every call after it finishes fetches again. */

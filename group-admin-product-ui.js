@@ -453,12 +453,13 @@
       }
       el.textContent = text;
       clearTimeout(notice.timer);
-      notice.timer = setTimeout(() => el.remove(), 5000);
+      notice.timer = setTimeout(() => el.remove(), 9000);
     } catch (_e) {}
   }
 
   function errText(res) {
     const code = (res && res.code) || 'ERROR';
+    if (code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' && App.Admin2faClient) return App.Admin2faClient.unavailableText() + '. שום שינוי לא נשמר.';
     return ERROR_TEXT[code] || 'הפעולה נכשלה (' + code + ')';
   }
 
@@ -2061,7 +2062,7 @@
     const who = actor();
     const u = await adminSession();
     if (!u.ok && u.code === 'ADMIN_2FA_SERVICE_UNAVAILABLE') {
-      notice(ERROR_TEXT.ADMIN_2FA_SERVICE_UNAVAILABLE);
+      notice(errText({ code: 'ADMIN_2FA_SERVICE_UNAVAILABLE' }));
       return { ok: false, code: u.code };
     }
     if (!u.ok || actor() !== who || !canSeeGroupControl()) return { ok: false, code: u.ok ? 'UNAUTHORIZED' : 'ADMIN_PIN_REQUIRED' };
@@ -2081,7 +2082,7 @@
     const who = actor();
     const u = await adminSession();
     if (!u.ok && u.code === 'ADMIN_2FA_SERVICE_UNAVAILABLE') {
-      notice(ERROR_TEXT.ADMIN_2FA_SERVICE_UNAVAILABLE);
+      notice(errText({ code: 'ADMIN_2FA_SERVICE_UNAVAILABLE' }));
       return { ok: false, code: u.code };
     }
     if (!u.ok || actor() !== who || !canSeeReportsEntry()) return { ok: false, code: u.ok ? 'UNAUTHORIZED' : 'ADMIN_PIN_REQUIRED' };

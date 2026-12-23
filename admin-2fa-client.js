@@ -37,6 +37,17 @@
   });
 
   const SERVICE_UNAVAILABLE_TEXT = 'שירות אימות המנהל אינו זמין כרגע';
+  /** Why the service did not answer the last time, for the message the admin sees. */
+  let lastServiceError = '';
+  function unavailableText() {
+    const why =
+      lastServiceError === 'TIMEOUT' ? 'השירות לא ענה בזמן'
+      : lastServiceError === 'NETWORK' ? 'אין חיבור לשירות'
+      : lastServiceError === 'STALE_AUTH' ? 'השעון במחשב לא מדויק'
+      : '';
+    if (lastServiceError && !why) return 'שירות קוד המנהל דחה את הבקשה (' + lastServiceError + ')';
+    return SERVICE_UNAVAILABLE_TEXT + (why ? ' (' + why + ')' : '');
+  }
 
   let session = null;
 
@@ -187,7 +198,23 @@
     return p.isEnforced() === true || (configured() && !!p.activeSignerPubkey());
   }
 
+  /** Read-only steps before the PIN window: a lost answer may be asked again (with a new signature). */
+  const RETRYABLE = ['session', 'params'];
+  const SLOW_TIMEOUT_MS = 20000;
+
   async function call(action, params) {
+    let res = await callOnce(action, params, RETRYABLE.indexOf(action) !== -1 ? undefined : SLOW_TIMEOUT_MS);
+    if (res.result === 'TEMPORARILY_UNAVAILABLE' && res.code !== 'NOT_CONFIGURED' && RETRYABLE.indexOf(action) !== -1) {
+      console.warn('[ADMIN-PIN] no answer, trying again', { action, code: res.code });
+      res = await callOnce(action, params, SLOW_TIMEOUT_MS);
+    }
+    const good = ['OK', 'COSIGNED', 'STEP_UP_REQUIRED', 'LOCKED'].indexOf(res.result) !== -1 || res.code === 'WRONG_PIN';
+    lastServiceError = good ? '' : String(res.code || res.result || 'UNKNOWN');
+    if (!good) console.warn('[ADMIN-PIN] request failed', { action, result: res.result, code: res.code, detail: res.detail });
+    return res;
+  }
+
+  async function callOnce(action, params, timeoutMs) {
     if (!configured()) return { result: 'TEMPORARILY_UNAVAILABLE', code: 'NOT_CONFIGURED' };
     const me = actor();
     const S = Signer();
@@ -198,14 +225,14 @@
       auth = await Promise.resolve(
         S.signAdmin2faAuth({ action, payloadHash: await sha256Hex(body), groupId: GROUP_ID, nonce: randomHex(16) })
       );
-    } catch (_e) {
-      return { result: 'UNAUTHORIZED', code: 'SIGN_FAILED' };
+    } catch (e) {
+      return { result: 'UNAUTHORIZED', code: 'SIGN_FAILED', detail: (e && (e.code || e.message)) || '' };
     }
     if (!auth || normalizePubkey(auth.pubkey) !== me) return { result: 'UNAUTHORIZED', code: 'IDENTITY_MISMATCH' };
-    const res = await Adm().post('/v1/admin-pin/' + action, { groupId: GROUP_ID, auth, params: body });
+    const res = await Adm().post('/v1/admin-pin/' + action, { groupId: GROUP_ID, auth, params: body }, timeoutMs);
     // The account may have changed while the request was in flight.
     if (actor() !== me) return { result: 'UNAUTHORIZED', code: 'IDENTITY_CHANGED' };
-    return res;
+    return res || { result: 'TEMPORARILY_UNAVAILABLE', code: 'EMPTY' };
   }
 
   function mapFailure(r) {
@@ -448,7 +475,7 @@
   }
 
   function message(code) {
-    return code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' ? SERVICE_UNAVAILABLE_TEXT : '';
+    return code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' ? unavailableText() : '';
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -474,6 +501,7 @@
     ADMIN_SESSION_TTL_MINUTES,
     PBKDF2_ITERATIONS: MIN_ITERATIONS,
     SERVICE_UNAVAILABLE_TEXT,
+    unavailableText,
     SERVER_PIN_AUTHORITATIVE: true,
     LOCAL_UI_PIN_ONLY: false,
     ADMIN_STATE_SERVER_DERIVED: true,

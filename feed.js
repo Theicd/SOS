@@ -2648,6 +2648,7 @@
   function purgeSuppressedAuthors() {
     const MP = moderationPolicy();
     if (!MP || typeof MP.isAuthorSuppressed !== 'function') return 0;
+    if (typeof MP.approvalKnown === 'function' && !MP.approvalKnown()) return 0; // not loaded yet: display filters hide, nothing is dropped
     const ids = new Set();
     const check = (ev) => {
       if (ev && ev.id && isAuthorSuppressed(ev.pubkey, ev.created_at)) ids.add(ev.id);
@@ -2715,6 +2716,12 @@
   window.addEventListener('sos-first-group-state-changed', () => {
     try {
       purgeSuppressedAuthors();
+    } catch (_) {}
+    try {
+      App.commentsByParent.forEach((_map, parentId) => {
+        updateCommentsForParent(parentId);
+        if (typeof App.refreshVideoComments === 'function') App.refreshVideoComments(parentId);
+      });
     } catch (_) {}
     try {
       syncModerationControls();
@@ -3291,7 +3298,8 @@
     if (App.deletedEventIds instanceof Set && event.id && App.deletedEventIds.has(event.id)) {
       return;
     }
-    if (isAuthorSuppressed(event.pubkey, event.created_at)) {
+    const hiddenAuthor = isAuthorSuppressed(event.pubkey, event.created_at);
+    if (hiddenAuthor && moderationPolicy()?.approvalKnown?.()) {
       return;
     }
     if (!App.commentsByParent.has(parentId)) {
@@ -3314,7 +3322,7 @@
     if (typeof App.refreshVideoComments === 'function') {
       try { App.refreshVideoComments(parentId); } catch (_) {}
     }
-    handleNotificationForComment(event, parentId);
+    if (!hiddenAuthor) handleNotificationForComment(event, parentId);
     retryModerationForTarget(event.id);
   }
 
@@ -4181,9 +4189,9 @@
     if (!parentId || !content || !App.publicKey || !App.SosCryptoSigner?.hasIdentityKey() || !App.pool) {
       throw new Error('Missing required context for posting comment');
     }
-    const commentDenied = memberActionDenied('comment_reply');
-    if (commentDenied) {
-      throw new Error(commentDenied === 'PENDING_APPROVAL' ? 'החשבון ממתין לאישור מנהל' : 'אין הרשאה להגיב בקבוצה (' + commentDenied + ')');
+    const commentGate = await App.ApprovalGate.ensure('comment_reply');
+    if (!commentGate.ok) {
+      throw new Error(App.ApprovalGate.message(commentGate.code));
     }
 
     const now = Math.floor(Date.now() / 1000);
@@ -4776,15 +4784,11 @@ async function loadFeed() {
       return;
     }
 
-    const MS = App.MembershipState || window.SosMembershipState;
-    if (MS && typeof MS.isV2 === 'function' && MS.isV2()) {
-      if (typeof MS.ensureCache === 'function') MS.ensureCache();
-      const gated = MS.canPerformMemberAction(App.publicKey, 'post_create');
-      if (!gated.ok) {
-        console.warn('Post denied by membership policy', gated.code);
-        App.setComposeStatus?.('אין הרשאת חברות לפרסום', 'error');
-        return;
-      }
+    const gated = await App.ApprovalGate.ensure('post_create');
+    if (!gated.ok) {
+      console.warn('Post denied by membership policy', gated.code);
+      App.setComposeStatus?.(App.ApprovalGate.message(gated.code), 'error');
+      return;
     }
 
     // קריטי: דחיסת וידאו לפני בניית payload גם אם הפרסום הגיע מ-feed | HYPER CORE TECH
@@ -5667,7 +5671,7 @@ async function loadFeed() {
   };
 
   function notifyModerationFailure(code) {
-    const text = MODERATION_FAILURE_TEXT[code] || 'המחיקה לא נשמרה ברשת ולכן התוכן לא נמחק. נסו שוב';
+    const text = (code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' && App.Admin2faClient ? App.Admin2faClient.unavailableText() + '. התוכן לא נמחק' : MODERATION_FAILURE_TEXT[code]) || 'המחיקה לא נשמרה ברשת ולכן התוכן לא נמחק. נסו שוב';
     try {
       if (typeof App.showToast === 'function') App.showToast(text);
       else window.alert(text);

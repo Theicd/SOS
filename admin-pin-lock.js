@@ -253,6 +253,18 @@
     return dialogPromise;
   }
 
+  /** The PIN window opens only after the service answers; until then the admin sees that something is happening. */
+  function showWaiting() {
+    const el = document.createElement('div');
+    el.id = 'sosAdminPinWaiting';
+    el.setAttribute('role', 'status');
+    el.textContent = 'מתחבר לשירות קוד המנהל…';
+    el.style.cssText =
+      'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:12600;background:#1b2436;color:#fff;padding:10px 16px;border-radius:10px;direction:rtl;font:15px system-ui;';
+    document.body.appendChild(el);
+    return el;
+  }
+
   /** Resolves { ok:true } once the server reports an active admin session (setup or entry), { ok:false } otherwise. */
   function requestUnlock() {
     if (isUnlocked()) return Promise.resolve({ ok: true, code: 'ALREADY_UNLOCKED' });
@@ -260,7 +272,11 @@
     const c = C();
     if (!c) return Promise.resolve(unavailable());
     return single(async () => {
-      const st = await c.state().catch(() => ({ state: c.STATE.SERVICE_UNAVAILABLE }));
+      const waiting = showWaiting();
+      const st = await c
+        .state()
+        .catch(() => ({ state: c.STATE.SERVICE_UNAVAILABLE }))
+        .finally(() => waiting.remove());
       if (st.state === c.STATE.ADMIN_SESSION_ACTIVE) return { ok: true, code: 'ALREADY_UNLOCKED' };
       if (st.state === c.STATE.NO_IDENTITY) return fail('NO_IDENTITY');
       if (st.state === c.STATE.NOT_ADMIN) return fail('UNAUTHORIZED');

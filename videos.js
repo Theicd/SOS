@@ -2970,19 +2970,35 @@ try {
   _app.purgeDeletedVideo = purgeDeletedVideo;
 } catch (_) {}
 
-function isVideoAuthorSuppressed(video) {
-  const MP = window.NostrApp?.ModerationPolicy || window.SosModerationPolicy;
-  return !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, getVideoCreatedAt(video)));
+const hiddenVideoIds = new Set();
+
+function videoModerationPolicy() {
+  return window.NostrApp?.ModerationPolicy || window.SosModerationPolicy;
 }
 
+function isVideoAuthorSuppressed(video) {
+  const MP = videoModerationPolicy();
+  const hidden = !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, getVideoCreatedAt(video)));
+  if (hidden && video.id) hiddenVideoIds.add(video.id);
+  return hidden;
+}
+
+/** The answer is final (group state verified), so the item may be dropped and not only hidden. */
+function isVideoDefinitelySuppressed(video) {
+  return isVideoAuthorSuppressed(video) && videoModerationPolicy()?.approvalKnown?.() === true;
+}
+
+/** Suppressed cards leave the screen but stay in state, so an approval brings them back without a reload. */
 function purgeSuppressedVideoAuthors() {
-  const lists = [state.videos, state.ownPostsVideos, state.liveTvVideos];
-  const ids = new Set();
-  lists.forEach((list) => {
-    if (Array.isArray(list)) list.forEach((v) => { if (isVideoAuthorSuppressed(v)) ids.add(v.id); });
+  if (videoModerationPolicy()?.approvalKnown?.() !== true) return;
+  [state.videos, state.ownPostsVideos, state.liveTvVideos].forEach((list) => {
+    if (Array.isArray(list)) list.forEach((v) => { if (v?.id && isVideoAuthorSuppressed(v)) removeVideoCard(v.id); });
   });
-  ids.forEach((id) => purgeDeletedVideo(id));
-  if (ids.size) saveFeedCache(state.videos);
+  const released = getDisplayVideos().filter((v) => hiddenVideoIds.has(v.id));
+  released.forEach((v) => hiddenVideoIds.delete(v.id));
+  if (!released.length) return;
+  if (!selectors.stream?.querySelector('.videos-feed__card')) renderVideos();
+  else released.slice(0, 20).forEach((v) => prependNewFeedCardQuietly(v));
 }
 
 window.addEventListener('sos-first-group-state-changed', () => {
@@ -3312,7 +3328,7 @@ function upsertVideoInState(video, options = {}) {
     try { console.log('[DELETE-LIFECYCLE] FILTER_BLOCK', { id: video.id, source: 'upsertVideoInState' }); } catch (_) {}
     return;
   }
-  if (isVideoAuthorSuppressed(video)) return;
+  if (isVideoDefinitelySuppressed(video)) return;
   if (isMediaUnavailable(video)) {
     console.log('[videos] skip unavailable media post', { id: video.id });
     return;
@@ -6543,6 +6559,8 @@ function openCommentsPanel(eventId) {
       await loadCommentsForPost(eventId);
     } catch (err) {
       console.error('[videos] Failed to send comment:', err);
+      if (typeof app.showToast === 'function') app.showToast(err.message);
+      else window.alert(err.message);
     }
   };
 
@@ -9616,7 +9634,7 @@ function maybeInsertLiveVideoPost(event, subState, app) {
   if (typeof app?.strictVerifyNostrEvent === 'function' && !app.strictVerifyNostrEvent(event)) return false;
   const video = parseEventToVideoItem(event, app);
   if (!video || !isGeneralFeedVideo(video)) return false;
-  if (isVideoAuthorSuppressed(video) || isMediaUnavailable(video)) return false;
+  if (isVideoDefinitelySuppressed(video) || isMediaUnavailable(video)) return false;
   console.log('[videos] live post accepted', { id: event.id.slice(0, 8) });
   upsertVideoInState(video);
   if (typeof app?.fetchProfile === 'function' && event.pubkey) {
@@ -11878,6 +11896,7 @@ function openChessGame() {
 
 async function announceChessMatch() {
   const App = window.NostrApp || {};
+  if (App.ApprovalGate && !App.ApprovalGate.check('post_create').ok) return;
   const relays = Array.isArray(App.relayUrls) ? App.relayUrls.filter(Boolean) : [];
   if (!App.pool || !App.publicKey || !App.privateKey || typeof App.finalizeEvent !== 'function' || !relays.length) return;
   try {
@@ -11905,6 +11924,7 @@ async function announceChessMatch() {
 
 async function announceKartRace() {
   const App = window.NostrApp || {};
+  if (App.ApprovalGate && !App.ApprovalGate.check('post_create').ok) return;
   const relays = Array.isArray(App.relayUrls) ? App.relayUrls.filter(Boolean) : [];
   if (!App.pool || !App.publicKey || !App.privateKey || typeof App.finalizeEvent !== 'function' || !relays.length) return;
   try {

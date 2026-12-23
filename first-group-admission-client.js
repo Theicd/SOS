@@ -78,11 +78,17 @@
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function post(path, body) {
+  async function post(path, body, timeoutMs) {
     const url = baseUrl();
     if (!url) return { result: 'TEMPORARILY_UNAVAILABLE', code: 'NOT_CONFIGURED' };
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS) : null;
+    let timedOut = false;
+    const timer = ctl
+      ? setTimeout(() => {
+          timedOut = true;
+          ctl.abort();
+        }, timeoutMs || REQUEST_TIMEOUT_MS)
+      : null;
     try {
       const res = await fetch(url + path, {
         method: 'POST',
@@ -93,10 +99,10 @@
         signal: ctl ? ctl.signal : undefined,
       });
       const data = await res.json().catch(() => null);
-      if (!data || typeof data.result !== 'string') return { result: 'TEMPORARILY_UNAVAILABLE', code: 'BAD_RESPONSE' };
+      if (!data || typeof data.result !== 'string') return { result: 'TEMPORARILY_UNAVAILABLE', code: 'HTTP_' + res.status };
       return data;
     } catch (_e) {
-      return { result: 'TEMPORARILY_UNAVAILABLE', code: 'NETWORK' };
+      return { result: 'TEMPORARILY_UNAVAILABLE', code: timedOut ? 'TIMEOUT' : 'NETWORK' };
     } finally {
       if (timer) clearTimeout(timer);
     }

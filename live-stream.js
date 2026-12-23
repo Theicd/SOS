@@ -468,6 +468,8 @@
 
   // התחלת שידור – המשדר (תומך ב־title / stream קיים / יחס 9:16) | HYPER CORE TECH
   async function startBroadcast(opts){
+    const gate = App.ApprovalGate ? await App.ApprovalGate.ensure('group_media_publish') : { ok: true };
+    if (!gate.ok) throw new Error(App.ApprovalGate.message(gate.code));
     const options = (opts && typeof opts === 'object') ? opts : { slug: opts };
     const slug = options.slug || 'live';
     const title = String(options.title || '').trim() || 'שידור חי';
