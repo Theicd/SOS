@@ -2639,9 +2639,9 @@
     return App.ModerationPolicy || window.SosModerationPolicy || null;
   }
 
-  function isAuthorSuppressed(pubkey) {
+  function isAuthorSuppressed(pubkey, createdAt) {
     const MP = moderationPolicy();
-    return !!(MP && typeof MP.isAuthorSuppressed === 'function' && pubkey && MP.isAuthorSuppressed(pubkey));
+    return !!(MP && typeof MP.isAuthorSuppressed === 'function' && pubkey && MP.isAuthorSuppressed(pubkey, null, createdAt));
   }
 
   /** Blocked authors: drop their posts/comments from state and DOM (no tombstone, so unblock can restore). */
@@ -2650,7 +2650,7 @@
     if (!MP || typeof MP.isAuthorSuppressed !== 'function') return 0;
     const ids = new Set();
     const check = (ev) => {
-      if (ev && ev.id && isAuthorSuppressed(ev.pubkey)) ids.add(ev.id);
+      if (ev && ev.id && isAuthorSuppressed(ev.pubkey, ev.created_at)) ids.add(ev.id);
     };
     if (App.postsById instanceof Map) App.postsById.forEach(check);
     if (App.commentsByParent instanceof Map) App.commentsByParent.forEach((m) => m instanceof Map && m.forEach(check));
@@ -3291,7 +3291,7 @@
     if (App.deletedEventIds instanceof Set && event.id && App.deletedEventIds.has(event.id)) {
       return;
     }
-    if (isAuthorSuppressed(event.pubkey)) {
+    if (isAuthorSuppressed(event.pubkey, event.created_at)) {
       return;
     }
     if (!App.commentsByParent.has(parentId)) {
@@ -3325,7 +3325,7 @@
     const comments = Array.from(commentMap.values()).filter((c) => {
       if (!c?.id) return false;
       if (deleted && deleted.has(c.id)) return false;
-      if (isAuthorSuppressed(c.pubkey)) return false;
+      if (isAuthorSuppressed(c.pubkey, c.created_at)) return false;
       if (typeof c.content === 'string' && c.content.indexOf('enc.feed.v1.') === 0) return false;
       return true;
     });
@@ -3394,7 +3394,7 @@
           ? `data-profile-link="${normalizedCommenter}" data-profile-name="${attrName}" data-profile-bio="${attrBio}" data-profile-picture="${attrPicture}"`
           : '';
         const commenterAvatarHtml = commenterProfile.picture
-          ? `<div class="feed-comment__avatar" ${profileDataset}><img src="${commenterProfile.picture}" alt="${commenterName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${commenterProfile.initials}'; }"></div>`
+          ? `<div class="feed-comment__avatar" ${profileDataset}><img src="${App.escapeHtml(String(commenterProfile.picture))}" alt="${commenterName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${commenterProfile.initials}'; }"></div>`
           : `<div class="feed-comment__avatar" ${profileDataset}>${commenterProfile.initials}</div>`;
         const safeContent = App.escapeHtml(comment.content || '').replace(/\n/g, '<br>');
         const timestamp = comment.created_at ? formatTimestamp(comment.created_at) : '';
@@ -3690,7 +3690,7 @@
         }
         return false;
       }
-      if (isAuthorSuppressed(event.pubkey)) return false;
+      if (isAuthorSuppressed(event.pubkey, event.created_at)) return false;
       return true;
     });
 
@@ -3973,12 +3973,12 @@
       const viewerName = viewerProfile.name || 'אני';
       const viewerInitials = typeof App.getInitials === 'function' ? App.getInitials(viewerName) : viewerName.slice(0, 2).toUpperCase();
       const viewerAvatar = viewerProfile.picture
-        ? `<img src="${viewerProfile.picture}" alt="${App.escapeHtml(viewerName)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.innerHTML='<span>${App.escapeHtml(viewerInitials)}</span>'; }">`
+        ? `<img src="${App.escapeHtml(String(viewerProfile.picture))}" alt="${App.escapeHtml(viewerName)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.innerHTML='<span>${App.escapeHtml(viewerInitials)}</span>'; }">`
         : `<span>${App.escapeHtml(viewerInitials)}</span>`;
 
       const clickOpen = `onclick="if(window.openProfileByPubkey){ window.openProfileByPubkey('${targetPubkey}'); }"`;
       const avatar = profileData.picture
-        ? `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}><img src="${profileData.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${profileData.initials}'; }"></button>`
+        ? `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}><img src="${App.escapeHtml(String(profileData.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${profileData.initials}'; }"></button>`
         : `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}>${profileData.initials}</button>`;
 
       article.innerHTML = `
@@ -4183,7 +4183,7 @@
     }
     const commentDenied = memberActionDenied('comment_reply');
     if (commentDenied) {
-      throw new Error('אין הרשאה להגיב בקבוצה (' + commentDenied + ')');
+      throw new Error(commentDenied === 'PENDING_APPROVAL' ? 'החשבון ממתין לאישור מנהל' : 'אין הרשאה להגיב בקבוצה (' + commentDenied + ')');
     }
 
     const now = Math.floor(Date.now() / 1000);
@@ -4704,7 +4704,7 @@ async function loadFeed() {
       const profileDataset = `data-profile-pubkey="${normalizedPubkey}"`;
       const clickOpen = `onclick="if(window.openProfileByPubkey){ window.openProfileByPubkey('${normalizedPubkey}'); }"`;
       const avatar = profileData?.picture
-        ? `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}><img src="${profileData.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${profileData.initials}'; }"></button>`
+        ? `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}><img src="${App.escapeHtml(String(profileData.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; var p=this.parentElement; if(p){ p.textContent='${profileData.initials}'; }"></button>`
         : `<button class="feed-post__avatar" type="button" ${profileDataset} ${clickOpen}>${profileData.initials}</button>`;
       
       const cardWrapper = document.createElement('div');

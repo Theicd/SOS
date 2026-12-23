@@ -722,7 +722,7 @@
         if (!draft.pubkey) draft.pubkey = App.SosCryptoSigner.currentPubkey?.() || App.publicKey;
         const event = await Promise.resolve(App.SosCryptoSigner.signEmailRegistry(draft));
         const relays = Array.isArray(App.relayUrls) && App.relayUrls.length > 0 ? [...App.relayUrls] : [];
-        await pool.publish(relays, event);
+        await Promise.any([].concat(pool.publish(relays, event)));
         return { ok: true, relays, pubkey: event.pubkey };
       } catch (err) {
         console.warn('Email hash publish via signer failed', err);
@@ -740,7 +740,7 @@
     const event = App.finalizeEvent(draft, privateKeyHex);
     const relays = Array.isArray(App.relayUrls) && App.relayUrls.length > 0 ? [...App.relayUrls] : [];
     try {
-      await pool.publish(relays, event);
+      await Promise.any([].concat(pool.publish(relays, event)));
       return { ok: true, relays, pubkey: event.pubkey };
     } catch (err) {
       console.warn('Email hash publish failed', err);

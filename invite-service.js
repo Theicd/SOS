@@ -104,7 +104,7 @@
 
   /** First-group V2: single-use invites are registered, consumed and revoked only through the admission service. */
   function admission() {
-    if (!isV2() || App.NETWORK_TAG !== 'israel-network') return null;
+    if (!isV2() || App.NETWORK_TAG !== ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network')) return null;
     return App.FirstGroupAdmission || window.SosFirstGroupAdmission || null;
   }
 

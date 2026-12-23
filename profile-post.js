@@ -131,7 +131,7 @@
     }
     const metaHtml = metaParts.join(' • ');
     const avatarHtml = profileData.picture
-      ? `<button class="feed-post__avatar" type="button" data-profile-link="${event.pubkey}"><img src="${profileData.picture}" alt="${safeName}"></button>`
+      ? `<button class="feed-post__avatar" type="button" data-profile-link="${event.pubkey}"><img src="${App.escapeHtml(String(profileData.picture))}" alt="${safeName}"></button>`
       : `<button class="feed-post__avatar" type="button" data-profile-link="${event.pubkey}">${profileData.initials || 'AN'}</button>`;
 
     const isOwn = typeof App.publicKey === 'string' && event.pubkey === App.publicKey;
@@ -633,7 +633,7 @@
     const viewerProfile = App.profile || {};
     const viewerName = viewerProfile.name || 'אני';
     if (viewerProfile.picture) {
-      return `<img src="${viewerProfile.picture}" alt="${App.escapeHtml(viewerName)}">`;
+      return `<img src="${App.escapeHtml(String(viewerProfile.picture))}" alt="${App.escapeHtml(viewerName)}">`;
     }
     const initials = typeof App.getInitials === 'function'
       ? App.getInitials(viewerName)

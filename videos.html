@@ -2,6 +2,8 @@
 <html lang="he" dir="rtl" data-theme="dark">
   <head>
     <meta charset="utf-8">
+    <script src="./group-config.js"></script>
+    <script src="./group-boot.js"></script>
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <script>console.log('%c[SOS-HTML] build=20260902feed9','color:#00e676;font-weight:bold;font-size:14px');</script>
     <script>
@@ -2440,20 +2442,20 @@
     <!-- חלק Call-cold boot (videos.html) — עדיפות שיחה לפני פיד/קאש/P2P | HYPER CORE TECH -->
     <script src="./call-cold-boot.js?v=20260920cold2"></script>
     <!-- Package 896: canonical runtime feature flags — must load before any V2 module -->
-    <script src="./feature-flags.js?v=20261012&pkg=899s15"></script>
-    <script src="./admin-2fa-protocol.js?pkg=899p4"></script>
+    <script src="./feature-flags.js?v=20261012&pkg=899s15&g=1"></script>
+    <script src="./admin-2fa-protocol.js?pkg=899p4&g=1"></script>
     <script src="./key-storage.js?pkg=899" defer></script>
     <script src="./identity-storage-bootstrap.js?pkg=899" defer></script>
-    <script src="./config.js?pkg=899p" defer></script>
-    <script src="./community-context.js?pkg=899g4" defer></script>
+    <script src="./config.js?pkg=899p&ap=1&g=1" defer></script>
+    <script src="./community-context.js?pkg=899g4&g=1" defer></script>
     <script src="./community-branding-ui.js?pkg=899g4" defer></script>
     <script src="./community-feed-selection.js?pkg=899g4" defer></script>
     <script src="./access-control-v2-local-test.js?v=20260926acv2prod1" defer></script>
     <script src="./access-control.js?v=20260923ac1" defer></script>
-    <script src="./admin-signing-policy.js?pkg=899p4&om=1" defer></script>
+    <script src="./admin-signing-policy.js?pkg=899p4&g=1" defer></script>
     <script src="./guest-access-control.js?v=20261014&pkg=899s31" defer></script>
     <script src="./guest-p2p-schema.js?pkg=899g4" defer></script>
-    <script src="./group-control-state.js?pkg=899p4&om=1" defer></script>
+    <script src="./group-control-state.js?pkg=899p4&g=1" defer></script>
     <script src="./key-utils.js?v=20261012&pkg=899s15" defer></script>
     <script src="./utils.js?v=20260916sec18" defer></script>
     <script src="./nostr-event-integrity.js?pkg=899" defer></script>
@@ -2494,7 +2496,7 @@
     <script src="./live-stream-ui.js?v=20261104card1" defer></script>
     <script src="./navigation.js?v=20261205cleanup1" defer></script>
     <script src="./feed-seal.js?v=20261206vid4" defer></script>
-    <script src="./feed.js?v=20261206vid4&pkg=899s54" defer></script>
+    <script src="./feed.js?v=20261206vid4&pkg=899s54&ap=1&g=1" defer></script>
     <script src="./follow-service.js?v=20261005follow1&pkg=899j" defer></script>
     <script src="./media.js" defer></script>
 <!-- chartjs-chart-financial הוסר - גורם ל-404 ולא נדרש לממשק הנוכחי -->
@@ -2534,7 +2536,7 @@
       })();
     </script>
     <!-- חלק קומפוזר (videos.html) — מודול הקומפוזר | HYPER CORE TECH -->
-    <script src="./compose.js?v=20261206vid1" defer></script>
+    <script src="./compose.js?v=20261206vid1&ap=2&g=1" defer></script>
     <!-- חלק רקעים (videos.html) — מודול בורר רקעים כמו ב-index.html | HYPER CORE TECH -->
     <script src="./compose-backgrounds.js" defer></script>
     <script>
@@ -2552,25 +2554,25 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261206desk5&pkg=899s" defer></script>
+    <script src="./videos.js?v=20261206desk5&pkg=899s&ap=1&g=1" defer></script>
     <script src="./explore-search.js?v=20261203exp3" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
-    <script src="./auth.js" defer></script>
+    <script src="./auth.js?g=1" defer></script>
     <script src="./invite-policy.js?pkg=899p4" defer></script>
-    <script src="./moderation-policy.js?pkg=899q" defer></script>
-    <script src="./membership-state.js?pkg=899g4" defer></script>
-    <script src="./group-control-mutations.js?pkg=899p4&om=1" defer></script>
+    <script src="./moderation-policy.js?pkg=899q&ap=1&g=1" defer></script>
+    <script src="./membership-state.js?pkg=899g4&ap=1&g=1" defer></script>
+    <script src="./group-control-mutations.js?pkg=899p4" defer></script>
     <script src="./member-admin-operations.js?pkg=899p" defer></script>
-    <script src="./first-group-admission-client.js?pkg=899p" defer></script>
-    <script src="./first-group-network-authority.js?pkg=899p" defer></script>
-    <script src="./admin-2fa-client.js?pkg=899p4" defer></script>
-    <script src="./admin-pin-lock.js?pkg=899p4" defer></script>
-    <script src="./first-group-admin.js?pkg=899q&om=1" defer></script>
+    <script src="./first-group-admission-client.js?pkg=899p&g=1" defer></script>
+    <script src="./first-group-network-authority.js?pkg=899p&g=1" defer></script>
+    <script src="./admin-2fa-client.js?pkg=899p4&g=1" defer></script>
+    <script src="./admin-pin-lock.js?pkg=899p4&g=1" defer></script>
+    <script src="./first-group-admin.js?pkg=899q&g=1" defer></script>
     <script src="./admin-settings-ui.js?pkg=899j" defer></script>
     <script src="./member-directory-ui.js?v=20260923ac7" defer></script>
-    <script src="./group-reports.js?v=20261204contact1&pkg=899m" defer></script>
-    <script src="./group-admin-product-ui.js?pkg=899q&om=1" defer></script>
-    <script src="./invite-service.js?pkg=899p" defer></script>
+    <script src="./group-reports.js?v=20261204contact1&pkg=899m&g=1" defer></script>
+    <script src="./group-admin-product-ui.js?pkg=899q&ap=1&ni=1&g=1" defer></script>
+    <script src="./invite-service.js?pkg=899p&g=1" defer></script>
     <script src="./vendor/qrcode-browser.js?v=20260926web1" defer></script>
     <script src="./sos-invite-qr-ui.js?v=20260926web1" defer></script>
     <script src="./sos-md2-pairing-qr.js?v=20261012&pkg=899s15" defer></script>
@@ -2583,7 +2585,7 @@
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
     <script src="./sos-web-linked-devices.js?v=20261205cleanup1&pkg=899s60" defer></script>
-    <script src="./guest-auth.js?v=20261222-keyshare" defer></script>
+    <script src="./guest-auth.js?v=20261223-keyshare2&g=1" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./chat-e2ee.js?v=20260929cb1" defer></script>
@@ -2603,9 +2605,9 @@
     <script src="./call-signal-e2ee.js?v=20261019&pkg=899s48" defer></script>
     <script src="./chat-voice-call.js?v=20261019&pkg=899s48" defer></script>
     <script src="./sw-register.js?pkg=20261206logo1" defer></script>
-    <script src="./chat-voice-call-ui.js?v=20261022ui1&pkg=899s48" defer></script>
+    <script src="./chat-voice-call-ui.js?v=20261022ui1&pkg=899s48&x=1" defer></script>
     <script src="./chat-video-call.js?v=20261014&pkg=899s26" defer></script>
-    <script src="./chat-video-call-ui.js?v=20261022ui1" defer></script>
+    <script src="./chat-video-call-ui.js?v=20261022ui1&x=1" defer></script>
     <!-- חלק צ'אט משופר (videos.html) — העברת קבצים P2P, נגן אודיו, מדיה inline, אופטימיזציות וקומפוזר משופר | HYPER CORE TECH -->
     <script src="./chat-p2p-file.js?v=20261021&pkg=899s58" defer></script>
     <script src="./chat-audio-player.js?v=20261016&pkg=899s34" defer></script>
@@ -2614,7 +2616,7 @@
     <script src="./chat-composer-enhanced.js?v=20260816voice1" defer></script>
     <script src="./chat-p2p-secure-v2.js?v=20261019&pkg=899s47" defer></script>
     <script src="./chat-p2p-datachannel.js?v=20261019&pkg=899s45" defer></script>
-    <script src="./chat-ui.js?v=20261029rev2&pkg=899s60" defer></script>
+    <script src="./chat-ui.js?v=20261029rev2&pkg=899s60&x=1" defer></script>
     <!-- רשת חירום מקומית (AndroidBridge) | HYPER CORE TECH -->
     <script src="./android-bridge.js?v=20260916sec18" defer></script>
     <script src="./emergency-bridge.js?v=20260905p1" defer></script>
@@ -3561,7 +3563,6 @@
           <p id="guestAuthModalReason">
             נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה. התחברו כדי לפתוח פרופיל, להיכנס לקבוצה שלכם, ולדבר עם אנשים גם מקבוצות אחרות.
           </p>
-          <p id="openGroupNote" hidden>הקבוצה פתוחה: אפשר לפתוח משתמש חדש בלי הזמנה.</p>
           <div class="guest-auth-actions">
             <button type="button" class="button-primary" id="btnStartSignup">
               <i class="fa-solid fa-user-plus" aria-hidden="true"></i>

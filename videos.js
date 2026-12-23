@@ -2972,7 +2972,7 @@ try {
 
 function isVideoAuthorSuppressed(video) {
   const MP = window.NostrApp?.ModerationPolicy || window.SosModerationPolicy;
-  return !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey));
+  return !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, getVideoCreatedAt(video)));
 }
 
 function purgeSuppressedVideoAuthors() {
@@ -6575,7 +6575,7 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
 
   // יצירת אוואטר
   const avatarHtml = authorPicture
-    ? `<img src="${authorPicture}" alt="${authorName || ''}" class="videos-text-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="videos-text-avatar-fallback" style="display:none;">${getInitials(authorName)}</span>`
+    ? `<img src="${escapeHtml(authorPicture)}" alt="${escapeHtml(authorName || '')}" class="videos-text-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="videos-text-avatar-fallback" style="display:none;">${getInitials(authorName)}</span>`
     : `<span class="videos-text-avatar-fallback">${getInitials(authorName)}</span>`;
 
   // מבנה כמו פאנל תגובות: עולה מלמטה, X + שם, תוכן | HYPER CORE TECH
@@ -6586,7 +6586,7 @@ function openPostTextPanel({ authorName, authorPicture, content, pubkey }) {
           <div class="videos-text-avatar">
             ${avatarHtml}
           </div>
-          <span class="videos-text-author-name">${authorName || 'אנונימי'}</span>
+          <span class="videos-text-author-name">${escapeHtml(authorName || 'אנונימי')}</span>
         </div>
         <button type="button" class="videos-text-close" aria-label="סגור">
           <i class="fa-solid fa-xmark"></i>

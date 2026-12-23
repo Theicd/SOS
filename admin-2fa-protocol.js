@@ -24,7 +24,7 @@
   /** The attested event must have been created at most this long before the attestation was issued. */
   const ATTESTATION_TTL_SEC = 600;
   const FUTURE_SKEW_SEC = 60;
-  const FIRST_GROUP_ID = 'israel-network';
+  const FIRST_GROUP_ID = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   const CONTROL_KIND = 39001;
   const PRIVILEGED_EVENT_KINDS = Object.freeze([39001, 39002, 39003, 37380, 5]);
   const CONTENT_KEYS = Object.freeze([

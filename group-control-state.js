@@ -31,7 +31,7 @@
   const LOGO_HTTPS_RE = /^https:\/\/[^\s"'<>()\\`]{1,500}$/;
 
   /** First (canonical) group: its epoch-1 root must be a configured root pubkey (config.js adminSourceKeys). */
-  const FIRST_GROUP_NETWORK_TAG = 'israel-network';
+  const FIRST_GROUP_NETWORK_TAG = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
 
   /** Capabilities that may appear in the capabilities map (never ROOT_ADMIN). */
   const MAP_CAPABILITIES = Object.freeze([
@@ -312,9 +312,6 @@
     if (!root) {
       throw Object.assign(new Error('BAD_ROOT'), { code: 'BAD_ROOT' });
     }
-    if (raw.admissionMode !== undefined && raw.admissionMode !== 'OPEN' && raw.admissionMode !== 'INVITE_ONLY') {
-      throw Object.assign(new Error('BAD_ADMISSION_MODE'), { code: 'BAD_ADMISSION_MODE' });
-    }
     if (INVITE_POLICIES.indexOf(raw.invitePolicy) === -1) {
       throw Object.assign(new Error('BAD_INVITE_POLICY'), { code: 'BAD_INVITE_POLICY' });
     }
@@ -420,7 +417,6 @@
       admin2faSignerPubkey,
       capabilities: deepFreeze(capabilities),
       invitePolicy: raw.invitePolicy,
-      admissionMode: raw.admissionMode === 'OPEN' ? 'OPEN' : 'INVITE_ONLY',
       blockedPubkeys: Object.freeze(blockedPubkeys.slice()),
       membershipEpoch: raw.membershipEpoch,
       groupSettings: Object.freeze(
@@ -456,7 +452,6 @@
       capabilities: caps,
       invitePolicy: record.invitePolicy,
       blockedPubkeys: record.blockedPubkeys.slice().sort(),
-      ...(record.admissionMode === 'OPEN' ? { admissionMode: 'OPEN' } : {}),
       membershipEpoch: record.membershipEpoch,
       groupSettings: {
         displayName: record.groupSettings.displayName,
@@ -641,11 +636,6 @@
     const settingsChanged = jsonStable(prev.groupSettings) !== jsonStable(next.groupSettings);
 
     if (isRoot) return true;
-
-    // only the group owner may open or close the group
-    if ((prev.admissionMode || 'INVITE_ONLY') !== (next.admissionMode || 'INVITE_ONLY')) {
-      throw Object.assign(new Error('UNAUTHORIZED_ADMISSION_MODE'), { code: 'UNAUTHORIZED_ADMISSION_MODE' });
-    }
 
     if (capsChanged) {
       if (!(issuerHas(prev, issuer, 'MANAGE_PERMISSIONS') || issuerHas(prev, issuer, 'MANAGE_ADMINS'))) {
@@ -1204,7 +1194,6 @@
       admin2faSignerPubkey: r.admin2faSignerPubkey || null,
       capabilities: caps,
       invitePolicy: r.invitePolicy,
-      admissionMode: r.admissionMode || 'INVITE_ONLY',
       blockedPubkeys: r.blockedPubkeys.slice(),
       membershipEpoch: r.membershipEpoch,
       groupSettings: {

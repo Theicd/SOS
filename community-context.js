@@ -11,12 +11,12 @@
 
   const SOS010 = Object.freeze({
     communityId: 'sos010',
-    networkTag: 'israel-network',
-    groupId: 'israel-network',
+    networkTag: ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network'),
+    groupId: ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network'),
     slug: 'sos010',
-    name: 'SOS010',
+    name: (globalThis.SOS_GROUP && globalThis.SOS_GROUP.name) || 'SOS010',
     logoRef: 'icons/sos-logo-mobile.png',
-    description: 'רשת תקשורת גלובלית SOS010',
+    description: globalThis.SOS_GROUP ? globalThis.SOS_GROUP.name : 'רשת תקשורת גלובלית SOS010',
   });
 
   const DIRECTORY_STORAGE_KEY = 'sos-community-directory-v1';

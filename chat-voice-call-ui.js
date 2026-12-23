@@ -444,9 +444,9 @@
         </div>
         <div class="voice-call-dialog__header">
           <div class="voice-call-dialog__avatar">
-            ${picture ? `<img src="${picture}" alt="${name}">` : `<span>${initials}</span>`}
+            ${picture ? `<img src="${App.escapeHtml(String(picture))}" alt="${App.escapeHtml(String(name))}">` : `<span>${initials}</span>`}
           </div>
-          <h3 class="voice-call-dialog__name">${name}</h3>
+          <h3 class="voice-call-dialog__name">${App.escapeHtml(String(name))}</h3>
           <p class="voice-call-dialog__status">${statusText}</p>
           <p class="voice-call-dialog__timer" hidden>0:00</p>
         </div>
@@ -1942,11 +1942,11 @@
       toast.className = 'voice-call-waiting-toast';
       toast.innerHTML = `
         <div class="voice-call-waiting-toast__avatar">
-          ${picture ? `<img src="${picture}" alt="${name}">` : `<span>${initials}</span>`}
+          ${picture ? `<img src="${App.escapeHtml(String(picture))}" alt="${App.escapeHtml(String(name))}">` : `<span>${initials}</span>`}
         </div>
         <div class="voice-call-waiting-toast__text">
           <strong>שיחה ממתינה</strong>
-          <span>${name}</span>
+          <span>${App.escapeHtml(String(name))}</span>
         </div>
       `;
       container.appendChild(toast);

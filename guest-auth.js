@@ -117,7 +117,7 @@
 
   function shouldUseWorkerCreate() {
     // הצגת המפתח למשתמש בהרשמה. להחזרת הכספת: App.SHOW_KEY_ON_SIGNUP = false
-    if (App.SHOW_KEY_ON_SIGNUP !== false) return false;
+    if (App.REQUIRE_ADMIN_APPROVAL && App.SHOW_KEY_ON_SIGNUP !== false) return false;
     try {
       if (window.SosNativeShell && typeof window.SosNativeShell.isNativeShell === 'function' && window.SosNativeShell.isNativeShell() === true) {
         return false;
@@ -566,25 +566,7 @@
       btnFinalConnect.disabled = !(confirmChecked && policyChecked && rightsChecked);
     }
 
-    function groupAdmissionMode() {
-      var api = App.GroupControlState;
-      var st = api && api.getVerifiedControlState && api.getVerifiedControlState('israel-network');
-      return st && st.verified ? st.admissionMode : null;
-    }
-    async function waitForAdmissionMode() {
-      if (groupAdmissionMode()) return;
-      var net = App.FirstGroupNetworkAuthority;
-      if (net && net.start) net.start();
-      for (var i = 0; i < 16 && !groupAdmissionMode(); i++) await new Promise(function(r) { setTimeout(r, 250); });
-    }
-    setInterval(function() {
-      var note = document.getElementById('openGroupNote');
-      if (note) note.hidden = groupAdmissionMode() !== 'OPEN';
-    }, 1500);
-
     function requireInviteEnabled() {
-      // open group (signed by the owner): no invite. Unknown state: invite still required
-      if (groupAdmissionMode() === 'OPEN') return false;
       return App.REQUIRE_INVITE_FOR_SIGNUP !== false;
     }
 
@@ -603,9 +585,8 @@
     // מעבר לשלבים
     if (btnStartLogin) btnStartLogin.addEventListener('click', function() { showStep('authStepLogin'); });
     if (btnStartSignup) {
-      btnStartSignup.addEventListener('click', async function() {
+      btnStartSignup.addEventListener('click', function() {
         var inviteCode = prefillInviteFromUrl(true);
-        if (!inviteCode) await waitForAdmissionMode();
         if (inviteCode || requireInviteEnabled()) {
           showStep('authStepInvite');
           if (inviteCode) {
@@ -1207,6 +1188,14 @@
               btnFinalConnect.disabled = false;
               updateFinalConnectState();
               return;
+            }
+            // A new account was written in this tab: bind the session to it, or every signing step
+            // below (email registry, profile) is rejected. Same pattern as the native create path.
+            var session = App.SessionAuthority || window.SosSessionAuthority;
+            if (session && typeof session.revokeSession === 'function') {
+              session.revokeSession({ reason: 'new_account', nextAccountPubkey: created.publicKey, rebind: true });
+            } else if (session && typeof session.bindCurrentSession === 'function') {
+              session.bindCurrentSession({ accountPubkey: created.publicKey, bump: true });
             }
             if (created.publicKey && typeof App.updateSubscriptionWithPubkey === 'function') {
               App.updateSubscriptionWithPubkey(created.publicKey);

@@ -16,7 +16,7 @@
 
   const App = window.NostrApp || (window.NostrApp = {});
 
-  const GROUP_ID = 'israel-network';
+  const GROUP_ID = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   const SERVICE_TAG = 'sos-first-group-admission-v1';
   const REQUEST_TIMEOUT_MS = 8000;
   const REDEEM_ATTEMPTS = 3;

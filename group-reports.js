@@ -13,7 +13,7 @@
   const WRAP_KIND = 39010;
   const SEAL_KIND = 13;
   const RUMOR_KIND = 1984;
-  const GROUP_ID = 'israel-network';
+  const GROUP_ID = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   const INBOX_WINDOW_SEC = 32 * 24 * 60 * 60;
   const INBOX_LIMIT = 300;
   const WRAP_TIME_JITTER_SEC = 2 * 24 * 60 * 60;

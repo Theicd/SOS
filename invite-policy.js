@@ -336,7 +336,6 @@
         capabilities: prev.capabilities || {},
         invitePolicy: nextPolicy,
         blockedPubkeys: prev.blockedPubkeys || [],
-        admissionMode: prev.admissionMode === 'OPEN' ? 'OPEN' : undefined,
         membershipEpoch: prev.membershipEpoch,
         groupSettings: prev.groupSettings,
         createdAt,

@@ -1924,6 +1924,13 @@
 
     try {
       resetStatus();
+      const MS = window.NostrApp && window.NostrApp.MembershipState;
+      const gate = MS && MS.canPerformMemberAction(window.NostrApp.publicKey, 'post_create');
+      if (gate && gate.code === 'PENDING_APPROVAL') {
+        setStatus('החשבון ממתין לאישור מנהל', 'error');
+        stopAnim();
+        return;
+      }
       if (state.media && state.mediaNsfw !== 'ok') {
         const Check = window.SosNsfwCheck;
         setStatus(

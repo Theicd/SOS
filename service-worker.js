@@ -2,10 +2,12 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261222open1'; // Lighter logos, same pixel size
+  const CACHE_NAME = 'sos-cache-v20261223groups1'; // Lighter logos, same pixel size
   const PRECACHE_URLS = [
     './',
     './videos.html',
+    './group-config.js',
+    './group-boot.js',
     './videos.js',
     './feed.js',
     './feed-seal.js',

@@ -13,8 +13,8 @@
 
   const FIRST_GROUP = Object.freeze({
     communityId: 'sos010',
-    groupId: 'israel-network',
-    networkTag: 'israel-network',
+    groupId: ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network'),
+    networkTag: ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network'),
   });
 
   const FIRST_GROUP_SOURCE = 'CommunityContext.SOS010 (config.js NETWORK_TAG israel-network)';
@@ -343,7 +343,6 @@
     'UNBLOCK_MEMBER',
     'GRANT_MEMBER_ACTIVE',
     'SET_INVITE_POLICY',
-    'SET_ADMISSION_MODE',
     'CREATE_INVITE',
     'REVOKE_INVITE',
     'SET_ADMISSION_DELEGATE',
@@ -414,7 +413,7 @@
       groupId: FIRST_GROUP.groupId,
       rootAdminPubkey: me,
       creatorPubkey: me,
-      displayName: String(o.displayName || 'SOS'),
+      displayName: String(o.displayName || (globalThis.SOS_GROUP && globalThis.SOS_GROUP.name) || 'SOS'),
       invitePolicy: o.invitePolicy || 'AUTHORIZED_USERS_ONLY',
       admin2faSignerPubkey: signer || undefined,
     });
@@ -1015,7 +1014,7 @@
    * Default community only: an SOS-registered account belongs to israel-network unless it was REMOVED or BLOCKED.
    * Membership stays the per-group signed 39003 record; any other community keeps explicit admission.
    */
-  const DEFAULT_MEMBERSHIP_GROUPS = Object.freeze(['israel-network']);
+  const DEFAULT_MEMBERSHIP_GROUPS = Object.freeze([((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network')]);
   const EMAIL_REGISTRY_KIND = 37377;
   const EMAIL_REGISTRY_TAG = 'email-registry';
   const REGISTRY_CACHE_MS = 60000;
@@ -1501,12 +1500,6 @@
       .map((pk) => ({ pubkey: pk, caps: (st.capabilities[pk] || []).filter((c) => ADMISSION_CAPS.indexOf(c) !== -1) }))
       .filter((r) => r.caps.length)
       .map((r) => ({ pubkey: r.pubkey, status: r.caps.indexOf('FINALIZE_MEMBERSHIP_ADMISSION') !== -1 ? 'ACTIVE' : 'RETIRED' }));
-  }
-
-  async function setAdmissionMode(mode, opts) {
-    const g = await nguard('SET_ADMISSION_MODE', ['MANAGE_INVITES']);
-    if (!g.ok) return g;
-    return mutate({ type: 'SET_ADMISSION_MODE', admissionMode: mode }, opts);
   }
 
   async function setInvitePolicy(policy, opts) {
@@ -2014,7 +2007,6 @@
     revokeAdmissionDelegate,
     admissionDelegates,
     listPendingJoins,
-    setAdmissionMode,
     setInvitePolicy,
     createInvite,
     revokeInvite,

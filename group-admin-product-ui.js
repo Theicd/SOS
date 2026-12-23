@@ -13,7 +13,7 @@
   const TABS = Object.freeze([
     { id: 'members', label: 'כל המשתמשים' },
     { id: 'admins', label: 'מנהלים' },
-    { id: 'invites', label: 'הזמנות' },
+    ...(App.REQUIRE_ADMIN_APPROVAL ? [] : [{ id: 'invites', label: 'הזמנות' }]),
     { id: 'reports', label: 'דיווחים' },
     { id: 'activity', label: 'פעילות ניהולית' },
   ]);
@@ -21,7 +21,10 @@
   const TAB_ALIASES = Object.freeze({ home: 'members', details: 'members', roles: 'members', settings: 'members', qr: 'invites', security: 'activity' });
   const EDITABLE_ROLES = Object.freeze(['MEMBER', 'INVITER', 'MODERATOR', 'ADMIN', 'SENIOR_ADMIN']);
   /** User-facing grouping only; the canonical capability set and its rules are unchanged. */
-  const PRIMARY_CAPS = Object.freeze(['INVITE_USERS', 'MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST']);
+  const INVITE_CAPS = ['INVITE_USERS', 'MANAGE_INVITES'];
+  const PRIMARY_CAPS = Object.freeze(
+    (App.REQUIRE_ADMIN_APPROVAL ? [] : ['INVITE_USERS']).concat(['MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST'])
+  );
   const CAP_HELP = Object.freeze({
     INVITE_USERS: 'מאפשר למשתמש ליצור הזמנות חדשות.',
     MODERATE_CONTENT: 'מאפשר להסיר פוסטים ותגובות של משתמשים אחרים.',
@@ -558,14 +561,13 @@
 
   function groupInfo() {
     const g = GCS();
-    const s = g && typeof g.getGroupSettings === 'function' ? g.getGroupSettings('israel-network') : null;
-    const st = g && g.getVerifiedControlState ? g.getVerifiedControlState('israel-network') : null;
+    const s = g && typeof g.getGroupSettings === 'function' ? g.getGroupSettings(((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network')) : null;
+    const st = g && g.getVerifiedControlState ? g.getVerifiedControlState(((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network')) : null;
     return {
       displayName: (s && s.displayName) || 'SOS',
       description: (s && s.description) || '',
       logoRef: (s && s.logoRef) || '',
       invitePolicy: st && st.verified ? st.invitePolicy : '',
-      admissionMode: st && st.verified ? st.admissionMode : '',
       epoch: st && st.verified ? st.controlEpoch : null,
       root: st && st.verified ? st.rootAdminPubkey : '',
     };
@@ -640,7 +642,7 @@
   const USER_STATUS = Object.freeze({
     ROOT: 'בעלים של הקבוצה',
     ACTIVE: 'חבר פעיל',
-    LEGACY: 'חשבון ותיק',
+    LEGACY: App.REQUIRE_ADMIN_APPROVAL ? 'ממתין לאישור' : 'חשבון ותיק',
     REMOVED: 'הוסר',
     BLOCKED: 'חסום',
     CONFLICT: 'בבדיקה',
@@ -648,6 +650,7 @@
 
   const DIR_FILTERS = Object.freeze([
     { id: 'ALL', label: 'הכל' },
+    ...(App.REQUIRE_ADMIN_APPROVAL ? [{ id: 'LEGACY', label: 'ממתינים לאישור' }] : []),
     { id: 'ACTIVE', label: 'חברים פעילים' },
     { id: 'BLOCKED', label: 'חסומים' },
     { id: 'REMOVED', label: 'הוסרו' },
@@ -656,7 +659,8 @@
   let knownUsers = null;
   let knownUsersLoading = false;
   let knownUsersError = '';
-  let dirFilter = 'ALL';
+  const DEFAULT_DIR_FILTER = App.REQUIRE_ADMIN_APPROVAL ? 'LEGACY' : 'ALL';
+  let dirFilter = DEFAULT_DIR_FILTER;
   let dirQuery = '';
   let knownUsersGen = 0;
   const knownExtra = new Set();
@@ -666,7 +670,6 @@
     GRANT_CAPABILITY: 'הענקת הרשאה',
     REVOKE_CAPABILITY: 'הסרת הרשאה',
     SET_INVITE_POLICY: 'שינוי מדיניות הזמנות',
-    SET_ADMISSION_MODE: 'פתיחה/סגירה של הקבוצה',
     SET_GROUP_METADATA: 'עריכת פרטי הקבוצה',
     BLOCKLIST_CHANGED: 'שינוי רשימת חסימה',
     MEMBER_ACTIVE: 'חבר צורף',
@@ -1000,6 +1003,9 @@
       '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div>' +
       (act ? '<div class="gap-sub gap-dir-activity">' + escapeHtml(act) + '</div>' : '') +
       '</div>' + badge + roleChip +
+      (App.REQUIRE_ADMIN_APPROVAL && u.status === 'LEGACY' && sections().removeMembers
+        ? '<button type="button" class="gap-btn primary" data-act="confirm-member" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">אישור</button>'
+        : '') +
       '<button type="button" class="gap-btn" tabindex="-1">ניהול</button></div>'
     );
   }
@@ -1474,7 +1480,7 @@
         (src ? '<button type="button" class="gap-btn" data-act="remove-logo" data-mutation="1">הסרת לוגו</button>' : '') +
         '</div>';
     }
-    if (s.settings) {
+    if (s.settings && !App.REQUIRE_ADMIN_APPROVAL) {
       html +=
         '<div class="gap-row"><label for="sosGapPolicy">מי יכול ליצור הזמנות</label><select id="sosGapPolicy">' +
         Object.keys(POLICY_LABELS)
@@ -1482,13 +1488,6 @@
           .join('') +
         '</select></div>' +
         '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-policy" data-mutation="1">שמירת הגדרות</button></div>';
-    }
-    if (info.root && info.root === String(App.publicKey || '').toLowerCase()) {
-      html +=
-        '<div class="gap-row"><label for="sosGapAdmissionMode">הצטרפות לקבוצה</label><select id="sosGapAdmissionMode">' +
-        '<option value="INVITE_ONLY">קבוצה סגורה (רק עם הזמנה)</option>' +
-        '<option value="OPEN"' + (info.admissionMode === 'OPEN' ? ' selected' : '') + '>קבוצה פתוחה (כל אחד יכול להירשם)</option></select></div>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-admission" data-mutation="1">שמירה</button></div>';
     }
     if (canActivateControl()) {
       html +=
@@ -1642,7 +1641,9 @@
       (isChecked(c) ? ' checked' : '') + (isEnabled(c) ? '' : ' disabled') + '> <span><b>' + escapeHtml(f.CAP_LABELS[c]) + '</b>' +
       (CAP_HELP[c] ? '<span class="gap-sub gap-cap-help">' + escapeHtml(CAP_HELP[c]) + '</span>' : '') + '</span></label>';
     const primary = PRIMARY_CAPS.filter((c) => caps.indexOf(c) !== -1);
-    const advanced = caps.filter((c) => PRIMARY_CAPS.indexOf(c) === -1);
+    const advanced = caps.filter(
+      (c) => PRIMARY_CAPS.indexOf(c) === -1 && !(App.REQUIRE_ADMIN_APPROVAL && INVITE_CAPS.indexOf(c) !== -1)
+    );
     return (
       '<div class="gap-caps"' + (withIds ? ' id="sosGapCaps"' : '') + '>' +
       primary.map(item).join('') +
@@ -1792,6 +1793,13 @@
     renderDrawer();
   }
 
+  /** Only the SOS010 main key, only on SOS010 itself (or a local copy of it). */
+  function canOpenNewGroup() {
+    const root = Array.isArray(App.adminSourceKeys) ? String(App.adminSourceKeys[0] || '').toLowerCase() : '';
+    const host = String((window.location && window.location.hostname) || '');
+    return !globalThis.SOS_GROUP && !!root && actor() === root && /^(www\.)?sos010\.com$|^localhost$|^127\.0\.0\.1$/.test(host);
+  }
+
   function renderTab(tabId) {
     if (!shellEl) return;
     const body = document.getElementById('sosGapBody');
@@ -1832,6 +1840,12 @@
     else if (tab === 'activity') renderActivity(body);
     else if (tabAllowed('members', s)) renderMembers(body);
     else body.innerHTML = '<p class="gap-note">חפשו משתמש כדי לראות את התוכן שלו.</p>';
+    if (canOpenNewGroup()) {
+      body.insertAdjacentHTML(
+        'afterbegin',
+        '<div class="gap-actions"><a class="gap-btn primary" id="sosGapOpenGroup" href="./open-group.html" target="_blank" rel="noopener">➕ פתיחת קבוצה חדשה</a></div>'
+      );
+    }
     body.insertAdjacentHTML('beforeend', advancedHtml());
     bindAdvanced();
     renderDrawer();
@@ -2108,10 +2122,6 @@
       renderTab('invites');
       return res;
     }
-    if (act === 'save-admission') {
-      const v = (document.getElementById('sosGapAdmissionMode') || {}).value;
-      return run('שמירת מצב הקבוצה', () => f.setAdmissionMode(v));
-    }
     if (act === 'save-policy') {
       const v = (document.getElementById('sosGapPolicy') || {}).value;
       return run('שמירת הגדרות', () => f.setInvitePolicy(v));
@@ -2265,6 +2275,7 @@
 
   /** Top-bar "הזמן משתמש" exists only for principals who may create an invite (server still enforces). */
   function inviteMenuAllowed() {
+    if (App.REQUIRE_ADMIN_APPROVAL) return false; // open signup: no invitations
     if (App.guestMode || !actor()) return false;
     const f = FGA();
     if (isV2()) return !!f && typeof f.visibleSections === 'function' && f.visibleSections().createInvite === true;
@@ -2295,7 +2306,7 @@
       knownUsersError = '';
       knownUsersGen++;
       dirQuery = '';
-      dirFilter = 'ALL';
+      dirFilter = DEFAULT_DIR_FILTER;
       knownExtra.clear();
       knownChecked.clear();
       registrationLookups.clear();

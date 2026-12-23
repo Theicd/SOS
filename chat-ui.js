@@ -651,7 +651,7 @@
         contact?.initials || (typeof App.getInitials === 'function' ? App.getInitials(fallbackName) : 'מש');
       const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
       avatarHtml = contact?.picture
-        ? `<span class="chat-message__avatar" title="${safeName}"><img src="${contact.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
+        ? `<span class="chat-message__avatar" title="${safeName}"><img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
         : `<span class="chat-message__avatar chat-message__avatar--initials" title="${safeName}">${safeInitials}</span>`;
     }
 
@@ -4761,7 +4761,7 @@
     const initialsValue = profile.initials || (typeof App.getInitials === 'function' ? App.getInitials(actorNameRaw) : 'מש');
     const initials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
     const avatarHtml = profile.picture
-      ? `<img src="${profile.picture}" alt="${actorName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement && (this.parentElement.innerHTML='<span>${initials}</span>');">`
+      ? `<img src="${App.escapeHtml(String(profile.picture))}" alt="${actorName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement && (this.parentElement.innerHTML='<span>${initials}</span>');">`
       : `<span>${initials}</span>`;
     const actionText = notification?.type === 'comment' ? 'הגיב לפוסט שלך' : 'אהב את הפוסט שלך';
     const safeAction = App.escapeHtml ? App.escapeHtml(actionText) : actionText;
@@ -4896,6 +4896,8 @@
             'מש',
           lastReadTimestamp: contact?.lastReadTimestamp || 0,
         };
+        // בלי ההשהיה, שני אנשי קשר בלי תמונה טוענים זה את זה בלולאה אינסופית ומקפיאים את הדף
+        state.profileMissUntil.set(normalized, Date.now() + 60000);
         App.ensureChatContact(normalized, normalizedProfile);
         // רינדור מחדש של רשימת אנשי הקשר אחרי עדכון הפרופיל | HYPER CORE TECH
         renderContacts(true);
@@ -4946,7 +4948,7 @@
     const p2pClass = p2pOn ? ' chat-contact__avatar--p2p' : '';
     const avatarTitle = p2pOn ? `${safeName} · P2P ישיר` : safeName;
     const avatarHtml = contact.picture
-      ? `<span class="chat-contact__avatar${p2pClass}" title="${avatarTitle}" data-p2p="${p2pOn ? '1' : '0'}"><img src="${contact.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-contact__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
+      ? `<span class="chat-contact__avatar${p2pClass}" title="${avatarTitle}" data-p2p="${p2pOn ? '1' : '0'}"><img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-contact__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
       : `<span class="chat-contact__avatar chat-contact__avatar--initials${p2pClass}" title="${avatarTitle}" data-p2p="${p2pOn ? '1' : '0'}">${safeInitials}</span>`;
 
     // חלק סטטוס קריאה (chat-ui.js) – הוספת וי לרשימת אנשי קשר כמו וואטסאפ (אייקוני FontAwesome זהים לשיחה) | HYPER CORE TECH
@@ -5648,7 +5650,7 @@
             contact?.initials || (typeof App.getInitials === 'function' ? App.getInitials(fallbackName) : 'מש');
           const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
           avatarHtmlTorrent = contact?.picture
-            ? `<span class="chat-message__avatar" title="${safeName}"><img src="${contact.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-message__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
+            ? `<span class="chat-message__avatar" title="${safeName}"><img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-message__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
             : `<span class="chat-message__avatar chat-message__avatar--initials" title="${safeName}">${safeInitials}</span>`;
           const mediaHtml = looksVideo
             ? (typeof App.renderVideoAttachment === 'function' ? App.renderVideoAttachment(mediaAtt) : '')
@@ -5760,7 +5762,7 @@
           contact?.initials || (typeof App.getInitials === 'function' ? App.getInitials(fallbackName) : 'מש');
         const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
         avatarHtml = contact?.picture
-          ? `<span class="chat-message__avatar" title="${safeName}"><img src="${contact.picture}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-message__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
+          ? `<span class="chat-message__avatar" title="${safeName}"><img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('chat-message__avatar--initials'); this.parentElement.textContent='${safeInitials}'; this.remove();"></span>`
           : `<span class="chat-message__avatar chat-message__avatar--initials" title="${safeName}">${safeInitials}</span>`;
       }
       // חלק זיהוי אודיו מקיף (chat-ui.js) – תמיכה בכל פורמטי האודיו הנפוצים PC/Android/iPhone/Apple | HYPER CORE TECH
@@ -6244,7 +6246,7 @@
             const initialsValue = contact?.initials || (typeof App.getInitials === 'function' ? App.getInitials(fallbackName) : 'מש');
             const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
             playerAvatarHtml = contact?.picture
-              ? `<img src="${contact.picture}" alt="${safeName}" class="chat-audio-whatsapp__avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.classList.add('chat-audio-whatsapp__avatar--initials'); this.outerHTML='<span class=\\'chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials\\'>${safeInitials}</span>';">`
+              ? `<img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" class="chat-audio-whatsapp__avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.classList.add('chat-audio-whatsapp__avatar--initials'); this.outerHTML='<span class=\\'chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials\\'>${safeInitials}</span>';">`
               : `<span class="chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials">${safeInitials}</span>`;
           }
           avatarSlot.innerHTML = playerAvatarHtml;
@@ -6423,7 +6425,7 @@
             contact?.initials || (typeof App.getInitials === 'function' ? App.getInitials(fallbackName) : 'מש');
           const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
           avatarSlot.innerHTML = contact?.picture
-            ? `<img src="${contact.picture}" alt="${safeName}" class="chat-audio-whatsapp__avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.classList.add('chat-audio-whatsapp__avatar--initials'); this.outerHTML='<span class=\\'chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials\\'>${safeInitials}</span>';">`
+            ? `<img src="${App.escapeHtml(String(contact.picture))}" alt="${safeName}" class="chat-audio-whatsapp__avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.classList.add('chat-audio-whatsapp__avatar--initials'); this.outerHTML='<span class=\\'chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials\\'>${safeInitials}</span>';">`
             : `<span class="chat-audio-whatsapp__avatar chat-audio-whatsapp__avatar--initials">${safeInitials}</span>`;
         }
       }
@@ -7719,8 +7721,13 @@
     const fullText = element.getAttribute('data-full-text');
     if (!fullText) return;
     
-    const expandedText = fullText.replace(/\\n/g, '<br>').replace(/\\'/g, "'");
-    element.innerHTML = expandedText;
+    // Message text is untrusted: build text nodes, never parse it as HTML.
+    const lines = fullText.replace(/\\'/g, "'").split('\\n');
+    element.textContent = '';
+    lines.forEach((line, i) => {
+      if (i) element.appendChild(document.createElement('br'));
+      element.appendChild(document.createTextNode(line));
+    });
     element.classList.remove('chat-message__text--truncated');
     element.onclick = function() { App.copyMessageToClipboard(this); };
   };

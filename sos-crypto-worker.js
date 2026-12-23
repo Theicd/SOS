@@ -57,6 +57,9 @@
 
   // AC9 shared policy (same-origin Worker)
   try {
+    try {
+      importScripts('./group-config.js', './group-boot.js');
+    } catch (_groupErr) {}
     importScripts('./admin-signing-policy.js');
   } catch (_importErr) {
     // Policy may be missing in older caches; SIGN_ADMIN_TYPED will fail closed.

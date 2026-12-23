@@ -244,7 +244,7 @@
    */
   const BLOCK_CONTENT_ENFORCEMENT_MODEL = 'pubkey_suppression_from_current_verified_blocklist';
 
-  function isAuthorSuppressed(authorPubkey, controlState) {
+  function isAuthorSuppressed(authorPubkey, controlState, createdAt) {
     if (!isV2()) return false;
     const author = normalizePubkey(authorPubkey);
     if (!author) return false;
@@ -253,6 +253,9 @@
     if (isRootAdmin(author, state)) return false;
     if (Array.isArray(state.blockedPubkeys) && state.blockedPubkeys.indexOf(author) !== -1) return true;
     const MS = App.MembershipState || window.SosMembershipState;
+    // hide new content from authors the admin has not approved yet
+    if (App.REQUIRE_ADMIN_APPROVAL && createdAt >= App.APPROVAL_SINCE
+      && MS && typeof MS.isApproved === 'function' && !MS.isApproved(author, state)) return true;
     if (MS && typeof MS.getMemberState === 'function') {
       try {
         return MS.getMemberState(author) === 'BLOCKED';

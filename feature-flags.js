@@ -205,8 +205,11 @@
       }
       const err = validate(obj);
       if (err) return finish(false, 'default_off', err);
-      state.admin2faEnforcement = obj.admin2faEnforcement === true;
-      state.admin2faSignerPubkey = obj.admin2faSignerPubkey || '';
+      // A group without an admin server (group-config.js) cannot co-sign admin actions.
+      const g = globalThis.SOS_GROUP;
+      const noServer = !!(g && !g.admissionUrl);
+      state.admin2faEnforcement = !noServer && obj.admin2faEnforcement === true;
+      state.admin2faSignerPubkey = noServer ? '' : obj.admin2faSignerPubkey || '';
       state.v2Scope = obj.accessControlV2Scope || 'FULL';
       state.md3wT2SignerApproval = obj.md3wT2SignerApproval === true;
       return finish(obj.accessControlV2 === true, 'canonical_config', null);

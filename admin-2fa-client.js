@@ -12,7 +12,7 @@
 
   const App = window.NostrApp || (window.NostrApp = {});
 
-  const GROUP_ID = 'israel-network';
+  const GROUP_ID = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   const PROTOCOL = 'sos-admin-2fa-v1';
   const ADMIN_SESSION_TTL_MINUTES = 15;
   const SESSION_TTL_MS = ADMIN_SESSION_TTL_MINUTES * 60 * 1000;

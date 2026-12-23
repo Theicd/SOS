@@ -251,7 +251,7 @@
     context: 'ריליים ל-P2P',
     fallback: SAFE_DEFAULT_P2P_RELAYS,
   });
-  App.NETWORK_TAG = 'israel-network';
+  App.NETWORK_TAG = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   // חלק קונפיגורציה (config.js) – כתובת בסיס ל-API של כלי הסנכרון המקומי לצורך סטטיסטיקות ובקרת מנהל
   App.syncApiBase = 'http://localhost:4300';
   // חלק קונפיגורציה (config.js) – מזהי ריליי לרישום אימיילים מבוזר (ניתן להחליף דרך localStorage)
@@ -270,8 +270,14 @@
   const inviteTtlOverride = Number(window.localStorage.getItem('nostr_invite_ttl_seconds'));
   App.INVITE_TTL_SECONDS =
     inviteTtlOverride > 0 && inviteTtlOverride < App.INVITE_DEFAULT_TTL_SECONDS ? inviteTtlOverride : App.INVITE_DEFAULT_TTL_SECONDS;
-  // ברירת מחדל: חובת הזמנה. לביטול זמני: localStorage nostr_require_invite = '0'
-  App.REQUIRE_INVITE_FOR_SIGNUP = window.localStorage.getItem('nostr_require_invite') !== '0';
+  // מצב ההצטרפות. true = הרשמה בלי הזמנה, המפתח מוצג למשתמש, ופרסום רק אחרי אישור מנהל.
+  // קבוצה נפרדת (group-config.js) עובדת תמיד כך. ב-SOS010 זה כבוי עד שמחליטים להפעיל:
+  // הפעלה תחסום פרסום גם לכל המשתמשים הוותיקים שעוד לא אושרו על ידי המנהל.
+  const SOS010_ADMIN_APPROVAL = false;
+  App.REQUIRE_ADMIN_APPROVAL = globalThis.SOS_GROUP ? true : SOS010_ADMIN_APPROVAL;
+  // ברירת מחדל ב-SOS010: חובת הזמנה. לביטול זמני: localStorage nostr_require_invite = '0'
+  App.REQUIRE_INVITE_FOR_SIGNUP = App.REQUIRE_ADMIN_APPROVAL ? false : window.localStorage.getItem('nostr_require_invite') !== '0';
+  App.APPROVAL_SINCE = 1797897600; // 2026-12-22 00:00 UTC: older content stays visible
   // חלק קונפיגורציה (config.js) – מגבלת אורך נתוני תמונה המוטמעת (Data URL) עבור resize ב-utils
   // יישור למגבלת המדיה הכללית כדי למנוע כיווץ יתר שגורם לתמונות "קטנות" לאחר העלאה
   App.MAX_INLINE_PICTURE_LENGTH = 150000;
@@ -355,10 +361,16 @@
   App.ENCRYPTED_CHANNEL_KIND = 4;
   App.COMMUNITY_CONTEXT = 'yalacommunity';
   // Package 898: first-group admission service (Cloudflare Worker). Empty = not configured; V2 redemption fails closed.
-  App.FIRST_GROUP_ADMISSION_URL = 'https://sos-first-group-admission.dror201031-b16.workers.dev';
+  App.FIRST_GROUP_ADMISSION_URL = globalThis.SOS_GROUP
+    ? globalThis.SOS_GROUP.admissionUrl
+    : 'https://sos-first-group-admission.dror201031-b16.workers.dev';
 
   // AC1: adminSourceKeys are PUBLIC keys only. Never treat 64-hex as private K.
-  const adminSourceKeys = ['ede1e7fabb758aca75ae548680a206a234c6d6b257834b111d284c3692e67601'];
+  const adminSourceKeys = [
+    globalThis.SOS_GROUP
+      ? globalThis.SOS_GROUP.adminPubkey
+      : 'ede1e7fabb758aca75ae548680a206a234c6d6b257834b111d284c3692e67601',
+  ];
   App.adminSourceKeys = adminSourceKeys.slice();
   App.adminPublicKeys = App.adminPublicKeys || new Set();
   adminSourceKeys.forEach((rawKey) => {

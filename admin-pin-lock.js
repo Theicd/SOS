@@ -45,6 +45,16 @@
 
   // ---------------------------------------------------------------- facade
 
+  /**
+   * Group without an admin server (group-config.js, empty admissionUrl): there is nowhere to verify a PIN, so the
+   * signed admin key alone is the authority. Never true for SOS010.
+   */
+  function serverless() {
+    const g = globalThis.SOS_GROUP;
+    const p = App.Admin2faProtocol;
+    return !!(g && g.valid && !g.admissionUrl && !(p && p.isEnforced()));
+  }
+
   async function hasPin(pubkey) {
     const c = C();
     const pk = pubkey == null ? actor() : normalizePubkey(pubkey);
@@ -64,11 +74,13 @@
   }
 
   function isUnlocked(pubkey) {
+    if (serverless()) return !!actor() && App.guestMode !== true && (pubkey == null || normalizePubkey(pubkey) === actor());
     const c = C();
     return !!c && c.isActive(pubkey);
   }
 
   function touch() {
+    if (serverless()) return;
     const c = C();
     if (c) c.touch();
   }

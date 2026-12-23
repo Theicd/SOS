@@ -448,10 +448,10 @@
         <div class="video-call-dialog__hud">
           <div class="video-call-dialog__status" style="display:flex; align-items:center; gap:10px;">
             <div class="video-call-dialog__avatar" style="width:40px;height:40px;border-radius:999px;background:#243042;color:#fff;display:grid;place-items:center;overflow:hidden;flex:0 0 auto;">
-              ${picture ? `<img src="${picture}" alt="${name}" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove();">` : `<span style="font-weight:700;">${initials}</span>`}
+              ${picture ? `<img src="${App.escapeHtml(String(picture))}" alt="${App.escapeHtml(String(name))}" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove();">` : `<span style="font-weight:700;">${initials}</span>`}
             </div>
             <div style="display:flex;flex-direction:column;">
-              <span class="video-call-dialog__name">${name}</span>
+              <span class="video-call-dialog__name">${App.escapeHtml(String(name))}</span>
               <span class="video-call-dialog__label">${isIncoming? 'שיחת וידאו נכנסת...' : 'מחייג וידאו...'}</span>
             </div>
             <span class="video-call-dialog__timer" hidden style="margin-inline-start:auto;">0:00</span>

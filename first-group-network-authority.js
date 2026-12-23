@@ -18,7 +18,7 @@
 
   const App = window.NostrApp || (window.NostrApp = {});
 
-  const GROUP_ID = 'israel-network';
+  const GROUP_ID = ((globalThis.SOS_GROUP && globalThis.SOS_GROUP.networkTag) || 'israel-network');
   const KIND_CONTROL = 39001;
   const KIND_MEMBERSHIP = 39003;
   const KIND_ATTESTATION = 39004;
