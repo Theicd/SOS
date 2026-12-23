@@ -2446,9 +2446,9 @@
     <script src="./admin-2fa-protocol.js?pkg=899p4&g=1"></script>
     <script src="./key-storage.js?pkg=899" defer></script>
     <script src="./identity-storage-bootstrap.js?pkg=899" defer></script>
-    <script src="./config.js?pkg=899p&ap=1&g=1" defer></script>
+    <script src="./config.js?pkg=899p&ap=2&g=1" defer></script>
     <script src="./community-context.js?pkg=899g4&g=1" defer></script>
-    <script src="./community-branding-ui.js?pkg=899g4" defer></script>
+    <script src="./community-branding-ui.js?pkg=899g4&g=2" defer></script>
     <script src="./community-feed-selection.js?pkg=899g4" defer></script>
     <script src="./access-control-v2-local-test.js?v=20260926acv2prod1" defer></script>
     <script src="./access-control.js?v=20260923ac1" defer></script>
@@ -2570,11 +2570,11 @@
     <script src="./first-group-admin.js?pkg=899q&g=1" defer></script>
     <script src="./admin-settings-ui.js?pkg=899j" defer></script>
     <script src="./member-directory-ui.js?v=20260923ac7" defer></script>
-    <script src="./group-reports.js?v=20261204contact1&pkg=899m&g=1" defer></script>
-    <script src="./group-admin-product-ui.js?pkg=899q&ap=1&ni=1&g=1" defer></script>
+    <script src="./group-reports.js?v=20261223gr2&pkg=899m&g=1" defer></script>
+    <script src="./group-requests.js?v=1" defer></script>
+    <script src="./group-admin-product-ui.js?pkg=899q&ap=2&ni=2&g=2" defer></script>
     <script src="./invite-service.js?pkg=899p&g=1" defer></script>
     <script src="./vendor/qrcode-browser.js?v=20260926web1" defer></script>
-    <script src="./sos-invite-qr-ui.js?v=20260926web1" defer></script>
     <script src="./sos-md2-pairing-qr.js?v=20261012&pkg=899s15" defer></script>
     <script src="./vendor/sos-noble-schnorr.js?v=20261012&pkg=899s15" defer></script>
     <script src="./sos-md2-pairing-session.js?v=20261014&pkg=899s23" defer></script>
@@ -2585,7 +2585,7 @@
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
     <script src="./sos-web-linked-devices.js?v=20261205cleanup1&pkg=899s60" defer></script>
-    <script src="./guest-auth.js?v=20261223-keyshare2&g=1" defer></script>
+    <script src="./guest-auth.js?v=20261223-open3&g=1" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./chat-e2ee.js?v=20260929cb1" defer></script>
@@ -2674,7 +2674,9 @@
           var search = window.location.search || '';
           var hash = window.location.hash || '';
           // מציג https://sos010.com/ במקום https://sos010.com/videos.html
-          history.replaceState(null, '', base + '/' + search + hash);
+          // (קבוצה בכתובת משנה, למשל name.github.io/sos-group/, נשארת בתיקייה שלה)
+          var dir = String(window.location.pathname || '/').replace(/[^/]*$/, '');
+          history.replaceState(null, '', base + dir + search + hash);
         }
       })();
     </script>
@@ -2716,10 +2718,6 @@
             <button type="button" class="top-bar__dropdown-item" id="topBarLinkedDevices">
               <i class="fa-solid fa-desktop" aria-hidden="true"></i>
               <span>מכשירים מקושרים</span>
-            </button>
-            <button type="button" class="top-bar__dropdown-item" id="topBarInviteFriend" hidden style="display:none">
-              <i class="fa-brands fa-whatsapp"></i>
-              <span>הזמן משתמש</span>
             </button>
             <button type="button" class="top-bar__dropdown-item" id="pwa-install-menu-btn">
               <i class="fa-solid fa-mobile-screen-button"></i>
@@ -3602,21 +3600,6 @@
           </div>
         </div>
 
-        <!-- שלב הרשמה: הזמנה -->
-        <div id="authStepInvite" class="auth-step" style="display:none;">
-          <button type="button" id="btnBackFromInvite" style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; cursor: pointer; color: #666;">→</button>
-          <h2 style="margin-bottom: 12px; font-size: 22px;">הזמנה לרשת</h2>
-          <p style="margin-bottom: 18px; color: #666; font-size: 14px; line-height: 1.5;">
-            פתיחת משתמש חדש אפשרית עם קוד הזמנה שקיבלתם מחבר ברשת (בדרך כלל בקישור מוואטסאפ).
-          </p>
-          <input type="text" id="signupInviteCodeInput" placeholder="קוד הזמנה" autocomplete="off" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;" />
-          <input type="tel" id="signupInvitePhoneInput" hidden autocomplete="off" tabindex="-1" aria-hidden="true" />
-          <p id="inviteStatus" style="margin-bottom: 15px; font-size: 14px; min-height: 20px;"></p>
-          <button type="button" class="button-primary" id="btnInviteNext" style="width: 100%; padding: 14px; font-size: 16px;">
-            המשך
-          </button>
-        </div>
-
         <!-- שלב 1 הרשמה: מייל -->
         <div id="authStepEmail" class="auth-step" style="display:none;">
           <button type="button" id="btnBackFromEmail" style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; cursor: pointer; color: #666;">→</button>
@@ -3736,8 +3719,6 @@
         </div>
       </div>
     </div>
-
-    <!-- הזמנת משתמש: בלי מודאל טלפון — נפתח ישירות וואטסאפ לבחירת איש קשר | HYPER CORE TECH -->
 
     <div class="policy-modal" id="policyModal" aria-hidden="true">
       <div

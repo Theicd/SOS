@@ -3,27 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://*.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
   <title>פתיחת קבוצה חדשה · SOS</title>
   <style>
     body{margin:0;background:#0f1117;color:#f2f2f2;font:16px/1.55 system-ui,sans-serif}
     main{max-width:520px;margin:0 auto;padding:20px}
     h1{font-size:1.4rem}
     section{background:#181b24;border:1px solid #2b3040;border-radius:14px;padding:16px;margin:12px 0}
-    h2{font-size:1.05rem;margin:0 0 8px}
-    input,textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #39405a;background:#0f1117;color:#fff;font:inherit}
+    h2{font-size:1.1rem;margin:0 0 8px}
+    label.field{display:block;margin:12px 0 4px}
+    input[type=text],textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #39405a;background:#0f1117;color:#fff;font:inherit}
     textarea{direction:ltr;font-family:monospace;font-size:.85rem;resize:none}
-    button,a.btn{display:inline-block;border:0;border-radius:8px;padding:10px 14px;margin:6px 0 0 4px;background:#2a3142;color:#fff;font:inherit;cursor:pointer;text-decoration:none}
-    .primary{background:#3d7eff}
+    button,a.btn{display:inline-block;border:0;border-radius:8px;padding:11px 16px;margin:8px 0 0 6px;background:#2a3142;color:#fff;font:inherit;cursor:pointer;text-decoration:none}
+    button.primary,a.btn.primary{background:#3d7eff;font-weight:600}
+    [hidden]{display:none !important}
+    button.wide{width:100%;margin-left:0;font-size:1.05rem;padding:14px}
     button:disabled{opacity:.45;cursor:not-allowed}
-    .warn{color:#ffcf6b;font-size:.9rem}
+    .note{color:#b9c0d0;font-size:.9rem}
+    .warn{color:#ffcf6b;font-size:.92rem}
     .err{color:#ff8f8f;min-height:1.4em}
+    #logoPreview{max-width:72px;max-height:72px;border-radius:10px;display:block;margin-top:8px}
+    ol.steps{list-style:none;padding:0;margin:0}
+    ol.steps li{padding:8px 0;color:#8d95a8}
+    ol.steps li::before{content:"○ ";}
+    ol.steps li.run{color:#fff}
+    ol.steps li.run::before{content:"◌ ";color:#3d7eff}
+    ol.steps li.done{color:#7be0a0}
+    ol.steps li.done::before{content:"✓ ";}
+    ol.steps li.fail{color:#ff8f8f}
+    ol.steps li.fail::before{content:"✕ ";}
+    #siteUrl{direction:ltr;display:inline-block;word-break:break-all;color:#8eb6ff}
   </style>
 </head>
 <body>
   <main>
     <h1>פתיחת קבוצה חדשה</h1>
+
+    <section id="stepBlocked" hidden>
+      <p id="blockedText"></p>
+      <a class="btn" href="./">חזרה ל-SOS</a>
+    </section>
+
     <section id="existing" hidden>
       <h2>במחשב הזה כבר מוגדרת קבוצת ניסיון</h2>
       <p id="existingName"></p>
@@ -31,30 +53,59 @@
       <p class="warn">מילוי הטופס למטה יחליף אותה בקבוצה חדשה.</p>
     </section>
 
-    <section>
-      <h2>1. שם הקבוצה</h2>
-      <input id="groupName" maxlength="40" autocomplete="off" placeholder="לדוגמה: שכנים בצפון">
-    </section>
-
-    <section>
-      <h2>2. מפתח המנהל של הקבוצה</h2>
-      <p class="warn">מפתח חדש ונפרד לקבוצה הזו. אל תשתמשו במפתח הראשי של SOS010 ואל תשלחו את המפתח לאיש.</p>
-      <button type="button" id="makeKey" class="primary">יצירת מפתח מנהל</button>
-      <div id="keyBox" hidden>
-        <textarea id="keyText" rows="2" readonly></textarea>
-        <button type="button" id="copyKey">העתקה</button>
-        <button type="button" id="saveKey">הורדה כקובץ</button>
-        <p><label><input type="checkbox" id="keySaved" style="width:auto"> שמרתי את המפתח במקום בטוח. בלעדיו אי אפשר לנהל את הקבוצה.</label></p>
+    <section id="stepName" hidden>
+      <h2>שלב 1 מתוך 3: שם הקבוצה</h2>
+      <input type="text" id="groupName" maxlength="40" autocomplete="off" placeholder="לדוגמה: שכנים בצפון" aria-label="שם הקבוצה">
+      <label class="field" for="logoFile">לוגו (לא חובה, אפשר גם אחר כך)</label>
+      <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp">
+      <img id="logoPreview" alt="תצוגת הלוגו" hidden>
+      <div id="githubIntro">
+        <p class="note">האתר של הקבוצה נשמר בחינם בחשבון GitHub שלך, וכל השאר נעשה אוטומטית. אין לך חשבון? במסך הבא לחץ על Create an account, ואחרי ההרשמה תחזור לכאן.</p>
+        <p class="note">GitHub יבקש לאשר גישה למאגרים שלך. הגישה משמשת רק לפתיחת הקבוצה ומתבטלת בסוף.</p>
       </div>
+      <button type="button" id="connect" class="primary wide" disabled>המשך</button>
     </section>
 
-    <section>
-      <h2>3. סיום</h2>
-      <button type="button" id="create" class="primary" disabled>יצירת הקבוצה</button>
-      <p id="status" class="err" role="alert"></p>
-      <div id="done" hidden></div>
+    <section id="stepKey" hidden>
+      <h2>שלב 2 מתוך 3: מפתח המנהל</h2>
+      <p>זה המפתח שלך לניהול הקבוצה "<b id="keyGroupName"></b>". שמור אותו: אי אפשר לשחזר אותו, ומי שמחזיק בו שולט בקבוצה.</p>
+      <textarea id="keyText" rows="2" readonly aria-label="מפתח המנהל"></textarea>
+      <button type="button" id="saveKey" class="primary">הורדה כקובץ</button>
+      <button type="button" id="copyKey">העתקה</button>
+      <p><label><input type="checkbox" id="keySaved"> שמרתי את המפתח במקום בטוח</label></p>
+      <button type="button" id="create" class="primary wide" disabled>פתח את הקבוצה</button>
     </section>
+
+    <section id="stepUpdate" hidden>
+      <h2>כבר יש לך קבוצה בחשבון הזה</h2>
+      <p>בכל חשבון GitHub אפשר לפתוח קבוצה אחת. אפשר לעדכן אותה לגרסה האחרונה של SOS. השם, המפתח והמשתמשים לא משתנים.</p>
+      <a class="btn" id="existingSite" target="_blank" rel="noopener">כניסה לקבוצה</a>
+      <button type="button" id="update" class="primary">עדכון לגרסה האחרונה</button>
+    </section>
+
+    <section id="stepRun" hidden>
+      <h2>שלב 3 מתוך 3: פותחים את הקבוצה</h2>
+      <p class="note">זה לוקח כמה דקות. השאר את הדף פתוח.</p>
+      <ol class="steps">
+        <li id="runCopy">מעתיקים את האתר לחשבון שלך</li>
+        <li id="runConfig">מגדירים שם, לוגו ומפתח</li>
+        <li id="runPages">מפעילים את האתר</li>
+        <li id="runLive">מחכים שהאתר יעלה</li>
+      </ol>
+      <button type="button" id="retry" class="primary" hidden>נסה שוב</button>
+    </section>
+
+    <section id="stepDone" hidden>
+      <h2 id="doneTitle">הקבוצה מוכנה 🎉</h2>
+      <p>הכתובת שלה:<br><a id="siteUrl" target="_blank" rel="noopener"></a></p>
+      <a class="btn primary" id="siteOpen" target="_blank" rel="noopener">כניסה לקבוצה</a>
+      <button type="button" id="copyUrl">העתקת הקישור</button>
+      <p class="note">בכניסה הראשונה: לחץ "הירשם", בחר "יש לי כבר קוד אישי" והדבק את מפתח המנהל. אחר כך פתח "ניהול קבוצה" ולחץ "הפעלת ניהול הקבוצה". משם מאשרים משתמשים חדשים.</p>
+    </section>
+
+    <p id="status" class="err" role="alert"></p>
   </main>
+  <script src="./group-hosting-config.js"></script>
   <script src="./vendor/nostr.bundle.min.js"></script>
   <script src="./open-group.js"></script>
 </body>

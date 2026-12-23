@@ -270,13 +270,9 @@
   const inviteTtlOverride = Number(window.localStorage.getItem('nostr_invite_ttl_seconds'));
   App.INVITE_TTL_SECONDS =
     inviteTtlOverride > 0 && inviteTtlOverride < App.INVITE_DEFAULT_TTL_SECONDS ? inviteTtlOverride : App.INVITE_DEFAULT_TTL_SECONDS;
-  // מצב ההצטרפות. true = הרשמה בלי הזמנה, המפתח מוצג למשתמש, ופרסום רק אחרי אישור מנהל.
-  // קבוצה נפרדת (group-config.js) עובדת תמיד כך. ב-SOS010 זה כבוי עד שמחליטים להפעיל:
-  // הפעלה תחסום פרסום גם לכל המשתמשים הוותיקים שעוד לא אושרו על ידי המנהל.
-  const SOS010_ADMIN_APPROVAL = false;
-  App.REQUIRE_ADMIN_APPROVAL = globalThis.SOS_GROUP ? true : SOS010_ADMIN_APPROVAL;
-  // ברירת מחדל ב-SOS010: חובת הזמנה. לביטול זמני: localStorage nostr_require_invite = '0'
-  App.REQUIRE_INVITE_FOR_SIGNUP = App.REQUIRE_ADMIN_APPROVAL ? false : window.localStorage.getItem('nostr_require_invite') !== '0';
+  // מצב אחד קבוע לכל הקבוצות, כולל SOS010: הרשמה חופשית בלי הזמנה, ופרסום/תגובה רק אחרי אישור מנהל.
+  App.REQUIRE_ADMIN_APPROVAL = true;
+  App.REQUIRE_INVITE_FOR_SIGNUP = false;
   App.APPROVAL_SINCE = 1797897600; // 2026-12-22 00:00 UTC: older content stays visible
   // חלק קונפיגורציה (config.js) – מגבלת אורך נתוני תמונה המוטמעת (Data URL) עבור resize ב-utils
   // יישור למגבלת המדיה הכללית כדי למנוע כיווץ יתר שגורם לתמונות "קטנות" לאחר העלאה

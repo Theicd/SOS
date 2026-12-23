@@ -15,6 +15,7 @@
   const admin = String(raw.adminPubkey || '').trim().toLowerCase();
   const name = String(raw.name || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 40);
   const url = String(raw.admissionUrl || '').trim();
+  const logo = /^\.\/group-logo\.(png|webp)$/.test(String(raw.logo || '')) ? String(raw.logo) : '';
   const valid =
     /^sos-[a-z0-9-]{4,48}$/.test(tag) &&
     /^[0-9a-f]{64}$/.test(admin) &&
@@ -27,6 +28,7 @@
     name: valid ? name : 'הגדרת קבוצה שגויה',
     adminPubkey: valid ? admin : '0'.repeat(64),
     admissionUrl: valid ? url : '',
+    logo: valid ? logo : '',
   });
 
   if (typeof root.document === 'undefined') return;
@@ -38,6 +40,15 @@
       box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#111;color:#fff;font:18px system-ui;text-align:center;direction:rtl';
       doc.body.appendChild(box);
       return;
+    }
+    if (logo) {
+      doc.querySelectorAll('img[src*="icons/sos-logo"]').forEach((img) => {
+        img.src = logo;
+        img.alt = name;
+      });
+      doc.querySelectorAll('source[srcset*="icons/sos-logo"]').forEach((src) => {
+        src.srcset = logo;
+      });
     }
     const badge = doc.createElement('div');
     badge.id = 'sosGroupBadge';

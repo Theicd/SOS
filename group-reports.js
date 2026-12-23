@@ -10,6 +10,7 @@
   const App = window.NostrApp || (window.NostrApp = {});
 
   const SCHEMA = 'sos-group-report-v1';
+  const SCHEMAS = Object.freeze([SCHEMA, 'sos-group-request-v1']);
   const WRAP_KIND = 39010;
   const SEAL_KIND = 13;
   const RUMOR_KIND = 1984;
@@ -178,17 +179,31 @@
     }
     const recipients = moderatorRecipients(excludePk);
     if (!recipients.length) return { ok: false, code: 'NO_MODERATORS' };
+    return sendPrivate(body, recipients);
+  }
+
+  /** Seals a body to exact recipients. deliveredTo lists who actually got it. */
+  async function sendPrivate(message, recipientsIn) {
+    const s = signer();
+    const self = me();
+    if (!self || !s || typeof s.signCallSeal !== 'function' || typeof s.nip44P2pEncrypt !== 'function') {
+      return { ok: false, code: 'NO_IDENTITY' };
+    }
+    const body = Object.assign({ groupId: GROUP_ID }, message);
+    const recipients = Array.from(new Set((recipientsIn || []).map(norm).filter(Boolean))).slice(0, MAX_RECIPIENTS);
+    if (!recipients.length) return { ok: false, code: 'BAD_TARGET' };
     const rumorBase = { kind: RUMOR_KIND, pubkey: self, created_at: Math.floor(Date.now() / 1000), tags: [], content: JSON.stringify(body) };
     const rumor = Object.assign({ id: window.NostrTools.getEventHash(rumorBase) }, rumorBase);
-    let delivered = 0;
+    const deliveredTo = [];
     for (const pk of recipients) {
       try {
         const seal = await sealFor(rumor, pk);
         await publish(wrapSeal(seal, pk));
-        delivered += 1;
+        deliveredTo.push(pk);
       } catch (_e) {}
     }
-    return delivered ? { ok: true, code: 'DELIVERED', delivered, recipients: recipients.length } : { ok: false, code: 'PUBLISH_FAILED' };
+    const delivered = deliveredTo.length;
+    return delivered ? { ok: true, code: 'DELIVERED', delivered, deliveredTo, recipients: recipients.length } : { ok: false, code: 'PUBLISH_FAILED' };
   }
 
   // ---------------------------------------------------------------- submit (reporter)
@@ -277,12 +292,25 @@
       const rumor = JSON.parse(await Promise.resolve(s.nip44P2pDecrypt(seal.content, seal.pubkey)));
       if (!rumor || rumor.kind !== RUMOR_KIND || norm(rumor.pubkey) !== norm(seal.pubkey)) throw new Error('rumor');
       const body = JSON.parse(String(rumor.content || ''));
-      if (!body || body.schema !== SCHEMA || body.groupId !== GROUP_ID) throw new Error('schema');
+      if (!body || SCHEMAS.indexOf(body.schema) === -1 || body.groupId !== GROUP_ID) throw new Error('schema');
       out = { from: norm(seal.pubkey), createdAt: Number(rumor.created_at) || 0, body };
     } catch (_e) {
       out = null;
     }
     opened.set(wrap.id, out);
+    return out;
+  }
+
+  /** Opened private messages of one schema addressed to this key. */
+  async function listPrivate(schema) {
+    const self = me();
+    if (!self) return [];
+    const wraps = await query({ kinds: [WRAP_KIND], '#p': [self], limit: INBOX_LIMIT });
+    const out = [];
+    for (const w of wraps) {
+      const o = await openWrap(w);
+      if (o && o.body.schema === schema) out.push(o);
+    }
     return out;
   }
 
@@ -310,6 +338,7 @@
       const statusUpdates = [];
       items.forEach((it) => {
         const b = it.body;
+        if (b.schema !== SCHEMA) return;
         if (b.type === 'STATUS') {
           statusUpdates.push(it);
           return;
@@ -735,6 +764,8 @@
     setStatus,
     snapshot,
     resolutionAudit,
+    sendPrivate,
+    listPrivate,
   });
   App.GroupReports = api;
   window.SosGroupReports = api;

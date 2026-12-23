@@ -13,32 +13,29 @@
   const TABS = Object.freeze([
     { id: 'members', label: 'כל המשתמשים' },
     { id: 'admins', label: 'מנהלים' },
-    ...(App.REQUIRE_ADMIN_APPROVAL ? [] : [{ id: 'invites', label: 'הזמנות' }]),
     { id: 'reports', label: 'דיווחים' },
     { id: 'activity', label: 'פעילות ניהולית' },
+    { id: 'groups', label: 'קבוצות' },
   ]);
   // Older entry points (menu 'home', deep links) land on the matching new tab; group details live in advanced settings.
-  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'members', roles: 'members', settings: 'members', qr: 'invites', security: 'activity' });
-  const EDITABLE_ROLES = Object.freeze(['MEMBER', 'INVITER', 'MODERATOR', 'ADMIN', 'SENIOR_ADMIN']);
+  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'members', roles: 'members', settings: 'members', qr: 'members', invites: 'members', security: 'activity' });
+  const EDITABLE_ROLES = Object.freeze(['MEMBER', 'MODERATOR', 'ADMIN', 'SENIOR_ADMIN']);
   /** User-facing grouping only; the canonical capability set and its rules are unchanged. */
-  const INVITE_CAPS = ['INVITE_USERS', 'MANAGE_INVITES'];
-  const PRIMARY_CAPS = Object.freeze(
-    (App.REQUIRE_ADMIN_APPROVAL ? [] : ['INVITE_USERS']).concat(['MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST'])
-  );
+  // ההזמנות בוטלו. ההרשאות נשארות בפורמט החתום של הקבוצה, ולא מוצגות ולא ניתנות להענקה מהממשק.
+  const RETIRED_CAPS = Object.freeze(['INVITE_USERS', 'MANAGE_INVITES']);
+  const liveCaps = (caps) => caps.filter((c) => RETIRED_CAPS.indexOf(c) === -1);
+  const PRIMARY_CAPS = Object.freeze(['MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST']);
   const CAP_HELP = Object.freeze({
-    INVITE_USERS: 'מאפשר למשתמש ליצור הזמנות חדשות.',
     MODERATE_CONTENT: 'מאפשר להסיר פוסטים ותגובות של משתמשים אחרים.',
-    MANAGE_MEMBERS: 'מאפשר להוסיף ולהסיר חברים קיימים מהקבוצה. לא מאפשר לשנות הרשאות.',
+    MANAGE_MEMBERS: 'מאפשר לאשר משתמשים חדשים ולהסיר חברים מהקבוצה. לא מאפשר לשנות הרשאות.',
     MANAGE_BLOCKLIST: 'מאפשר לחסום ולשחרר חסימה של משתמשים בקבוצה.',
     MANAGE_ADMINS: 'מינוי והסרה של מנהלים.',
     MANAGE_PERMISSIONS: 'שינוי הרשאות של חברים.',
     MANAGE_GROUP_SETTINGS: 'שינוי שם, תיאור ולוגו של הקבוצה.',
-    MANAGE_INVITES: 'יצירה וביטול של כל ההזמנות ושינוי מדיניות ההזמנות.',
     VIEW_AUDIT_LOG: 'צפייה ביומן הפעולות הניהוליות.',
   });
   const INACTIVE_STATUS_TEXT = 'מערכת הניהול עדיין לא הופעלה. ניתן לצפות ולהכין הרשאות, אך לא לשמור שינויים.';
   const SAVE_AFTER_ACTIVATION_TEXT = 'ניתן לשמור לאחר הפעלת מערכת הניהול';
-  const ADMISSION_EXPLAIN_TEXT = 'שירות הקבלה יקבל הרשאה מוגבלת לצירוף חברים שהשתמשו בהזמנה בלבד.';
   const ACTIVE_WRITES_OFF_TEXT = 'מערכת הניהול הופעלה. שמירת שינויים תיפתח בשלב הבא.';
   const NO_DATA_TEXT = 'עדיין אין נתונים';
 
@@ -46,20 +43,10 @@
     ADD_ADMIN: 'הוספת מנהל',
     REMOVE_ADMIN: 'הסרת מנהל',
     REMOVE_MEMBER: 'הסרת חבר',
-    CREATE_INVITE: 'יצירת הזמנה',
-    COPY_LINK: 'העתקת קישור',
-    SHOW_QR: 'הצגת QR',
-    REVOKE_INVITE: 'ביטול הזמנה',
     SAVE_PERMISSIONS: 'שמירת הרשאות',
     SAVE_DETAILS: 'שמירת פרטים',
     CONFIRM: 'אישור',
     CANCEL: 'ביטול',
-  });
-
-  const POLICY_LABELS = Object.freeze({
-    EVERYONE: 'כל חבר מחובר',
-    AUTHORIZED_USERS_ONLY: 'רק בעלי הרשאת הזמנה',
-    ADMINS_ONLY: 'מנהלים בלבד',
   });
 
   const STATUS_LABELS = Object.freeze({
@@ -76,7 +63,6 @@
   let selectedMember = '';
   let draftCaps = null;
   let advancedCapsOpen = false;
-  let lastInvite = null;
   let busy = false;
   let searchQuery = '';
   let searchSeq = 0;
@@ -149,26 +135,6 @@
     const f = FGA();
     const p = controlProbe;
     return !isV2() && !!p && p.ok === true && p.controlEvents === 0 && p.relaysOk >= 2 && !!f && f.isConfiguredRoot(actor());
-  }
-
-  /** Gate 2: chain verified from relays, no admission delegation yet, root only, V2 off. */
-  function canActivateAdmission() {
-    const f = FGA();
-    const p = controlProbe;
-    return (
-      !isV2() &&
-      !!p &&
-      p.ok === true &&
-      p.status === 'VERIFIED' &&
-      p.relaysOk >= 2 &&
-      Array.isArray(p.admissionDelegates) &&
-      p.admissionDelegates.length === 0 &&
-      Array.isArray(p.admissionServiceCaps) &&
-      p.admissionServiceCaps.length === 0 &&
-      !!f &&
-      typeof f.activateAdmissionService === 'function' &&
-      f.isConfiguredRoot(actor())
-    );
   }
 
   function admissionServiceActive() {
@@ -263,13 +229,13 @@
   /** V2 off: every tab is read-only navigation for the root. V2 on: tabs follow signed authority. */
   function tabAllowed(tabId, s) {
     const id = TAB_ALIASES[tabId] || tabId;
+    if (id === 'groups') return !reportsOnly && canOpenNewGroup();
     if (!isV2()) return id !== 'reports' && TABS.some((t) => t.id === id);
     const v = s || sections();
     const f = FGA();
     if (reportsOnly) return id === 'reports' && !!v.reports;
     if (id === 'members') return !!v.members || (!!f && needsBootstrap());
     if (id === 'admins') return !!v.admins;
-    if (id === 'invites') return !!v.invites || !!v.createInvite;
     if (id === 'reports') return !!v.reports;
     if (id === 'activity') return !!v.security;
     return false;
@@ -457,7 +423,7 @@
     NOT_DEFAULT_COMMUNITY: 'פעולה זו זמינה בקבוצה הראשית בלבד',
     NOTHING_TO_RECONCILE: 'אין משתמשים להשלמת חברות',
     RECONCILE_PARTIAL: 'השלמת החברות הושלמה חלקית. נסו שוב כדי להשלים',
-    NOT_KNOWN_SOS_ACCOUNT: 'זה אינו חשבון SOS מוכר. מצטרפים לקבוצה רק דרך הזמנה.',
+    NOT_KNOWN_SOS_ACCOUNT: 'זה אינו חשבון SOS מוכר. המשתמש צריך קודם להירשם באתר הקבוצה.',
     TARGET_REMOVED: 'המשתמש הוסר מהקבוצה ולא יצורף מחדש אוטומטית',
     MEMBERSHIP_PENDING_READBACK: 'הצירוף נשלח וממתין לאישור הרשת. נסו לשמור את ההרשאות שוב בעוד רגע.',
     RELAY_QUERY_FAILED: 'אין חיבור לשרתי הרשת. נסו שוב בעוד רגע.',
@@ -642,7 +608,7 @@
   const USER_STATUS = Object.freeze({
     ROOT: 'בעלים של הקבוצה',
     ACTIVE: 'חבר פעיל',
-    LEGACY: App.REQUIRE_ADMIN_APPROVAL ? 'ממתין לאישור' : 'חשבון ותיק',
+    LEGACY: 'ממתין לאישור',
     REMOVED: 'הוסר',
     BLOCKED: 'חסום',
     CONFLICT: 'בבדיקה',
@@ -650,7 +616,7 @@
 
   const DIR_FILTERS = Object.freeze([
     { id: 'ALL', label: 'הכל' },
-    ...(App.REQUIRE_ADMIN_APPROVAL ? [{ id: 'LEGACY', label: 'ממתינים לאישור' }] : []),
+    { id: 'LEGACY', label: 'ממתינים לאישור' },
     { id: 'ACTIVE', label: 'חברים פעילים' },
     { id: 'BLOCKED', label: 'חסומים' },
     { id: 'REMOVED', label: 'הוסרו' },
@@ -659,7 +625,7 @@
   let knownUsers = null;
   let knownUsersLoading = false;
   let knownUsersError = '';
-  const DEFAULT_DIR_FILTER = App.REQUIRE_ADMIN_APPROVAL ? 'LEGACY' : 'ALL';
+  const DEFAULT_DIR_FILTER = 'LEGACY';
   let dirFilter = DEFAULT_DIR_FILTER;
   let dirQuery = '';
   let knownUsersGen = 0;
@@ -798,13 +764,13 @@
       displayName: (canon && canon.displayName) || (known && known.displayName) || '',
       avatar: (canon && canon.avatar) || (known && known.avatar) || '',
     };
-    const role = isRoot ? 'ROOT' : a.role;
+    const role = isRoot ? 'ROOT' : a.role === 'INVITER' ? 'MEMBER' : a.role;
     return {
       pubkey: pk,
       isRoot,
       role,
       roleLabel: f.roleLabel(role),
-      assigned: isRoot ? [] : a.assigned.slice(),
+      assigned: isRoot ? [] : liveCaps(a.assigned),
       status,
       canonStatus,
       statusLabel: USER_STATUS[status] || (isV2() ? 'לא חבר בקבוצה' : 'עדיין אין נתוני חברות'),
@@ -843,11 +809,11 @@
 
   function summaryCounts() {
     const f = FGA();
-    if (!isV2()) return { members: null, admins: configuredRoot() ? 1 : null, invites: null };
+    if (!isV2()) return { members: null, admins: configuredRoot() ? 1 : null, pending: null };
     const dir = f.directory('');
     const active = dir.filter((r) => r.status === 'ACTIVE').length;
-    const invites = f.listMyInvites().filter((r) => r.status === 'ACTIVE').length;
-    return { members: active || null, admins: f.admins().length || null, invites };
+    const pending = knownUsers ? pendingUsers().length : null;
+    return { members: active || null, admins: f.admins().length || null, pending };
   }
 
   function renderTop() {
@@ -879,7 +845,7 @@
     const c = summaryCounts();
     const metric = (label, id, v) => '<span>' + label + ': <b id="' + id + '">' + escapeHtml(v == null ? NO_DATA_TEXT : String(v)) + '</b></span>';
     document.getElementById('sosGapSummary').innerHTML =
-      metric('חברים', 'sosGapMemberCount', c.members) + metric('מנהלים', 'sosGapAdminCount', c.admins) + metric('הזמנות פעילות', 'sosGapInviteCount', c.invites);
+      metric('חברים', 'sosGapMemberCount', c.members) + metric('מנהלים', 'sosGapAdminCount', c.admins) + metric('ממתינים לאישור', 'sosGapPendingCount', c.pending);
   }
 
   function localMatches(q) {
@@ -957,14 +923,8 @@
       '<div class="gap-search"><label for="sosGapDirSearch">חיפוש ברשימה</label>' +
       '<input id="sosGapDirSearch" type="search" autocomplete="off" maxlength="120" placeholder="שם או מזהה משתמש"></div>' +
       '<div class="gap-sub" id="sosGapDirCount" aria-live="polite"></div>' +
+      '<div class="gap-actions" id="sosGapBulk"></div>' +
       '<div class="gap-list" id="sosGapMemberList"></div>';
-    if (s.removeMembers) {
-      html +=
-        '<h3 style="margin-top:16px">הצטרפויות ממתינות</h3>' +
-        '<p class="gap-note">ההצטרפות מאושרת אוטומטית. משתמש שהצטרפותו הושלמה יופיע ברשימת החברים.</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn" data-act="load-joins">רענון בקשות</button></div>' +
-        '<div class="gap-list" id="sosGapJoinList"></div>';
-    }
     body.innerHTML = html;
     const input = document.getElementById('sosGapDirSearch');
     input.value = dirQuery;
@@ -1003,7 +963,7 @@
       '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div>' +
       (act ? '<div class="gap-sub gap-dir-activity">' + escapeHtml(act) + '</div>' : '') +
       '</div>' + badge + roleChip +
-      (App.REQUIRE_ADMIN_APPROVAL && u.status === 'LEGACY' && sections().removeMembers
+      (u.status === 'LEGACY' && sections().removeMembers
         ? '<button type="button" class="gap-btn primary" data-act="confirm-member" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">אישור</button>'
         : '') +
       '<button type="button" class="gap-btn" tabindex="-1">ניהול</button></div>'
@@ -1024,6 +984,14 @@
     return u.pubkey.indexOf(q) !== -1 || displayName(u.pubkey, u.profile).toLowerCase().indexOf(q) !== -1;
   }
 
+  /** Registered accounts the admin has not approved yet. */
+  function pendingUsers() {
+    if (!knownUsers) return [];
+    const f = FGA();
+    const canon = new Map(f.directory('').map((r) => [r.pubkey, r]));
+    return knownUsers.rows.map((r) => userView(r.pubkey, canon.get(r.pubkey) || null)).filter((u) => u.status === 'LEGACY');
+  }
+
   /** Every identity known to SOS (global), with status in the selected community. */
   function renderDirList() {
     const list = document.getElementById('sosGapMemberList');
@@ -1040,6 +1008,17 @@
       .filter((u) => dirFilterMatch(u) && dirQueryMatch(u))
       .sort((a, b) => (b.isRoot ? 1 : 0) - (a.isRoot ? 1 : 0) || (b.lastActiveAt || 0) - (a.lastActiveAt || 0) || byName(a, b));
     list.innerHTML = shown.slice(0, DIR_MAX_ROWS).map(dirRowHtml).join('') || '<div class="gap-sub">לא נמצאו משתמשים</div>';
+    const pendingShown = shown.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
+    const bulk = document.getElementById('sosGapBulk');
+    if (bulk) {
+      bulk.innerHTML =
+        pendingShown.length > 1 && sections().removeMembers
+          ? '<button type="button" class="gap-btn" data-act="confirm-all" data-mutation="1">אישור כל הממתינים ברשימה (' + pendingShown.length + ')</button>'
+          : '';
+      bulk.dataset.pks = pendingShown.join(',');
+    }
+    const pendingMetric = document.getElementById('sosGapPendingCount');
+    if (pendingMetric && knownUsers) pendingMetric.textContent = String(all.filter((u) => u.status === 'LEGACY').length);
     if (count) {
       let txt = shown.length + ' מתוך ' + all.length + ' משתמשים';
       if (shown.length > DIR_MAX_ROWS) txt += ' (מוצגים ' + DIR_MAX_ROWS + ' ראשונים – אפשר לחפש)';
@@ -1077,30 +1056,6 @@
     return res;
   }
 
-  async function loadJoins() {
-    const f = FGA();
-    const list = document.getElementById('sosGapJoinList');
-    if (!list) return;
-    list.innerHTML = '<div class="gap-sub">טוען…</div>';
-    const res = await f.listPendingJoins();
-    if (!res.ok) {
-      list.innerHTML = '<div class="gap-sub">' + escapeHtml(errText(res)) + '</div>';
-      return;
-    }
-    list.innerHTML =
-      res.rows
-        .map((r) => {
-          const pk = String(r.memberPubkey || '');
-          const prof = profileOf(pk);
-          return (
-            '<div class="gap-item" data-pending-pk="' + escapeHtml(pk) + '">' + avatarHtml(pk, prof) +
-            '<div class="gap-user-main"><div class="gap-user-name">' + escapeHtml(displayName(pk, prof)) + '</div><div class="gap-sub gap-mono">' + escapeHtml(shortPk(pk)) + '</div></div>' +
-            '<span class="gap-sub gap-join-status">ממתין לאישור אוטומטי</span></div>'
-          );
-        })
-        .join('') || '<div class="gap-sub">אין בקשות ממתינות</div>';
-  }
-
   function renderAdmins(body) {
     const f = FGA();
     const root = configuredRoot();
@@ -1124,100 +1079,6 @@
         .join('') +
       '</div>' +
       '<p class="gap-note">כדי למנות מנהל חדש: חפשו את המשתמש, פתחו את כרטיס הניהול שלו ובחרו תפקיד.</p>';
-  }
-
-  function renderInvites(body) {
-    const f = FGA();
-    if (!isV2()) {
-      body.innerHTML =
-        '<div class="gap-actions"><button type="button" class="gap-btn primary" data-mutation="1" disabled>' + LABELS.CREATE_INVITE + '</button></div>' +
-        '<p class="gap-note">ניתן ליצור הזמנות מכאן לאחר הפעלת מערכת הניהול. בינתיים אפשר להזמין חברים דרך כפתור ההזמנה בתפריט הפרופיל.</p>';
-      return;
-    }
-    const s = sections();
-    let html =
-      '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="create-invite" data-mutation="1"' + (s.createInvite ? '' : ' disabled') + '>' + LABELS.CREATE_INVITE + '</button></div>';
-    if (lastInvite) {
-      html +=
-        '<div class="gap-row"><label for="sosGapInviteUrl">קישור הזמנה</label><input readonly id="sosGapInviteUrl" value="' + escapeHtml(lastInvite.inviteUrl) + '"></div>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn" data-act="copy-invite">' + LABELS.COPY_LINK + '</button></div>' +
-        '<canvas id="sosGapQrCanvas" width="240" height="240" aria-label="קוד QR להזמנה"></canvas>' +
-        '<p class="gap-note">שלחו את הקישור או את קוד ה-QR למשתמש. הקישור כולל קוד הזמנה בלבד.</p>';
-    }
-    html += '<p class="gap-note">הזמנה נועדה למי שעדיין לא משתמש ב-SOS. היא תקפה ל-24 שעות ולשימוש אחד בלבד.</p>';
-    html += '<div id="sosGapInviteLifecycle">' + inviteLifecycleHtml(s) + '</div>';
-    body.innerHTML = html;
-    if (lastInvite) {
-      f.renderInviteQr(document.getElementById('sosGapQrCanvas'), lastInvite.inviteUrl).then((r) => {
-        if (!r.ok) setMsg(errText(r), 'err');
-      });
-    }
-    if (!inviteLifecycle || Date.now() - inviteLifecycleAt > 30000) loadInviteLifecycle();
-  }
-
-  const INVITE_STATUS_LABEL = Object.freeze({ ACTIVE: 'פעילה', USED: 'נוצלה', EXPIRED: 'פגה', REVOKED: 'בוטלה' });
-  let inviteLifecycle = null;
-  let inviteLifecycleAt = 0;
-  let inviteLifecycleLoading = false;
-
-  function timeLeftText(sec) {
-    if (sec <= 0) return 'פג';
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return h > 0 ? 'בתוקף לעוד ' + h + ' שעות' + (m ? ' ו-' + m + ' דקות' : '') : 'בתוקף לעוד ' + Math.max(1, m) + ' דקות';
-  }
-
-  function inviteRowHtml(r, s) {
-    const when = (t) => (t ? new Date(t * 1000).toLocaleString('he-IL') : '');
-    const now = Math.floor(Date.now() / 1000);
-    const creator = r.creatorPubkey ? displayName(r.creatorPubkey, profileOf(r.creatorPubkey)) : '';
-    let detail = 'נוצרה ' + when(r.createdAt);
-    if (r.status === 'ACTIVE') detail += ' · ' + timeLeftText(r.expiresAt - now);
-    if (r.status === 'EXPIRED') detail += ' · פגה ' + when(r.expiresAt);
-    if (r.status === 'REVOKED' && r.revokedAt) detail += ' · בוטלה ' + when(r.revokedAt);
-    if (r.status === 'USED') {
-      if (r.usedBy) ensureProfile(r.usedBy);
-      detail += ' · נוצלה' + (r.usedBy ? ' על ידי ' + escapeHtml(displayName(r.usedBy, profileOf(r.usedBy))) : '') + (r.usedAt ? ' ב-' + when(r.usedAt) : '');
-    }
-    return (
-      '<div class="gap-item" data-invite-id="' + escapeHtml(r.inviteEventId) + '" data-invite-status="' + escapeHtml(r.status) + '">' +
-      '<div class="gap-user-main"><div>הזמנה ' + escapeHtml(r.shortId) + ' <span class="gap-chip">' + escapeHtml(INVITE_STATUS_LABEL[r.status] || r.status) + '</span></div>' +
-      '<div class="gap-sub">' + detail + (creator ? ' · יצר: ' + escapeHtml(creator) : '') + '</div></div>' +
-      (r.status === 'ACTIVE' && s.revokeInvites
-        ? '<button type="button" class="gap-btn danger" data-act="revoke-invite" data-mutation="1" data-invite-id="' + escapeHtml(r.inviteEventId) + '">' + LABELS.REVOKE_INVITE + '</button>'
-        : '') +
-      '</div>'
-    );
-  }
-
-  function inviteLifecycleHtml(s) {
-    if (!inviteLifecycle) return '<p class="gap-sub">טוען הזמנות…</p>';
-    if (!inviteLifecycle.ok) return '<p class="gap-sub">' + escapeHtml(errText(inviteLifecycle)) + '</p>';
-    const active = inviteLifecycle.rows.filter((r) => r.status === 'ACTIVE');
-    const history = inviteLifecycle.rows.filter((r) => r.status !== 'ACTIVE');
-    return (
-      '<h3>הזמנות פעילות</h3><div class="gap-list" id="sosGapInviteList">' +
-      (active.map((r) => inviteRowHtml(r, s)).join('') || '<p class="gap-note">אין הזמנות פעילות.</p>') +
-      '</div>' +
-      '<details id="sosGapInviteHistory" style="margin-top:12px"><summary>היסטוריית הזמנות (' + history.length + ')</summary>' +
-      '<div class="gap-list">' + (history.map((r) => inviteRowHtml(r, s)).join('') || '<p class="gap-note">אין היסטוריה.</p>') + '</div></details>'
-    );
-  }
-
-  async function loadInviteLifecycle() {
-    const f = FGA();
-    if (inviteLifecycleLoading || !f || typeof f.listInviteLifecycle !== 'function') return;
-    inviteLifecycleLoading = true;
-    try {
-      inviteLifecycle = await f.listInviteLifecycle();
-    } catch (e) {
-      inviteLifecycle = { ok: false, code: (e && e.code) || 'RELAY_QUERY_FAILED' };
-    } finally {
-      inviteLifecycleLoading = false;
-      inviteLifecycleAt = Date.now();
-    }
-    const box = document.getElementById('sosGapInviteLifecycle');
-    if (box) box.innerHTML = inviteLifecycleHtml(isV2() ? sections() : {});
   }
 
   function GR() {
@@ -1441,7 +1302,7 @@
       '<div class="gap-list" id="sosGapAudit">' +
       rows
         .map((r) => {
-          const detail = f.CAP_LABELS[r.detail] || POLICY_LABELS[r.detail] || BLOCKLIST_DETAIL[r.detail] || '';
+          const detail = f.CAP_LABELS[r.detail] || BLOCKLIST_DETAIL[r.detail] || '';
           const action = r.action === 'MEMBER_ACTIVE' && /UNBLOCK/.test(String(r.detail || '')) ? 'MEMBER_UNBLOCKED' : r.action;
           return (
             '<div class="gap-item" data-audit-action="' + escapeHtml(action) + '"><div><div>' + escapeHtml(ACTION_LABELS[action] || 'פעולת ניהול') + (detail ? ' · ' + escapeHtml(detail) : '') + '</div>' +
@@ -1480,40 +1341,22 @@
         (src ? '<button type="button" class="gap-btn" data-act="remove-logo" data-mutation="1">הסרת לוגו</button>' : '') +
         '</div>';
     }
-    if (s.settings && !App.REQUIRE_ADMIN_APPROVAL) {
-      html +=
-        '<div class="gap-row"><label for="sosGapPolicy">מי יכול ליצור הזמנות</label><select id="sosGapPolicy">' +
-        Object.keys(POLICY_LABELS)
-          .map((k) => '<option value="' + k + '"' + (k === info.invitePolicy ? ' selected' : '') + '>' + escapeHtml(POLICY_LABELS[k]) + '</option>')
-          .join('') +
-        '</select></div>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-policy" data-mutation="1">שמירת הגדרות</button></div>';
-    }
     if (canActivateControl()) {
       html +=
         '<h3>הפעלת מערכת הניהול</h3>' +
         '<p class="gap-sub">פעולה חד־פעמית של המנהל הראשי: יוצרת את שרשרת הבקרה החתומה של הקבוצה, בלי מנהלים נוספים ובלי חברים. תתבקשו לאשר בקוד מנהל.</p>' +
         '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapActivateControl" data-act="activate-control" data-gate15="1">הפעלת מערכת הניהול</button></div>';
     }
-    if (canActivateAdmission()) {
+    if (!isV2() && admissionServiceActive() && f.isConfiguredRoot(actor())) {
       html +=
-        '<h3>שירות קבלת חברים</h3>' +
-        '<p class="gap-sub" id="sosGapAdmissionExplain">' + escapeHtml(ADMISSION_EXPLAIN_TEXT) + ' תתבקשו לאשר בקוד מנהל.</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapActivateAdmission" data-act="activate-admission" data-gate2="1">הפעל שירות קבלת חברים</button></div>';
-    } else if (!isV2() && admissionServiceActive() && f.isConfiguredRoot(actor())) {
-      html +=
-        '<h3>שירות קבלת חברים</h3>' +
-        '<p class="gap-sub" id="sosGapAdmissionActive">שירות קבלת החברים פעיל. ההרשאה שלו מוגבלת לצירוף חברים שהשתמשו בהזמנה.</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapDeactivateAdmission" data-act="deactivate-admission" data-gate2="1">השבת שירות קבלת חברים</button></div>';
+        '<h3>שירות ישן שכבר לא בשימוש</h3>' +
+        '<p class="gap-sub" id="sosGapAdmissionActive">שירות צירוף אוטומטי מהתקופה שבה הצטרפו עם הזמנה. אפשר לבטל את ההרשאה שלו.</p>' +
+        '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapDeactivateAdmission" data-act="deactivate-admission" data-gate2="1">ביטול ההרשאה</button></div>';
     }
     const signerPk = controlProbe && controlProbe.admin2faSignerPubkey;
     html +=
       '<h3>מידע טכני</h3><ul class="gap-ref">' +
       (signerPk ? '<li>חותם אימות מנהל: <span class="gap-mono" id="sosGapAdmin2faSigner">' + escapeHtml(signerPk) + '</span></li>' : '') +
-      (controlProbe && controlProbe.status === 'VERIFIED'
-        ? '<li>שירות קבלת חברים: <span id="sosGapAdmissionState" data-active="' + (admissionServiceActive() ? '1' : '0') + '">' +
-          (admissionServiceActive() ? 'פעיל' : 'לא פעיל') + '</span></li>'
-        : '') +
       '<li>מזהה קבוצה: <span class="gap-mono">' + escapeHtml(f.FIRST_GROUP_ID) + '</span></li>' +
       '<li>מצב מערכת הניהול: <span class="gap-mono" id="sosGapControlCode">' + escapeHtml(controlStatus()) + '</span></li>' +
       '<li>מצב שרשרת הבקרה: <span class="gap-mono">' + escapeHtml(g && typeof g.getStatus === 'function' ? String(g.getStatus(f.FIRST_GROUP_ID) || '') : '') + '</span></li>' +
@@ -1521,15 +1364,15 @@
       '<li>סנכרון רשת: ' + (n && typeof n.isSynced === 'function' && n.isSynced() ? 'מסונכרן' : 'לא מסונכרן') + '</li>' +
       '<li>מפתח ציבורי של המנהל הראשי: <span class="gap-mono">' + escapeHtml(configuredRoot()) + '</span></li></ul>' +
       '<h3>תפקידים</h3><table><thead><tr><th>תפקיד</th><th>הרשאות</th></tr></thead><tbody>' +
-      f.ROLES.map(
+      f.ROLES.filter((r) => r.id !== 'INVITER').map(
         (r) =>
           '<tr><td>' + escapeHtml(r.label) + '</td><td>' +
-          escapeHtml(r.id === 'ROOT' ? 'כל ההרשאות (לא ניתן להעברה)' : r.preset ? r.preset.map((c) => f.CAP_LABELS[c]).join(', ') : r.id === 'MEMBER' ? 'חברות פעילה' : 'שילוב הרשאות') +
+          escapeHtml(r.id === 'ROOT' ? 'כל ההרשאות (לא ניתן להעברה)' : r.preset ? liveCaps(r.preset).map((c) => f.CAP_LABELS[c]).join(', ') : r.id === 'MEMBER' ? 'חברות פעילה' : 'שילוב הרשאות') +
           '</td></tr>'
       ).join('') +
       '</tbody></table>' +
       '<h3>הרשאות</h3><ul class="gap-ref" id="sosGapCapsCatalog">' +
-      Object.keys(f.CAP_LABELS)
+      liveCaps(Object.keys(f.CAP_LABELS))
         .map((c) => '<li data-cap="' + c + '">' + escapeHtml(f.CAP_LABELS[c]) + ' <span class="gap-mono gap-sub">' + c + '</span></li>')
         .join('') +
       '</ul></details>';
@@ -1597,18 +1440,17 @@
 
   /** Same derivation as FirstGroupAdmin roles: a role is a view of the canonical capability set. */
   function roleForCaps(caps) {
-    const c = caps || [];
+    const c = liveCaps(caps || []);
     if (c.indexOf('MANAGE_ADMINS') !== -1 || c.indexOf('MANAGE_PERMISSIONS') !== -1) return 'SENIOR_ADMIN';
     if (c.indexOf('MANAGE_MEMBERS') !== -1) return 'ADMIN';
     if (c.indexOf('MODERATE_CONTENT') !== -1) return 'MODERATOR';
-    if (c.indexOf('INVITE_USERS') !== -1 && c.length === 1) return 'INVITER';
     if (c.length) return 'DELEGATE';
     return 'MEMBER';
   }
 
   function rolePreset(id) {
     const r = FGA().ROLES.find((x) => x.id === id);
-    return r && r.preset ? r.preset.slice() : [];
+    return r && r.preset ? liveCaps(r.preset) : [];
   }
 
   /** V2 off: preparation only (all toggles usable, save disabled). V2 on: what the signed policy lets me grant. */
@@ -1641,9 +1483,7 @@
       (isChecked(c) ? ' checked' : '') + (isEnabled(c) ? '' : ' disabled') + '> <span><b>' + escapeHtml(f.CAP_LABELS[c]) + '</b>' +
       (CAP_HELP[c] ? '<span class="gap-sub gap-cap-help">' + escapeHtml(CAP_HELP[c]) + '</span>' : '') + '</span></label>';
     const primary = PRIMARY_CAPS.filter((c) => caps.indexOf(c) !== -1);
-    const advanced = caps.filter(
-      (c) => PRIMARY_CAPS.indexOf(c) === -1 && !(App.REQUIRE_ADMIN_APPROVAL && INVITE_CAPS.indexOf(c) !== -1)
-    );
+    const advanced = liveCaps(caps).filter((c) => PRIMARY_CAPS.indexOf(c) === -1);
     return (
       '<div class="gap-caps"' + (withIds ? ' id="sosGapCaps"' : '') + '>' +
       primary.map(item).join('') +
@@ -1715,7 +1555,7 @@
       body +=
         '<p class="gap-note" id="sosGapUserStateNote">' +
         (u.status === 'BLOCKED'
-          ? 'המשתמש חסום. הוא לא יכול לפרסם, להגיב, להזמין או לנהל, והתוכן שלו מוסתר ב-SOS.'
+          ? 'המשתמש חסום. הוא לא יכול לפרסם, להגיב או לנהל, והתוכן שלו מוסתר ב-SOS.'
           : 'המשתמש הוסר מהקבוצה. הוא לא יצורף מחדש אוטומטית. אפשר להוסיף אותו שוב ידנית, בלי הרשאות.') +
         '</p>';
       if (u.status === 'REMOVED' && s.removeMembers) foot = addMemberButtonHtml(u);
@@ -1733,7 +1573,7 @@
       }
       body +=
         '<p class="gap-note" id="sosGapLegacyNote" data-known="' + (checking ? 'checking' : '0') + '">' +
-        (checking ? 'בודק אם זה חשבון SOS…' : 'זה אינו חשבון SOS מוכר. מצטרפים לקבוצה רק דרך הזמנה.') +
+        (checking ? 'בודק אם זה חשבון SOS…' : 'זה אינו חשבון SOS מוכר. המשתמש צריך קודם להירשם באתר הקבוצה.') +
         '</p>';
     } else if (isV2() && !u.member && u.status !== 'LEGACY') {
       body +=
@@ -1748,7 +1588,7 @@
       const legacy = isV2() && u.status === 'LEGACY';
       if (legacy) {
         body +=
-          '<p class="gap-note" id="sosGapLegacyNote" data-known="1">חשבון SOS ותיק שעדיין לא צורף לקבוצה. אפשר לאשר אותו כחבר רגיל, בלי הרשאות, ' +
+          '<p class="gap-note" id="sosGapLegacyNote" data-known="1">המשתמש נרשם וממתין לאישור. עד האישור הוא לא יכול לפרסם ולהגיב. אפשר לאשר אותו כחבר רגיל, בלי הרשאות, ' +
           'או לבחור הרשאות ולשמור – הצירוף לקבוצה ייעשה באותה פעולה. שום הרשאה לא ניתנת אוטומטית.</p>';
       } else if (!u.member) {
         body += '<p class="gap-note">המשתמש עדיין לא מופיע כחבר בקבוצה. לאחר הפעלת מערכת הניהול תוכלו להוסיף אותו ולהעניק לו תפקיד. כבר עכשיו אפשר להכין תפקיד והרשאות.</p>';
@@ -1793,11 +1633,52 @@
     renderDrawer();
   }
 
-  /** Only the SOS010 main key, only on SOS010 itself (or a local copy of it). */
+  function REQ() {
+    return App.GroupRequests || null;
+  }
+
   function canOpenNewGroup() {
-    const root = Array.isArray(App.adminSourceKeys) ? String(App.adminSourceKeys[0] || '').toLowerCase() : '';
-    const host = String((window.location && window.location.hostname) || '');
-    return !globalThis.SOS_GROUP && !!root && actor() === root && /^(www\.)?sos010\.com$|^localhost$|^127\.0\.0\.1$/.test(host);
+    return !!REQ() && REQ().isMainAdmin();
+  }
+
+  let groupRequests = null;
+  let groupRequestsAt = 0;
+
+  function groupRequestHtml(r) {
+    const prof = profileOf(r.from);
+    ensureProfile(r.from);
+    return (
+      '<div class="gap-item" data-request-id="' + escapeHtml(r.requestId) + '">' + avatarHtml(r.from, prof) +
+      '<div class="gap-user-main"><div><b>' + escapeHtml(r.name) + '</b> <span class="gap-chip">' + escapeHtml(REQ().STATUS[r.status] || '') + '</span></div>' +
+      '<div class="gap-sub">מבקש: <span data-name-pk="' + escapeHtml(r.from) + '">' + escapeHtml(displayName(r.from, prof)) + '</span> · ' +
+      escapeHtml(new Date(r.createdAt * 1000).toLocaleDateString('he-IL')) + '</div>' +
+      (r.description ? '<div class="gap-sub">' + escapeHtml(r.description) + '</div>' : '') +
+      (r.group ? '<a href="' + escapeHtml(r.group.url) + '" target="_blank" rel="noopener" style="color:#8eb6ff">' + escapeHtml(r.group.url) + '</a>' : '') +
+      '</div>' +
+      (r.status === 'PENDING'
+        ? '<button type="button" class="gap-btn primary" data-act="group-approve" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">אישור</button>' +
+          '<button type="button" class="gap-btn danger" data-act="group-reject" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">דחייה</button>'
+        : '') +
+      '</div>'
+    );
+  }
+
+  function renderGroups(body) {
+    body.innerHTML =
+      '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapOpenGroup" data-act="open-group">➕ פתיחת קבוצה חדשה</button>' +
+      '<button type="button" class="gap-btn" data-act="groups-refresh">רענון</button></div>' +
+      '<h3>בקשות לפתיחת קבוצה</h3><div class="gap-list" id="sosGapGroupRequests">' +
+      (groupRequests ? groupRequests.map(groupRequestHtml).join('') || '<p class="gap-note">אין בקשות.</p>' : '<p class="gap-sub">טוען…</p>') +
+      '</div>';
+    if (!groupRequests || Date.now() - groupRequestsAt > 30000) loadGroupRequests();
+  }
+
+  async function loadGroupRequests() {
+    groupRequestsAt = Date.now();
+    const rows = await REQ().load().catch(() => []);
+    if (!canOpenNewGroup()) return;
+    groupRequests = rows;
+    if (isOpen() && activeTab === 'groups') renderGroups(document.getElementById('sosGapBodyMain'));
   }
 
   function renderTab(tabId) {
@@ -1834,18 +1715,14 @@
       closeDrawer();
       return;
     }
-    if (tab === 'admins') renderAdmins(body);
-    else if (tab === 'invites') renderInvites(body);
+    if (tab === 'groups') {
+      body.innerHTML = '<div id="sosGapBodyMain"></div>';
+      renderGroups(body.firstElementChild);
+    } else if (tab === 'admins') renderAdmins(body);
     else if (tab === 'reports') renderReports(body);
     else if (tab === 'activity') renderActivity(body);
     else if (tabAllowed('members', s)) renderMembers(body);
     else body.innerHTML = '<p class="gap-note">חפשו משתמש כדי לראות את התוכן שלו.</p>';
-    if (canOpenNewGroup()) {
-      body.insertAdjacentHTML(
-        'afterbegin',
-        '<div class="gap-actions"><a class="gap-btn primary" id="sosGapOpenGroup" href="./open-group.html" target="_blank" rel="noopener">➕ פתיחת קבוצה חדשה</a></div>'
-      );
-    }
     body.insertAdjacentHTML('beforeend', advancedHtml());
     bindAdvanced();
     renderDrawer();
@@ -1887,31 +1764,25 @@
     return res;
   }
 
-  /** Gate 2: owner-only admission service delegation change (step-up PIN through the Admin 2FA dialog). */
-  async function changeAdmission(activate) {
+  /** Owner-only: withdraws the capability of the old invitation service (step-up PIN through the Admin 2FA dialog). */
+  async function retireAdmission() {
     const f = FGA();
-    const fn = f && (activate ? f.activateAdmissionService : f.deactivateAdmissionService);
-    if (busy || typeof fn !== 'function') return null;
-    if (activate ? !canActivateAdmission() : !admissionServiceActive()) return null;
+    if (busy || !admissionServiceActive() || !f || typeof f.deactivateAdmissionService !== 'function') return null;
     const unlocked = await adminSession();
     if (!unlocked.ok) {
       setMsg(errText({ code: unlocked.code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' ? unlocked.code : 'ADMIN_PIN_REQUIRED' }), 'err');
       return unlocked;
     }
-    const yes = await confirmAction(
-      activate
-        ? ADMISSION_EXPLAIN_TEXT + ' להפעיל את שירות קבלת החברים?'
-        : 'להשבית את שירות קבלת החברים? הצטרפויות חדשות דרך השירות ייעצרו.'
-    );
+    const yes = await confirmAction('לבטל את ההרשאה של שירות הצירוף הישן?');
     if (!yes) {
       setMsg('הפעולה בוטלה', '');
       return { ok: false, code: 'CANCELLED' };
     }
     busy = true;
-    setMsg(activate ? 'הפעלת שירות קבלת חברים…' : 'השבתת שירות קבלת חברים…', '');
+    setMsg('מבטל את ההרשאה…', '');
     let res;
     try {
-      res = await fn.call(f);
+      res = await f.deactivateAdmissionService();
     } catch (e) {
       res = { ok: false, code: (e && e.code) || 'ERROR' };
     }
@@ -1919,7 +1790,7 @@
     if (res && res.ok) {
       const p = PIN();
       if (p) p.touch();
-      setMsg(activate ? 'שירות קבלת החברים הופעל' : 'שירות קבלת החברים הושבת', 'ok');
+      setMsg('ההרשאה בוטלה', 'ok');
     } else setMsg(errText(res), 'err');
     controlProbe = null;
     renderTab(activeTab);
@@ -1948,13 +1819,13 @@
     }
     if (act === 'bootstrap') return run('הפעלת ניהול', () => f.bootstrapFirstGroup({}));
     if (act === 'activate-control') return activateControl();
-    if (act === 'activate-admission') return changeAdmission(true);
-    if (act === 'deactivate-admission') return changeAdmission(false);
+    if (act === 'deactivate-admission') return retireAdmission();
     if (act === 'save-user') {
       const target = selectedMember;
       if (!target) return null;
       const before = f.authorityFor(target).assigned;
-      const caps = draftCaps ? draftCaps.slice() : before.slice();
+      // הרשאות הזמנה ישנות אינן מוצגות, ולכן השמירה לא נוגעת בהן.
+      const caps = draftCaps ? draftCaps.concat(before.filter((c) => RETIRED_CAPS.indexOf(c) !== -1)) : before.slice();
       const removing = before.some((c) => caps.indexOf(c) === -1);
       const legacy = userView(target).status === 'LEGACY';
       const res = legacy
@@ -1999,7 +1870,7 @@
       return run(
         'חסימת משתמש',
         () => f.blockMember(pk),
-        'לחסום את המשתמש? הוא לא יוכל לפרסם, להגיב, להזמין או לנהל, וכל התוכן שלו יוסתר ב-SOS.'
+        'לחסום את המשתמש? הוא לא יוכל לפרסם, להגיב או לנהל, וכל התוכן שלו יוסתר ב-SOS.'
       );
     }
     if (act === 'unblock-user') {
@@ -2051,7 +1922,6 @@
       renderTab('reports');
       return res;
     }
-    if (act === 'load-joins') return loadJoins();
     if (act === 'dir-filter') {
       const want = String(el.getAttribute('data-filter') || 'ALL');
       dirFilter = DIR_FILTERS.some((x) => x.id === want) ? want : 'ALL';
@@ -2079,52 +1949,38 @@
       if (selectedMember) renderDrawer();
       return res;
     }
+    if (act === 'open-group') return REQ().openPage({ root: true });
+    if (act === 'groups-refresh') return loadGroupRequests();
+    if (act === 'group-approve' || act === 'group-reject') {
+      const row = (groupRequests || []).find((r) => r.requestId === el.getAttribute('data-request'));
+      if (!row) return null;
+      const yes = act === 'group-approve';
+      const res = await run(
+        yes ? 'אישור הבקשה' : 'דחיית הבקשה',
+        () => REQ().decide(row, yes),
+        yes ? 'לאשר לפתוח את הקבוצה "' + row.name + '"?' : 'לדחות את הבקשה לקבוצה "' + row.name + '"?'
+      );
+      if (res && res.ok) {
+        row.status = yes ? 'APPROVED' : 'REJECTED';
+        renderTab('groups');
+      }
+      return res;
+    }
+    if (act === 'confirm-all') {
+      const box = document.getElementById('sosGapBulk');
+      const pks = String((box && box.dataset.pks) || '').split(',').filter((x) => /^[0-9a-f]{64}$/.test(x));
+      if (!pks.length) return null;
+      const res = await run(
+        'אישור כל הממתינים',
+        () => f.reconcileRegisteredMembers(pks, (n, total) => setMsg('מאשר משתמשים… ' + n + ' מתוך ' + total, '')),
+        'לאשר ' + pks.length + ' משתמשים? כולם יוכלו לפרסם ולהגיב, בלי הרשאות ניהול.'
+      );
+      if (res && res.granted) setMsg('אושרו ' + res.granted + ' משתמשים' + (res.failed ? ', ' + res.failed + ' נכשלו – אפשר לנסות שוב' : ''), res.failed ? 'err' : 'ok');
+      renderDirList();
+      return res;
+    }
     if (act === 'demote') {
       return run(LABELS.REMOVE_ADMIN, () => f.demoteAdmin(pk), 'להסיר את הרשאות הניהול של המשתמש?');
-    }
-    if (act === 'create-invite') {
-      const res = await run(LABELS.CREATE_INVITE, () => f.createInvite());
-      if (res && res.ok) {
-        lastInvite = res.invite;
-        inviteLifecycle = null;
-        renderTab('invites');
-      }
-      return res;
-    }
-    if (act === 'copy-invite') {
-      const url = lastInvite && lastInvite.inviteUrl;
-      if (!url) return null;
-      try {
-        await navigator.clipboard.writeText(url);
-        setMsg('הקישור הועתק', 'ok');
-      } catch (_e) {
-        const inp = document.getElementById('sosGapInviteUrl');
-        if (inp) {
-          inp.select();
-          try {
-            document.execCommand('copy');
-          } catch (_e2) {}
-        }
-        setMsg('הקישור מסומן להעתקה', 'ok');
-      }
-      window.__SOS_GAP_LAST_COPIED__ = url;
-      return { ok: true };
-    }
-    if (act === 'show-qr') return renderTab('invites');
-    if (act === 'revoke-invite') {
-      const id = el.getAttribute('data-invite-id') || '';
-      const lc = inviteLifecycle && inviteLifecycle.ok ? inviteLifecycle.rows.find((r) => r.inviteEventId === id) : null;
-      if (!lc) return null;
-      const row = { eventId: lc.inviteEventId, event: lc.event };
-      const res = await run(LABELS.REVOKE_INVITE, () => f.revokeInvite(row), 'לבטל את ההזמנה? הקישור יפסיק לעבוד.');
-      if (res && res.ok && lastInvite && lastInvite.eventId === row.eventId) lastInvite = null;
-      inviteLifecycle = null;
-      renderTab('invites');
-      return res;
-    }
-    if (act === 'save-policy') {
-      const v = (document.getElementById('sosGapPolicy') || {}).value;
-      return run('שמירת הגדרות', () => f.setInvitePolicy(v));
     }
     return null;
   }
@@ -2273,30 +2129,12 @@
     ].join('|');
   }
 
-  /** Top-bar "הזמן משתמש" exists only for principals who may create an invite (server still enforces). */
-  function inviteMenuAllowed() {
-    if (App.REQUIRE_ADMIN_APPROVAL) return false; // open signup: no invitations
-    if (App.guestMode || !actor()) return false;
-    const f = FGA();
-    if (isV2()) return !!f && typeof f.visibleSections === 'function' && f.visibleSections().createInvite === true;
-    return typeof App.canCreateInviteUi === 'function' && App.canCreateInviteUi() === true;
-  }
-
-  function syncInviteMenuItem() {
-    const btn = document.getElementById('topBarInviteFriend');
-    if (!btn) return;
-    const show = inviteMenuAllowed();
-    btn.hidden = !show;
-    btn.style.display = show ? '' : 'none';
-  }
-
   let chromeOwner = '';
   let renderedFingerprint = '';
   function ensureMenuEntry() {
     ensureStyles();
     if (chromeOwner !== actor()) {
       chromeOwner = actor();
-      lastInvite = null;
       selectedMember = '';
       draftCaps = null;
       searchQuery = '';
@@ -2305,6 +2143,7 @@
       knownUsersLoading = false;
       knownUsersError = '';
       knownUsersGen++;
+      groupRequests = null;
       dirQuery = '';
       dirFilter = DEFAULT_DIR_FILTER;
       knownExtra.clear();
@@ -2337,9 +2176,8 @@
         if (pb) pb.setAttribute('aria-expanded', 'false');
         open('home');
       });
-      const invite = document.getElementById('topBarInviteFriend');
-      if (invite && invite.parentNode) invite.parentNode.insertBefore(item, invite.nextSibling);
-      else menu.appendChild(item);
+      const anchor = document.getElementById('topBarLinkedDevices');
+      menu.insertBefore(item, anchor && anchor.parentNode === menu ? anchor.nextSibling : null);
     }
     if (item) {
       const span = item.querySelector('span');
@@ -2350,7 +2188,6 @@
       item.style.display = showControl ? '' : 'none';
     }
     refreshReportBadge();
-    syncInviteMenuItem();
     const createBtn = document.getElementById('sosGroupCreateMenuEntry');
     if (createBtn) createBtn.remove();
     const legacy = document.getElementById('sosAdminSettingsEntry');
@@ -2404,7 +2241,6 @@
     canSeeGroupControl,
     canSeeReportsEntry,
     canSeeControlMenu,
-    inviteMenuAllowed,
     openReports,
     controlStatus,
     isActiveMember,

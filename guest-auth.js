@@ -74,11 +74,7 @@
     emailHash: '',
     name: '',
     avatarDataUrl: '',
-    privateKey: '',
-    inviteCode: '',
-    invitePhone: '',
-    invitePhoneHash: '',
-    inviterPubkey: ''
+    privateKey: ''
   };
 
   function normalizeEmail(email) {
@@ -117,7 +113,7 @@
 
   function shouldUseWorkerCreate() {
     // הצגת המפתח למשתמש בהרשמה. להחזרת הכספת: App.SHOW_KEY_ON_SIGNUP = false
-    if (App.REQUIRE_ADMIN_APPROVAL && App.SHOW_KEY_ON_SIGNUP !== false) return false;
+    if (App.SHOW_KEY_ON_SIGNUP !== false) return false;
     try {
       if (window.SosNativeShell && typeof window.SosNativeShell.isNativeShell === 'function' && window.SosNativeShell.isNativeShell() === true) {
         return false;
@@ -307,7 +303,6 @@
     var steps = [
       'authStepInitial',
       'authStepLogin',
-      'authStepInvite',
       'authStepEmail',
       'authStepName',
       'authStepAvatar',
@@ -334,33 +329,12 @@
       avatarDataUrl: '',
       privateKey: '',
       workerCreate: false,
-      createNonce: '',
-      inviteCode: '',
-      invitePhone: '',
-      invitePhoneHash: '',
-      inviterPubkey: ''
+      createNonce: ''
     };
-  }
-
-  function prefillInviteFromUrl(force) {
-    var inviteInput = document.getElementById('signupInviteCodeInput');
-    if (!inviteInput) return '';
-    if (!force && inviteInput.value && inviteInput.value.trim()) {
-      return inviteInput.value.trim().toUpperCase();
-    }
-    if (typeof App.getInviteCodeFromLocation === 'function') {
-      var code = App.getInviteCodeFromLocation();
-      if (code) {
-        inviteInput.value = code;
-        return code;
-      }
-    }
-    return (inviteInput.value || '').trim().toUpperCase();
   }
 
   function resolveAuthStep(step) {
     if (!step || step === 'initial') return 'authStepInitial';
-    if (step === 'invite' || step === 'authStepInvite') return 'authStepInvite';
     if (step === 'login' || step === 'authStepLogin') return 'authStepLogin';
     if (step === 'email' || step === 'authStepEmail') return 'authStepEmail';
     if (String(step).indexOf('authStep') === 0) return step;
@@ -368,18 +342,12 @@
   }
 
   // פונקציה לפתיחת חלון ההתחברות/הרשמה
-  // options.step: 'initial' | 'invite' | 'login' | 'email'
+  // options.step: 'initial' | 'login' | 'email'
   App.openAuthPrompt = function(message, options) {
     var opts = options && typeof options === 'object' ? options : {};
-    // Guest QR-first welcome owns the first Desktop entry; do not overlay auth unless invite deep-link.
+    // Guest QR-first welcome owns the first Desktop entry; do not overlay auth.
     try {
-      if (
-        window.__sosLdGuestWelcomeActive &&
-        !opts.fromInviteLink &&
-        !(typeof App.getInviteCodeFromLocation === 'function' && App.getInviteCodeFromLocation())
-      ) {
-        return;
-      }
+      if (window.__sosLdGuestWelcomeActive && !opts.fromInviteLink) return;
     } catch (_ld) {}
     var modal = document.getElementById('guestAuthModal');
     var reasonNode = document.getElementById('guestAuthModalReason');
@@ -390,20 +358,6 @@
     }
 
     var step = resolveAuthStep(opts.step);
-    // קישור הזמנה מה־URL → תמיד שלב ההזמנה עם קוד ממולא | HYPER CORE TECH
-    var urlInvite = typeof App.getInviteCodeFromLocation === 'function'
-      ? App.getInviteCodeFromLocation()
-      : '';
-    if (urlInvite && (opts.preferInvite !== false) && (step === 'authStepInitial' || opts.fromInviteLink)) {
-      step = 'authStepInvite';
-    }
-
-    if (step === 'authStepInvite') {
-      prefillInviteFromUrl(true);
-    } else {
-      prefillInviteFromUrl(false);
-    }
-
     showStep(step);
     modal.style.display = 'flex';
     modal.setAttribute('aria-hidden', 'false');
@@ -441,11 +395,6 @@
     var btnLoginSubmit = document.getElementById('btnLoginSubmit');
     var btnLoginPaste = document.getElementById('btnLoginPaste');
 
-    // שלב הרשמה - הזמנה
-    var signupInviteCodeInput = document.getElementById('signupInviteCodeInput');
-    var signupInvitePhoneInput = document.getElementById('signupInvitePhoneInput');
-    var btnInviteNext = document.getElementById('btnInviteNext');
-    var btnBackFromInvite = document.getElementById('btnBackFromInvite');
 
     // שלב הרשמה - מייל
     var signupEmailInput = document.getElementById('signupEmailInput');
@@ -566,17 +515,12 @@
       btnFinalConnect.disabled = !(confirmChecked && policyChecked && rightsChecked);
     }
 
-    function requireInviteEnabled() {
-      return App.REQUIRE_INVITE_FOR_SIGNUP !== false;
-    }
-
     // סגירה וחזרה
     if (closeBtn) closeBtn.addEventListener('click', App.closeAuthPrompt);
     if (btnBackFromLogin) btnBackFromLogin.addEventListener('click', function() { showStep('authStepInitial'); });
-    if (btnBackFromInvite) btnBackFromInvite.addEventListener('click', function() { showStep('authStepInitial'); });
     if (btnBackFromEmail) {
       btnBackFromEmail.addEventListener('click', function() {
-        showStep(requireInviteEnabled() ? 'authStepInvite' : 'authStepInitial');
+        showStep('authStepInitial');
       });
     }
     if (btnBackFromName) btnBackFromName.addEventListener('click', function() { showStep('authStepEmail'); });
@@ -586,15 +530,7 @@
     if (btnStartLogin) btnStartLogin.addEventListener('click', function() { showStep('authStepLogin'); });
     if (btnStartSignup) {
       btnStartSignup.addEventListener('click', function() {
-        var inviteCode = prefillInviteFromUrl(true);
-        if (inviteCode || requireInviteEnabled()) {
-          showStep('authStepInvite');
-          if (inviteCode) {
-            setTimeout(function() { submitInviteStep({ auto: true }); }, 200);
-          }
-        } else {
-          showStep('authStepEmail');
-        }
+        showStep('authStepEmail');
       });
     }
 
@@ -735,98 +671,13 @@
       });
     }
 
-    // הרשמה - שלב הזמנה
-    async function submitInviteStep(options) {
-      var opts = options || {};
-      var auto = !!opts.auto;
-      var code = prefillInviteFromUrl(true) ||
-        ((signupInviteCodeInput && signupInviteCodeInput.value) || '').trim().toUpperCase();
-      var phone = (signupInvitePhoneInput && signupInvitePhoneInput.value || '').trim();
-
-      if (signupInviteCodeInput && code) {
-        signupInviteCodeInput.value = code;
-      }
-
-      if (!code) {
-        if (!auto) setStatus('inviteStatus', 'נא להזין קוד הזמנה', true);
-        return false;
-      }
-
-      if (btnInviteNext) btnInviteNext.disabled = true;
-      setStatus('inviteStatus', auto ? 'מאמת הזמנה מהקישור...' : 'בודק הזמנה...', false);
+    // קישורי הזמנה ישנים (?invite=) שכבר נשלחו: פותחים הרשמה רגילה, בלי קוד.
+    function openOldInviteLink() {
       try {
-        if (!(await waitForPool(25))) {
-          setStatus('inviteStatus', 'אין חיבור לריליים. נסו שוב בעוד רגע.', true);
-          return false;
-        }
-        if (typeof App.validateInvite !== 'function') {
-          setStatus('inviteStatus', 'מנגנון ההזמנות לא נטען', true);
-          return false;
-        }
-        var result = await App.validateInvite({ code: code, phone: phone });
-        if (!result || !result.ok) {
-          setStatus('inviteStatus', (result && result.error) || 'ההזמנה לא תקפה', true);
-          return false;
-        }
-        signupData.inviteCode = result.code;
-        signupData.invitePhone = phone || '';
-        signupData.invitePhoneHash = result.phoneHash || '';
-        signupData.inviterPubkey = result.inviterPubkey || '';
-        setStatus('inviteStatus', '', false);
-        showStep('authStepEmail');
-        return true;
-      } catch (e) {
-        setStatus('inviteStatus', 'שגיאה בבדיקת הזמנה: ' + (e.message || e), true);
-        return false;
-      } finally {
-        if (btnInviteNext) btnInviteNext.disabled = false;
-      }
-    }
-
-    if (btnInviteNext) {
-      btnInviteNext.addEventListener('click', function() {
-        submitInviteStep({ auto: false });
-      });
-    }
-
-    function readInviteCodeFallback() {
-      try {
-        var params = new URLSearchParams(window.location.search || '');
-        var fromQuery = (params.get('invite') || '').trim().toUpperCase();
-        if (fromQuery) return fromQuery;
-        var hash = String(window.location.hash || '');
-        var match = hash.match(/invite=([A-Z0-9]+)/i);
-        return match ? match[1].toUpperCase() : '';
-      } catch (_) {
-        return '';
-      }
-    }
-
-    function openInviteDeepLinkFlow() {
-      var code = (typeof App.getInviteCodeFromLocation === 'function'
-        ? App.getInviteCodeFromLocation()
-        : '') || readInviteCodeFallback();
-      if (!code) return false;
-
-      // אורח = אין זהות מאומתת (בלי לקרוא raw K)
-      var isGuest = !isAuthenticatedIdentity();
-      if (!isGuest) return false;
-
-      if (signupInviteCodeInput) {
-        signupInviteCodeInput.value = code;
-      }
-
-      App.openAuthPrompt('הזמנה זוהתה — הקוד כבר מולא. המשיכו בהרשמה.', {
-        step: 'invite',
-        fromInviteLink: true
-      });
-      prefillInviteFromUrl(true);
-
-      // ניסיון אימות אוטומטי כדי לחסוך לחיצה נוספת במובייל | HYPER CORE TECH
-      setTimeout(function() {
-        submitInviteStep({ auto: true });
-      }, 500);
-      return true;
+        if (!/[?&#]invite=/i.test(String(window.location.search || '') + String(window.location.hash || ''))) return;
+        if (isAuthenticatedIdentity()) return;
+        App.openAuthPrompt('פתיחת חשבון חופשית לכולם.', { step: 'email', fromInviteLink: true });
+      } catch (_) {}
     }
 
     // הרשמה - שלב מייל
@@ -841,12 +692,6 @@
           setStatus('emailStatus', 'נא להזין כתובת מייל תקינה', true);
           return;
         }
-        if (requireInviteEnabled() && !signupData.inviteCode) {
-          setStatus('emailStatus', 'חסרה הזמנה תקפה. חזרו לשלב ההזמנה.', true);
-          showStep('authStepInvite');
-          return;
-        }
-
         btnEmailNext.disabled = true;
         setStatus('emailStatus', 'בודק שהמייל פנוי...', false);
 
@@ -1041,36 +886,8 @@
           setStatus('keyStatus', 'חסר רישום מייל. חזרו לשלב המייל.', true);
           return;
         }
-        if (requireInviteEnabled() && !signupData.inviteCode) {
-          setStatus('keyStatus', 'חסרה הזמנה תקפה.', true);
-          showStep('authStepInvite');
-          return;
-        }
-
         try {
           btnFinalConnect.disabled = true;
-
-          if (requireInviteEnabled()) {
-            setStatus('keyStatus', 'מאמת הזמנה מחדש...', false);
-            if (!(await waitForPool(25))) {
-              setStatus('keyStatus', 'אין חיבור לריליים. נסו שוב.', true);
-              btnFinalConnect.disabled = false;
-              updateFinalConnectState();
-              return;
-            }
-            var inviteCheck = await App.validateInvite({
-              code: signupData.inviteCode,
-              phone: signupData.invitePhone
-            });
-            if (!inviteCheck || !inviteCheck.ok) {
-              setStatus('keyStatus', (inviteCheck && inviteCheck.error) || 'ההזמנה כבר לא תקפה', true);
-              btnFinalConnect.disabled = false;
-              updateFinalConnectState();
-              showStep('authStepInvite');
-              return;
-            }
-            signupData.inviterPubkey = inviteCheck.inviterPubkey || signupData.inviterPubkey;
-          }
 
           // F5A: Worker create BEFORE email/invite signing — no page K
           if (signupData.workerCreate) {
@@ -1130,8 +947,7 @@
             }
           }
 
-          // לפני סימון הזמנה — שמירה עמידה של זהות חדשה (native/web).
-          // אסור לשרוף הזמנה לפני שהזהות נשמרה בהצלחה.
+          // שמירה עמידה של זהות חדשה (native/web).
           setStatus('keyStatus', 'שומר זהות...', false);
           if (signupData.workerCreate) {
             App.privateKey = null;
@@ -1170,13 +986,13 @@
                 ),
               };
               if (!App._webAccountSnapshot.hasSigner || !App._webAccountSnapshot.accountP) {
-                setStatus('keyStatus', 'אין חותם מוכן לפני סימון הזמנה.', true);
+                setStatus('keyStatus', 'אין חותם מוכן. נסו שוב.', true);
                 btnFinalConnect.disabled = false;
                 updateFinalConnectState();
                 return;
               }
             } catch (_snap) {
-              setStatus('keyStatus', 'כשל באימות זהות לפני הזמנה.', true);
+              setStatus('keyStatus', 'כשל באימות הזהות. נסו שוב.', true);
               btnFinalConnect.disabled = false;
               updateFinalConnectState();
               return;
@@ -1234,39 +1050,6 @@
             return;
           }
 
-          // סימון הזמנה כמשומשת רק אחרי שמירת זהות מוצלחת
-          if (signupData.inviteCode && typeof App.markInviteUsed === 'function') {
-            setStatus('keyStatus', 'מסמן את ההזמנה כמשומשת...', false);
-            if (!signupData.workerCreate && App.privateKey) {
-              if (typeof App.ensureKeys === 'function') {
-                var inviteKeyResult = App.ensureKeys();
-                if (!inviteKeyResult || inviteKeyResult.ok !== true) {
-                  setStatus('keyStatus', 'ההרשמה נעצרה: מפתח לא תקין.', true);
-                  btnFinalConnect.disabled = false;
-                  updateFinalConnectState();
-                  return;
-                }
-              }
-            }
-            var usedResult = await App.markInviteUsed({
-              code: signupData.inviteCode,
-              inviterPubkey: signupData.inviterPubkey
-            });
-            if (!usedResult || !usedResult.ok) {
-              console.warn('Invite mark-used failed', usedResult);
-              setStatus(
-                'keyStatus',
-                usedResult && usedResult.userMessage
-                  ? 'ההרשמה נעצרה: ' + usedResult.userMessage
-                  : 'ההרשמה נעצרה: לא ניתן לסמן שההזמנה נוצלה. נסו שוב.',
-                true
-              );
-              btnFinalConnect.disabled = false;
-              updateFinalConnectState();
-              return;
-            }
-          }
-
           setStatus('keyStatus', 'שומר נתונים...', false);
           if (signupData.workerCreate) {
             App.privateKey = null;
@@ -1313,68 +1096,7 @@
       updateFinalConnectState();
     }
 
-    // כפתור הזמן משתמש — פותח וואטסאפ לבחירת איש קשר (בלי הקלדת טלפון) | HYPER CORE TECH
-    var btnOpenInviteFriend = document.getElementById('topBarInviteFriend');
-    if (btnOpenInviteFriend) {
-      btnOpenInviteFriend.addEventListener('click', async function() {
-        var menu = document.getElementById('topBarProfileMenu');
-        if (menu) menu.hidden = true;
-
-        if (App.guestMode || !isAuthenticatedIdentity() || (typeof App.isAuthenticatedTopBarUi === 'function' && !App.isAuthenticatedTopBarUi())) {
-          if (typeof App.openAuthPrompt === 'function') {
-            App.openAuthPrompt('כדי להזמין חברים צריך להתחבר.');
-          }
-          return;
-        }
-
-        if (typeof App.refreshInviteAuthority === 'function') {
-          btnOpenInviteFriend.disabled = true;
-          await App.refreshInviteAuthority();
-          btnOpenInviteFriend.disabled = false;
-        }
-        if (typeof App.canCreateInviteUi === 'function' && !App.canCreateInviteUi()) {
-          alert('אין הרשאה ליצור הזמנה');
-          return;
-        }
-
-        btnOpenInviteFriend.disabled = true;
-        try {
-          if (typeof App.createInvite !== 'function') {
-            throw new Error('מנגנון ההזמנות לא נטען');
-          }
-          var created = await App.createInvite();
-          // Web: show invite QR (URL payload only) before/alongside WhatsApp share | HYPER CORE TECH
-          if (typeof App.showInviteQrModal === 'function' && created && created.inviteUrl) {
-            try {
-              await App.showInviteQrModal(created.inviteUrl, created.code);
-            } catch (qrErr) {
-              console.warn('[invite-qr] render failed', qrErr);
-            }
-          }
-          if (typeof App.openWhatsAppInvite === 'function') {
-            App.openWhatsAppInvite(created.whatsappUrl);
-          } else {
-            window.open(created.whatsappUrl, '_blank', 'noopener');
-          }
-        } catch (e) {
-          alert(e.message || 'יצירת ההזמנה נכשלה');
-        } finally {
-          btnOpenInviteFriend.disabled = false;
-        }
-      });
-    }
-
-    // אם נכנסו עם ?invite= — פותחים ישר את שלב ההזמנה עם קוד ממולא | HYPER CORE TECH
-    try {
-      var openedInvite = openInviteDeepLinkFlow();
-      if (!openedInvite) {
-        setTimeout(function() { openInviteDeepLinkFlow(); }, 500);
-        setTimeout(function() { openInviteDeepLinkFlow(); }, 1500);
-      }
-      window.addEventListener('load', function() {
-        openInviteDeepLinkFlow();
-      });
-    } catch (_) {}
+    openOldInviteLink();
 
     // הצגת כפתור "התחבר"/"הירשם" + הסתרת תפריט פרופיל — syncTopBarAuthUi | HYPER CORE TECH
     try {
@@ -1382,18 +1104,7 @@
       if (guestLoginButton && guestLoginButton.dataset.guestBound !== '1') {
         guestLoginButton.dataset.guestBound = '1';
         guestLoginButton.addEventListener('click', function () {
-          var inviteCode = typeof App.getInviteCodeFromLocation === 'function'
-            ? App.getInviteCodeFromLocation()
-            : '';
-          if (inviteCode) {
-            App.openAuthPrompt('הזמנה זוהתה — הקוד כבר מולא. המשיכו בהרשמה.', {
-              step: 'invite',
-              fromInviteLink: true
-            });
-            setTimeout(function() { submitInviteStep({ auto: true }); }, 300);
-          } else {
-            App.openAuthPrompt('התחברו או הירשמו כדי ליצור פרופיל אישי, לייקים ותגובות.');
-          }
+          App.openAuthPrompt('התחברו או הירשמו כדי ליצור פרופיל אישי, לייקים ותגובות.');
         });
 
         var words = guestLoginButton.querySelectorAll('.guest-login-btn__word');
