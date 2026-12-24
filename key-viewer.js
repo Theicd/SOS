@@ -137,21 +137,6 @@
     if (el) el.remove();
   }
 
-  /** Saves the key of the connected account to a file. The key itself is never shown on the screen. */
-  function saveKeyFile(note) {
-    const key = getDisplayKey();
-    if (!key) return;
-    const url = URL.createObjectURL(new Blob([key], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'SOS-personal-key.txt';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    note.textContent = 'הקובץ נשמר בתיקיית ההורדות. שמרו אותו במקום פרטי.';
-  }
-
   function doLogout(note) {
     if (typeof App.logoutIdentity !== 'function') {
       clearCredentials();
@@ -187,7 +172,7 @@
         '#sosLogoutDialog .sld-note:empty{display:none}' +
         '#sosLogoutDialog button{display:block;width:100%;min-height:46px;margin:0 0 10px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;color:#fff;background:#2a2e3a}' +
         '#sosLogoutDialog button[data-sld="out"]{background:#c92a3f}' +
-        '#sosLogoutDialog button[data-sld="save"]{margin:0;min-height:44px;background:none;color:#7db8ff;font-size:15px;font-weight:600}' +
+        '#sosLogoutDialog button:last-of-type{margin-bottom:0}' +
         '#sosLogoutDialog button:focus-visible{outline:2px solid #fff;outline-offset:2px}';
       document.head.appendChild(css);
     }
@@ -199,19 +184,16 @@
     el.innerHTML =
       '<div class="sld-card"><div class="sld-bar"></div><h2 id="sldTitle">להתנתק מהחשבון?</h2><p class="sld-name"></p>' +
       '<p>כדי להיכנס שוב צריך את המפתח האישי שקיבלת בהרשמה. בלי המפתח אי אפשר לחזור לחשבון הזה.</p>' +
-      '<button type="button" data-sld="out">התנתק</button><button type="button" data-sld="cancel">ביטול</button>' +
-      '<button type="button" data-sld="save">שמירת המפתח כקובץ</button><p class="sld-note" role="status"></p></div>';
+      '<button type="button" data-sld="out">התנתק</button><button type="button" data-sld="cancel">ביטול</button><p class="sld-note" role="status"></p></div>';
     const name = String((App.profile && App.profile.name) || '').trim();
     const nameEl = el.querySelector('.sld-name');
     if (name) nameEl.textContent = name;
     else nameEl.remove();
-    if (!getDisplayKey()) el.querySelector('[data-sld="save"]').remove();
     const note = el.querySelector('.sld-note');
     el.addEventListener('click', (event) => {
       event.stopPropagation();
       const act = event.target === el ? 'cancel' : event.target.getAttribute('data-sld');
       if (act === 'cancel') closeLogoutDialog();
-      if (act === 'save') saveKeyFile(note);
       if (act === 'out') doLogout(note);
     });
     el.addEventListener('keydown', (event) => {
