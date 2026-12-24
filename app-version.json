@@ -1,7 +1,14 @@
 {
   "callSignalGiftWrapRequired": true,
-  "version": "2026.12.06-logo1",
-  "buildTime": "2026-12-06T16:50:00+02:00",
+  "version": "2026.12.24",
+  "buildTime": "2026-12-24T07:30:00+02:00",
+  "whatsNew": [
+    "עדכון גרסה אוטומטי לקבוצות",
+    "מסך פתיחה לקבוצה שעוד אין בה פוסטים",
+    "שם ולוגו של הקבוצה בכל האתר, ומתעדכנים מלוח הבקרה",
+    "הודעה ברורה למי שמחכה לאישור מנהל",
+    "התנתקות בטוחה והחלפת חשבונות"
+  ],
   "e2eeSendRequired": true,
   "minSecureChatEpoch": 2,
   "mediaServerE2eeRequired": true,

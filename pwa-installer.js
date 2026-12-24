@@ -741,10 +741,45 @@
   }
 
   async function fetchRemoteAppVersion() {
+    return (await fetchRelease()).key;
+  }
+
+  /**
+   * המהדורה שמפורסמת עכשיו באתר. GitHub Pages מחתים את כל הקבצים בזמן ההעלאה (Last-Modified),
+   * ולכן כל העלאה מזוהה לבד, גם כשאף אחד לא שינה את מספר הגרסה בקובץ.
+   */
+  async function fetchRelease() {
     const res = await fetch(`${APP_VERSION_URL}?_=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return '';
+    if (!res.ok) return { key: '', version: '', stamp: 0, now: Date.now() };
     const data = await res.json();
-    return String(data?.version || '').trim();
+    const version = String(data?.version || '').trim();
+    const stamp = Date.parse(res.headers.get('last-modified') || '') || 0;
+    const now = Date.parse(res.headers.get('date') || '') || Date.now();
+    return { key: version ? version + (stamp ? '@' + stamp : '') : '', version, stamp, now };
+  }
+
+  const releaseParts = (key) => {
+    const [version, stamp] = String(key || '').split('@');
+    return { version, stamp: Number(stamp) || 0 };
+  };
+
+  function releaseLabel(key) {
+    const { stamp } = releaseParts(key);
+    if (!stamp) return 'עדכון ממשק חדש מוכן';
+    const d = new Date(stamp);
+    const p = (n) => String(n).padStart(2, '0');
+    return `עדכון מ-${d.getDate()}.${d.getMonth() + 1}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  /** מוריד מחדש את קבצי הדף, כדי שאחרי הריענון לא יישאר קובץ ישן מזיכרון הדפדפן */
+  function refreshAppFiles() {
+    const urls = new Set([window.location.pathname, './group-config.js']);
+    document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach((n) => {
+      const url = new URL(n.src || n.href, window.location.href);
+      if (url.origin === window.location.origin) urls.add(url.href);
+    });
+    const all = Promise.allSettled(Array.from(urls, (u) => fetch(u, { cache: 'reload' })));
+    return Promise.race([all, new Promise((r) => setTimeout(r, 12000))]);
   }
 
   function shouldSuppressWebUpdateToast(remoteHint) {
@@ -833,7 +868,7 @@
       <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-update-toast__logo">
       <div class="pwa-update-toast__content">
         <span class="pwa-update-toast__title">גרסה חדשה זמינה</span>
-        <span class="pwa-update-toast__subtitle">${remoteLabel ? `גרסה ${remoteLabel} מוכנה להתקנה` : 'עדכון ממשק חדש מוכן להתקנה'}</span>
+        <span class="pwa-update-toast__subtitle">${releaseLabel(remoteLabel)}</span>
       </div>
       <div class="pwa-update-toast__actions">
         <button type="button" class="pwa-update-toast__later">אח״כ</button>
@@ -869,6 +904,8 @@
       } catch (_) {}
       clearSessionFlag(UPDATE_LATER_KEY);
       try { sessionStorage.removeItem('pwa_just_updated'); } catch (_) {}
+      e.currentTarget.disabled = true;
+      e.currentTarget.textContent = 'מעדכן…';
       let version = pendingRemoteAppVersion;
       try {
         const fetched = await fetchRemoteAppVersion();
@@ -884,6 +921,7 @@
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });
         }
       } catch (_) {}
+      await refreshAppFiles();
       prepareCleanReloadAfterUiUpdate();
     };
     
@@ -1073,12 +1111,15 @@
   // חלק עדכון גרסה (pwa-installer.js) – בדיקת app-version.json לזיהוי דיפלוי גם בלי שינוי SW | HYPER CORE TECH
   async function checkAppReleaseVersion() {
     try {
-      const remote = await fetchRemoteAppVersion();
+      const release = await fetchRelease();
+      const remote = release.key;
       if (!remote) return;
       let local = readStoredAppVersion();
-      if (!local) {
+      // הדף נפתח אחרי שההעלאה הגיעה לכולם (GitHub שומר קבצים עד 10 דקות): הוא כבר בגרסה החדשה
+      const openedAt = release.now - performance.now();
+      if (!local || (release.stamp && openedAt > release.stamp + 11 * 60 * 1000)) {
         writeStoredAppVersion(remote);
-        return;
+        local = remote;
       }
       if (local === remote) {
         pendingRemoteAppVersion = null;
@@ -1086,6 +1127,9 @@
         try { sessionStorage.removeItem('pwa_just_updated'); } catch (_) {}
         return;
       }
+      // בזמן העלאה חלק משרתי GitHub עוד מחזירים את הגרסה הקודמת — חוזרים אחורה רק אם הזמן חדש יותר
+      const mine = releaseParts(local);
+      if (mine.stamp && release.stamp && release.stamp <= mine.stamp) return;
       pendingRemoteAppVersion = remote;
       console.log('[PWA] גרסת app-version חדשה', { local, remote });
       queueOrShowWebUpdateToast();
@@ -1157,6 +1201,7 @@
     showInstallBanner: createInstallBanner,
     isPwaInstalled: () => isInstalled || checkIfInstalled(),
     showUpdateAvailableToast,
+    refreshAppFiles,
     showApkUpdateAvailableToast,
     checkApkReleaseVersion,
     validateApkUpdateRelease,

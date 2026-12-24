@@ -39,7 +39,7 @@
 </head>
 <body>
   <main>
-    <h1>פתיחת קבוצה חדשה</h1>
+    <h1 id="pageTitle">פתיחת קבוצה חדשה</h1>
 
     <section id="stepBlocked" hidden>
       <p id="blockedText"></p>
@@ -83,6 +83,30 @@
       <button type="button" id="update" class="primary">עדכון לגרסה האחרונה</button>
     </section>
 
+    <section id="stepUpdateStart" hidden>
+      <h2>עדכון הקבוצה לגרסה האחרונה</h2>
+      <p>האתר <b id="updateSite" dir="ltr"></b> יקבל את הגרסה החדשה של SOS. השם, הלוגו, המפתח, החברים והפוסטים לא משתנים.</p>
+      <p class="note">במסך הבא מתחברים עם חשבון GitHub של הקבוצה: <b id="updateOwner" dir="ltr"></b>. אם כבר חיברת אותו בעבר, זה קורה לבד.</p>
+      <button type="button" id="updateStart" class="primary wide">עדכן עכשיו</button>
+    </section>
+
+    <section id="stepUpdating" hidden>
+      <h2>מעדכנים את הקבוצה</h2>
+      <p class="note">זה לוקח כמה דקות. השאר את הדף פתוח.</p>
+      <ol class="steps">
+        <li id="upCheck">בודקים את האתר של הקבוצה</li>
+        <li id="upMerge">מביאים את הגרסה החדשה</li>
+        <li id="upLive">מחכים שהאתר יעלה</li>
+      </ol>
+      <button type="button" id="updateRetry" class="primary" hidden>נסה שוב</button>
+    </section>
+
+    <section id="stepUpdated" hidden>
+      <h2 id="updatedTitle">הקבוצה עודכנה 🎉</h2>
+      <p id="updatedText"></p>
+      <a class="btn primary" id="updatedBack">חזרה לקבוצה</a>
+    </section>
+
     <section id="stepRun" hidden>
       <h2>שלב 3 מתוך 3: פותחים את הקבוצה</h2>
       <p class="note">זה לוקח כמה דקות. השאר את הדף פתוח.</p>
@@ -105,8 +129,8 @@
 
     <p id="status" class="err" role="alert"></p>
   </main>
-  <script src="./group-hosting-config.js"></script>
+  <script src="./group-hosting-config.js?v=2"></script>
   <script src="./vendor/nostr.bundle.min.js"></script>
-  <script src="./open-group.js"></script>
+  <script src="./open-group.js?v=2"></script>
 </body>
 </html>

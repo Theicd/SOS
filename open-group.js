@@ -1,5 +1,6 @@
 /*
  * פתיחת קבוצה חדשה בשלושה שלבים: שם, מפתח, והקמה אוטומטית ב-GitHub של פותח הקבוצה.
+ * open-group.html?update=<חשבון>/<מאגר> — עדכון קבוצה קיימת לגרסה האחרונה, באותו חיבור. לכאן שולחת הכרטיסייה באתר הקבוצה.
  * מפתח המנהל נוצר בדפדפן ואינו נשמר ואינו נשלח. אסימון GitHub נשאר בזיכרון הדף בלבד ומבוטל בסוף.
  */
 (function initOpenGroup() {
@@ -13,6 +14,7 @@
   const OPENED_KEY = 'sos_group_opened_v1';
   const FLOW_KEY = 'sos_group_flow_v1';
   const API = 'https://api.github.com';
+  const REQUEST_BUILD_MS = 45000;
   const SOURCE = HOSTING.sourceOwner + '/' + HOSTING.sourceRepo;
   const CONFIG_FILE = 'group-config.js';
   const LOGO_FILE = 'group-logo.png';
@@ -32,7 +34,7 @@
   const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
   const say = (text) => { $('status').textContent = text || ''; };
   const show = (id) => {
-    ['stepBlocked', 'stepName', 'stepKey', 'stepUpdate', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
+    ['stepBlocked', 'stepName', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
   };
   const store = {
     get(area, key) { try { return JSON.parse(window[area].getItem(key) || 'null'); } catch (_e) { return null; } },
@@ -83,14 +85,18 @@
     if (!name) return;
     if (testServer) return askKey(name);
     $('connect').disabled = true;
+    if (!(await connectGitHub({ name, logo }))) $('connect').disabled = false;
+  });
+
+  /** Leaves to GitHub and comes back to this page; `extra` is what to continue with. */
+  async function connectGitHub(extra, account) {
     const verifier = hex(32);
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     const challenge = btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const flow = { name, logo, state: hex(16), verifier, at: Date.now() };
+    const flow = Object.assign({ state: hex(16), verifier, at: Date.now() }, extra);
     if (!store.set('sessionStorage', FLOW_KEY, flow)) {
       say('הדפדפן חוסם שמירה זמנית. פתח את הדף בחלון רגיל (לא פרטי) ונסה שוב');
-      $('connect').disabled = false;
-      return;
+      return false;
     }
     const q = new URLSearchParams({
       client_id: HOSTING.githubClientId,
@@ -101,8 +107,10 @@
       code_challenge_method: 'S256',
       allow_signup: 'true',
     });
+    if (account) q.set('login', account);
     location.assign('https://github.com/login/oauth/authorize?' + q);
-  });
+    return true;
+  }
 
   // ---------------------------------------------------------------- GitHub
 
@@ -244,6 +252,7 @@
     const head = (await gh('GET', base + '/git/ref/heads/main')).data.object.sha;
     const root = (await gh('GET', base + '/git/commits/' + head)).data.tree.sha;
     const names = (await gh('GET', base + '/git/trees/' + root)).data.tree.map((t) => t.path);
+    config.repo = login + '/' + repo;
     const tree = [{ path: CONFIG_FILE, mode: '100644', type: 'blob', content: configFile() }];
     // הדומיין של SOS010 לא עובר לקבוצה
     if (names.indexOf('CNAME') !== -1) tree.push({ path: 'CNAME', mode: '100644', type: 'blob', sha: null });
@@ -327,21 +336,115 @@
   });
   $('retry').addEventListener('click', run);
 
-  $('update').addEventListener('click', async () => {
-    $('update').disabled = true;
-    say('מעדכן…');
-    try {
-      const r = await gh('POST', '/repos/' + login + '/' + repo + '/merge-upstream', { branch: 'main' }, [409, 422]);
-      if (r.status !== 200) throw new Stop('יש בקבוצה שינויים שמתנגשים עם הגרסה החדשה, ולכן אי אפשר לעדכן אוטומטית');
-      say(r.data && r.data.merge_type === 'none' ? 'הקבוצה כבר בגרסה האחרונה' : 'הקבוצה עודכנה. האתר יתעדכן בדקות הקרובות');
-      revokeToken();
-    } catch (e) {
-      say(e instanceof Stop ? e.message : 'העדכון נכשל. נסה שוב');
-      $('update').disabled = false;
+  // ---------------------------------------------------------------- עדכון קבוצה קיימת
+
+  const UPDATE_TARGET = /^([\w-]{1,39})\/([\w.-]{1,100})$/;
+
+  function askUpdate(target) {
+    const m = UPDATE_TARGET.exec(target || '');
+    $('pageTitle').textContent = 'עדכון גרסה';
+    document.title = 'עדכון גרסה · SOS';
+    if (!m) {
+      $('blockedText').textContent = 'הקישור לעדכון לא תקין. פתח שוב את האתר של הקבוצה ולחץ על "עדכן את הקבוצה".';
+      return show('stepBlocked');
     }
-  });
+    login = m[1];
+    $('updateSite').textContent = siteFor(m[2]).replace(/^https:\/\//, '').replace(/\/$/, '');
+    $('updateOwner').textContent = m[1];
+    $('updateStart').disabled = false;
+    $('updateStart').onclick = async () => {
+      $('updateStart').disabled = true;
+      if (!(await connectGitHub({ update: target }, m[1]))) $('updateStart').disabled = false;
+    };
+    show('stepUpdateStart');
+  }
+
+  async function runUpdate() {
+    show('stepUpdating');
+    $('updateRetry').hidden = true;
+    say('');
+    ['upCheck', 'upMerge', 'upLive'].forEach((id) => mark(id, ''));
+    const base = '/repos/' + login + '/' + repo;
+    let now = '';
+    try {
+      now = 'upCheck'; mark(now, 'run');
+      const info = await gh('GET', base, null, [404]);
+      if (info.status === 404 || !isFork(info.data)) throw new Stop('המאגר ' + login + '/' + repo + ' הוא לא עותק של SOS, ולכן אי אפשר לעדכן אותו מכאן');
+      if (!/networkTag/.test(await readConfig(repo))) throw new Stop('לא מצאנו קבוצה במאגר ' + login + '/' + repo);
+      const branch = info.data.default_branch || 'main';
+      const page = await gh('GET', base + '/pages', null, [404]);
+      const site = page.data && /^https:\/\/[^\s"'<>]+$/.test(page.data.html_url || '') ? page.data.html_url : siteFor(repo);
+      mark(now, 'done');
+
+      now = 'upMerge'; mark(now, 'run');
+      const r = await gh('POST', base + '/merge-upstream', { branch }, [409, 422]);
+      if (r.status !== 200) throw new Stop('באתר של הקבוצה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקבוצה ממשיכה לעבוד');
+      const none = !!(r.data && r.data.merge_type === 'none');
+      mark(now, 'done');
+
+      now = 'upLive'; mark(now, 'run');
+      const live = await waitForBuild(base, (await gh('GET', base + '/git/ref/heads/' + branch)).data.object.sha);
+      mark(now, 'done');
+      revokeToken();
+      const back = new URL(site);
+      back.searchParams.set('updated', String(Date.now()));
+      $('updatedBack').href = back.href;
+      $('updatedTitle').textContent = none ? 'הקבוצה כבר בגרסה האחרונה' : live ? 'הקבוצה עודכנה 🎉' : 'העדכון נשמר, והאתר יעלה בדקות הקרובות';
+      $('updatedText').textContent = live ? 'חוזרים לקבוצה…' : '';
+      show('stepUpdated');
+      if (live) setTimeout(() => location.assign(back.href), 3000);
+    } catch (e) {
+      mark(now, 'fail');
+      $('updateRetry').hidden = !token;
+      say(e instanceof Stop ? e.message : 'משהו השתבש. לחץ "נסה שוב"');
+    }
+  }
+
+  /** The site is live once GitHub built this exact commit. If no build started on its own, one is requested. */
+  async function waitForBuild(base, sha) {
+    const started = Date.now();
+    let asked = false;
+    const state = await waitFor(async () => {
+      const r = await gh('GET', base + '/pages/builds/latest', null, [404]);
+      const b = r.data || {};
+      if (b.commit === sha && (b.status === 'built' || b.status === 'errored')) return b.status;
+      if (!asked && b.commit !== sha && Date.now() - started > REQUEST_BUILD_MS) {
+        asked = true;
+        await gh('POST', base + '/pages/builds', null, [403, 404, 409, 422]);
+      }
+      return null;
+    }, 12);
+    if (state === 'errored') throw new Stop('GitHub לא הצליח להעלות את האתר. לחץ "נסה שוב"');
+    return state === 'built';
+  }
+
+  $('update').addEventListener('click', runUpdate);
+  $('updateRetry').addEventListener('click', runUpdate);
 
   // ---------------------------------------------------------------- כניסה לדף
+
+  async function backToUpdate(params, flow) {
+    askUpdate(flow.update);
+    const m = UPDATE_TARGET.exec(flow.update);
+    if (!m) return;
+    if (!params.get('code')) return say('לא אישרת את החיבור ל-GitHub, ולכן העדכון לא התחיל');
+    $('updateStart').disabled = true;
+    say('מתחבר ל-GitHub…');
+    try {
+      await exchangeCode(params.get('code'), flow.verifier);
+      const who = String((await gh('GET', '/user')).data.login || '');
+      if (who.toLowerCase() !== m[1].toLowerCase()) {
+        throw new Stop('התחברת ל-GitHub עם החשבון ' + who + ', אבל הקבוצה שייכת לחשבון ' + m[1] + '. התנתק מ-GitHub, התחבר עם החשבון הנכון ולחץ שוב "עדכן עכשיו"');
+      }
+      login = who;
+      repo = m[2];
+      await runUpdate();
+    } catch (e) {
+      revokeToken();
+      say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
+      $('updateStart').disabled = false;
+    }
+  }
 
   async function backFromGitHub(params) {
     const flow = store.get('sessionStorage', FLOW_KEY);
@@ -351,6 +454,7 @@
       say('החיבור ל-GitHub לא הושלם. נסה שוב');
       return show('stepName');
     }
+    if (flow.update) return backToUpdate(params, flow);
     $('groupName').value = flow.name;
     $('connect').disabled = false;
     logo = flow.logo || '';
@@ -392,6 +496,7 @@
       return show('stepBlocked');
     }
     if (params.has('state')) return backFromGitHub(params);
+    if (params.has('update')) return askUpdate(params.get('update'));
     if (!store.get('localStorage', GRANT_KEY)) {
       $('blockedText').textContent = 'קודם שולחים בקשה: היכנס ל-SOS, לחץ על תמונת הפרופיל ובחר "פתיחת קבוצה משלך". אחרי שמנהל SOS יאשר, תוכל להמשיך לכאן.';
       return show('stepBlocked');

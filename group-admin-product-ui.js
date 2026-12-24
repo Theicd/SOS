@@ -602,6 +602,7 @@
       b.classList.toggle('active', b.dataset.tab === activeTab);
       b.setAttribute('aria-selected', b.dataset.tab === activeTab ? 'true' : 'false');
     });
+    if (App.GroupUpdate && !reportsOnly) App.GroupUpdate.decorate(shellEl.querySelector('#sosGapTop'));
   }
 
   // ---------------------------------------------------------------- users (profiles come from the shared profile cache)
@@ -847,6 +848,7 @@
     const metric = (label, id, v) => '<span>' + label + ': <b id="' + id + '">' + escapeHtml(v == null ? NO_DATA_TEXT : String(v)) + '</b></span>';
     document.getElementById('sosGapSummary').innerHTML =
       metric('חברים', 'sosGapMemberCount', c.members) + metric('מנהלים', 'sosGapAdminCount', c.admins) + metric('ממתינים לאישור', 'sosGapPendingCount', c.pending);
+    if (App.GroupUpdate && !reportsOnly) App.GroupUpdate.decorate(top);
   }
 
   function localMatches(q) {
@@ -1353,6 +1355,11 @@
         '<h3>שירות ישן שכבר לא בשימוש</h3>' +
         '<p class="gap-sub" id="sosGapAdmissionActive">שירות צירוף אוטומטי מהתקופה שבה הצטרפו עם הזמנה. אפשר לבטל את ההרשאה שלו.</p>' +
         '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapDeactivateAdmission" data-act="deactivate-admission" data-gate2="1">ביטול ההרשאה</button></div>';
+    }
+    if (App.GroupUpdate && App.GroupUpdate.enabled() && f.isConfiguredRoot(actor())) {
+      html +=
+        '<h3>גרסת האתר</h3><p class="gap-sub" id="sosGapVersion">' + escapeHtml(App.GroupUpdate.statusText()) + '</p>' +
+        '<div class="gap-actions"><button type="button" class="gap-btn" data-act="check-update">בדיקת עדכון</button></div>';
     }
     const signerPk = controlProbe && controlProbe.admin2faSignerPubkey;
     html +=
@@ -1953,6 +1960,14 @@
       return res;
     }
     if (act === 'open-group') return REQ().openPage({ root: true });
+    if (act === 'check-update') {
+      setMsg('בודקים…', 'info');
+      await App.GroupUpdate.check(true);
+      setMsg(App.GroupUpdate.statusText(), App.GroupUpdate.state().status === 'unknown' ? 'err' : 'ok');
+      const line = document.getElementById('sosGapVersion');
+      if (line) line.textContent = App.GroupUpdate.statusText();
+      return;
+    }
     if (act === 'groups-refresh') return loadGroupRequests();
     if (act === 'group-approve' || act === 'group-reject') {
       const row = (groupRequests || []).find((r) => r.requestId === el.getAttribute('data-request'));
@@ -2220,6 +2235,7 @@
     window.addEventListener('sos-identity-ready', ensureMenuEntry);
     window.addEventListener('sos-access-control-v2-local', ensureMenuEntry);
     window.addEventListener('sos-first-group-state-changed', ensureMenuEntry);
+    window.addEventListener('sos-group-update-state', () => { if (shellEl) refreshChrome(); });
     window.addEventListener('sos-group-reports-updated', () => {
       refreshReportBadge();
       refreshChrome();

@@ -20,6 +20,7 @@
   const name = cleanName(raw.name);
   const url = String(raw.admissionUrl || '').trim();
   const logo = /^\.\/group-logo\.(png|webp)$/.test(String(raw.logo || '')) ? String(raw.logo) : '';
+  const repo = /^[\w-]{1,39}\/[\w.-]{1,100}$/.test(String(raw.repo || '')) ? String(raw.repo) : '';
   const valid =
     /^sos-[a-z0-9-]{4,48}$/.test(tag) &&
     /^[0-9a-f]{64}$/.test(admin) &&
@@ -33,6 +34,7 @@
     adminPubkey: valid ? admin : '0'.repeat(64),
     admissionUrl: valid ? url : '',
     logo: valid ? logo : '',
+    repo: valid ? repo : '',
   });
 
   if (typeof root.document === 'undefined') return;
@@ -222,6 +224,10 @@
   doc.addEventListener('DOMContentLoaded', () => {
     apply();
     sync();
+    // Cards and dialogs that open later (install, update) are added directly to the page.
+    new MutationObserver((rows) => {
+      rows.forEach((r) => r.addedNodes.forEach((n) => { if (n.nodeType === 1) apply(n); }));
+    }).observe(doc.body, { childList: true });
   });
   root.addEventListener('load', () => {
     apply();
