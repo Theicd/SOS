@@ -839,18 +839,12 @@
     if (selfAccount && String(peerPubkey || '').toLowerCase() === selfAccount) {
       return publishSelfChatMessage(plainText, options);
     }
-    // לפני שהצד השני אישר, ההודעה נשארת במכשיר ורק בקשה יוצאת (chat-consent.js)
-    const Consent = App.ChatConsent;
-    if (Consent) {
-      await Consent.ready();
-      const consent = Consent.status(peerPubkey);
-      if (consent === 'blocked') return { ok: false, error: 'blocked' };
-      if (consent === 'in') await Consent.accept(peerPubkey);
-      else if (consent !== 'ok') {
-        const text = typeof plainText === 'string' ? plainText.trim() : '';
-        if (!text || (typeof App.hasChatFileAttachment === 'function' && App.hasChatFileAttachment(peerPubkey))) return { ok: false, error: 'consent-required' };
-        return Consent.queue(peerPubkey, text, options.clientTempId);
-      }
+    // פנייה ראשונה עוברת בשרתים בלבד, בלי חיבור ישיר ובלי קבצים (chat-consent.js)
+    let relayOnly = false;
+    if (App.ChatConsent) {
+      const go = await App.ChatConsent.beforeSend(peerPubkey, typeof App.hasChatFileAttachment === 'function' && App.hasChatFileAttachment(peerPubkey));
+      if (!go) return { ok: false, error: App.ChatConsent.isBlocked(peerPubkey) ? 'blocked' : 'consent-required' };
+      relayOnly = go.relayOnly;
     }
     // חלק אבטחה (chat-service.js) – שער epoch חוסם שליחה פרטית לפני publish/Push | HYPER CORE TECH
     if (typeof App.ensureSecureChatEpochReady === 'function') {
@@ -917,7 +911,7 @@
     }
 
     // חלק בדיקות אוטומטיות (chat-service.js) – אפשרות לכפות Relay כדי לבדוק תרחישי fallback ללא DC | HYPER CORE TECH
-    const forceRelay = (() => {
+    const forceRelay = relayOnly || (() => {
       try {
         return App.forceRelay === true || window.localStorage.getItem('sos_force_relay') === '1';
       } catch (_) {
@@ -1871,6 +1865,7 @@
         inboundSync: inboundSyncEarly,
         messageId: earlyE2ee && earlyE2ee.payload.messageId,
         createdAt: eventTs,
+        hasFile: !earlyE2ee || !!earlyE2ee.payload.attachment || /magnet:\?|"(type|magnetURI)"\s*:/.test(String(earlyE2ee.payload.text || '')),
         event,
       });
       if (!go) return;

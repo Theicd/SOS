@@ -1,8 +1,10 @@
 /**
- * אישור שיחה וחסימה ב-SO CALL.
+ * פנייה ראשונה, תשובה וחסימה ב-SO CALL.
  *
- * עד שהצד השני מאשר לא עובר כלום חוץ מ"X רוצה לשלוח לך הודעה": ההודעה עצמה נשארת אצל השולח,
- * לא נפתח חיבור ישיר (ולכן כתובת ה-IP לא נחשפת), אין שיחות, אין קבצים ואין "מחובר/ת".
+ * 1. פנייה ראשונה היא הודעת טקסט מוצפנת שעוברת בשרתים בלבד. אצל המקבל מופיע רק כרטיס "רוצה לשלוח לך הודעה".
+ * 2. "הצגת ההודעה" פותחת אותה אצל המקבל בלבד: שום אישור, קריאה או "מחובר/ת" לא יוצאים מהמכשיר שלו.
+ * 3. רק תשובה פותחת חיבור ישיר (שבו כל צד רואה את ה-IP של השני), שיחות וקבצים.
+ *
  * ההחלטה נשמרת במכשיר. רשימת החסומים נשמרת גם מוצפנת ברשת, כדי שתחזור בכל התחברות.
  */
 (function initChatConsent(window) {
@@ -16,7 +18,8 @@
   const HEX64 = /^[0-9a-f]{64}$/;
   const CONTROL = /^sos-consent-(request|accept|block|unblock)-/;
   const DECLINE_SEC = 7 * 86400; // אחרי דחייה אותו אדם לא יכול לבקש שוב שבוע
-  const REREQUEST_SEC = 7 * 86400;
+  const MAX_FIRST = 3; // הודעות עד שמגיעה תשובה
+  const MAX_UNANSWERED = 10; // כמה הודעות מוצגות ממי שעוד לא עניתי לו
   const MAX_REQUESTS = 100;
   const MAX_HELD = 20;
 
@@ -69,7 +72,7 @@
 
   const rec = (pk) => store.p[pk] || null;
 
-  /** ok | none | in (asked me) | out (I asked) | no (I declined) | blocked */
+  /** ok | none | in (wrote to me) | view (I read it, did not answer) | sent (I wrote, no answer yet) | no (I declined) | blocked */
   function status(pk) {
     const me = sync();
     const k = account(pk);
@@ -81,6 +84,7 @@
 
   const allows = (pk) => status(pk) === 'ok';
   const isBlocked = (pk) => status(pk) === 'blocked';
+  const keep = (s) => (['ok', 'view', 'sent'].indexOf(s) !== -1 ? s : '');
 
   async function allowsAsync(pk) {
     await ready();
@@ -122,7 +126,10 @@
     readyFor = me;
     readyPromise = (async () => {
       if (App.chatStateReady) await Promise.race([App.chatStateReady, new Promise((r) => setTimeout(r, 8000))]);
-      if (sync() !== me || store.m) return;
+      if (sync() !== me) return;
+      // הודעות שחיכו לאישור בגרסה הקודמת נשלחות עכשיו.
+      Object.keys(store.p).forEach((pk) => { if (store.p[pk].s === 'out') Object.assign(store.p[pk], { s: 'sent', w: 1 }); });
+      if (store.m) return save();
       // שיחות שכבר היו לפני העדכון ממשיכות כרגיל.
       const contacts = App.chatState && App.chatState.contacts;
       if (contacts) {
@@ -139,45 +146,36 @@
 
   // ---------------------------------------------------------------- פנייה יוצאת
 
-  async function sendRequest(peer) {
-    const r = rec(peer);
-    if (!r || r.s !== 'out' || typeof App.publishChatControl !== 'function') return;
-    const res = await App.publishChatControl(peer, 'request').catch(() => null);
-    const cur = rec(peer);
-    if (res && res.ok && cur && cur.s === 'out') {
-      cur.sent = nowSec();
-      save();
-    }
+  /**
+   * Called before a message leaves. Returns null when it must not be sent,
+   * otherwise { relayOnly } - a first contact never tries a direct connection.
+   */
+  async function beforeSend(peerPubkey, hasFile) {
+    const peer = account(peerPubkey);
+    await ready();
+    const s = status(peer);
+    if (s === 'blocked') return null;
+    if (s === 'ok') return { relayOnly: false };
+    if (hasFile) return null;
+    if (s === 'none') set(peer, 'sent', nowSec());
+    else if (s !== 'sent') open(peer, nowSec()); // תשובה למי שפנה אליי
+    return { relayOnly: true };
   }
 
-  /** The text stays on this device; the other side only learns that someone wants to write. */
-  function queue(peerPubkey, text, tempId) {
+  /** True when the first messages were used up and only an answer opens the chat. */
+  function mustWait(peerPubkey) {
     const peer = account(peerPubkey);
-    const id = tempId || 'wait-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const exists = ((App.getChatMessages && App.getChatMessages(peer)) || []).some((m) => m && m.id === id);
-    if (exists) App.updateChatMessageStatus(id, 'waiting');
-    else {
-      App.appendChatMessage({ id, from: App.publicKey, to: peer, content: text, createdAt: nowSec(), direction: 'outgoing', status: 'waiting', logicalMessageId: id });
-    }
-    const r = rec(peer);
-    if (!r || r.s !== 'out' || !r.sent || nowSec() - r.sent > REREQUEST_SEC) {
-      set(peer, 'out', nowSec(), { w: 1, acc: r && r.acc });
-      sendRequest(peer);
-    } else {
-      r.w = 1;
-      save();
-    }
-    return { ok: true, waiting: true, messageId: id };
+    return status(peer) === 'sent' && realMessages(peer).filter((m) => m.direction === 'outgoing' && m.status !== 'failed').length >= MAX_FIRST;
   }
 
   const releasing = new Set();
   async function release(peer) {
-    if (releasing.has(peer) || !allows(peer)) return;
+    if (releasing.has(peer) || !keep(status(peer))) return;
     releasing.add(peer);
     try {
       const waiting = ((App.getChatMessages && App.getChatMessages(peer)) || []).filter((m) => m && m.status === 'waiting');
       for (let i = 0; i < waiting.length; i += 1) {
-        if (!allows(peer)) return;
+        if (!keep(status(peer))) return;
         const m = waiting[i];
         const res = await App.publishChatMessage(peer, m.content, { clientTempId: m.id }).catch(() => null);
         if (!res || !res.ok) return; // נשארת ממתינה וננסה שוב
@@ -194,31 +192,44 @@
 
   // ---------------------------------------------------------------- החלטות
 
-  function allow(peer, at, opts) {
-    const was = rec(peer) || {};
-    const since = opts && opts.since;
-    set(peer, 'ok', at, Object.assign(was.w ? { w: 1 } : {}, since ? { since } : {}));
-    const contact = App.chatState && App.chatState.contacts && App.chatState.contacts.get(peer);
-    if (contact && was.s !== 'ok') contact.profileFetchedAt = 0;
-    const events = held.get(peer) || [];
+  function bring(peer) {
+    const events = (held.get(peer) || []).sort((x, y) => x.created_at - y.created_at);
     held.delete(peer);
-    if (events.length || was.s === 'in') {
-      if (typeof App.pullChatFromPeer === 'function') App.pullChatFromPeer(peer, events);
+    if (typeof App.pullChatFromPeer !== 'function') return;
+    // ציור מחדש בסוף, כדי שההודעות יופיעו לפי הסדר גם אם הגיעו מעורבבות
+    Promise.resolve(App.pullChatFromPeer(peer, events)).catch(() => {}).then(() => emit(peer));
+  }
+
+  /** Both sides wrote: a full chat with a direct connection. */
+  function open(peer, at) {
+    const was = rec(peer) || {};
+    if (was.s === 'ok') return;
+    set(peer, 'ok', at, was.w ? { w: 1 } : {});
+    const contact = App.chatState && App.chatState.contacts && App.chatState.contacts.get(peer);
+    if (contact) contact.profileFetchedAt = 0;
+    if (held.has(peer) || was.s === 'in' || was.s === 'view') bring(peer);
+    if (was.s === 'in' || was.s === 'view') {
+      // עד עכשיו לא נשלח "נקרא". התשובה כבר מגלה את זה, אז הווים נצבעים.
+      setTimeout(() => {
+        const c = App.chatState && App.chatState.contacts && App.chatState.contacts.get(peer);
+        if (!c || !allows(peer) || typeof App.markChatConversationRead !== 'function') return;
+        c.lastReadMessageId = '';
+        App.markChatConversationRead(peer);
+      }, 5000);
     }
     release(peer);
   }
 
+  /** Shows what a stranger wrote. Nothing is sent to him. */
   async function accept(peerPubkey) {
     const peer = account(peerPubkey);
     await ready();
-    if (isBlocked(peer)) return { ok: false };
-    allow(peer, nowSec());
-    const res = await App.publishChatControl(peer, 'accept').catch(() => null);
-    const r = rec(peer);
-    if (r && r.s === 'ok' && !(res && res.ok)) {
-      r.a = 1; // לשלוח שוב כשיש רשת
-      save();
-    }
+    const was = rec(peer) || {};
+    if (was.s !== 'in') return { ok: keep(was.s) !== '' };
+    set(peer, 'view', nowSec());
+    bring(peer);
+    // בגרסה הקודמת ההודעה חיכתה אצל השולח, ורק אישור משחרר אותה.
+    if (was.q) App.publishChatControl(peer, 'accept').catch(() => {});
     return { ok: true };
   }
 
@@ -237,7 +248,7 @@
     if (was.s === 'blocked') return;
     held.delete(peer);
     if (!realMessages(peer).length && App.removeChatContact) App.removeChatContact(peer);
-    set(peer, 'blocked', nowSec(), { x: 1, prev: was.s === 'ok' ? 'ok' : '' });
+    set(peer, 'blocked', nowSec(), { x: 1, prev: keep(was.s) });
     dropLinks(peer);
     if (App.publishChatControl) App.publishChatControl(peer, 'block').catch(() => {});
     tellServiceWorker();
@@ -249,7 +260,7 @@
     const was = rec(peer);
     if (!was || was.s !== 'blocked') return;
     // מה שנשלח בזמן החסימה לא מגיע גם אחריה.
-    set(peer, was.prev === 'ok' ? 'ok' : 'none', nowSec(), { x: 1, since: nowSec() });
+    set(peer, keep(was.prev) || 'none', nowSec(), { x: 1, since: nowSec() });
     if (App.publishChatControl) App.publishChatControl(peer, 'unblock').catch(() => {});
     tellServiceWorker();
     publishList();
@@ -271,11 +282,17 @@
 
   // ---------------------------------------------------------------- מה שנכנס
 
-  function askMe(peer, at) {
+  function askMe(peer, at, asked) {
     const r = rec(peer);
-    if (r && r.s === 'in') return;
+    if (r && r.s === 'in') {
+      if (asked) {
+        r.q = 1;
+        save();
+      }
+      return;
+    }
     if (Object.keys(store.p).filter((k) => store.p[k].s === 'in').length >= MAX_REQUESTS) return;
-    set(peer, 'in', at);
+    set(peer, 'in', at, asked ? { q: 1 } : {});
     const show = (name) => {
       if (status(peer) !== 'in' || typeof App.noteChatRequest !== 'function') return;
       App.noteChatRequest(peer, name, at);
@@ -297,7 +314,8 @@
     setTimeout(() => {
       if (!held.has(peer)) return;
       const s = status(peer);
-      if (s === 'ok') allow(peer, rec(peer).at);
+      if (s === 'ok') bring(peer);
+      else if (s === 'sent') open(peer, nowSec());
       else if (s === 'none') askMe(peer, at);
       else if (s === 'no' && at > rec(peer).at + DECLINE_SEC) askMe(peer, at);
     }, wait);
@@ -316,58 +334,52 @@
     const r = rec(peer) || { s: 'none', at: 0 };
 
     if (o.outgoing) {
-      if (ctrl === 'request') {
-        if (r.s === 'none' && at >= r.at) {
-          if (r.acc && r.acc >= at) allow(peer, at);
-          else set(peer, 'out', at, { sent: at });
-        }
-        return false;
-      }
+      // הד של מה שאני עצמי שלחתי, גם ממכשיר אחר.
       if (ctrl === 'accept') {
-        if (r.s !== 'ok' && at > r.at) allow(peer, at);
-        return false;
+        if (r.s === 'none' || r.s === 'in') {
+          set(peer, 'view', at);
+          bring(peer);
+        }
+      } else if (ctrl === 'block' || ctrl === 'unblock') {
+        if (at >= r.at) applyRemote(peer, ctrl === 'block' ? 'blocked' : keep(r.prev) || 'none', at);
       }
-      if (ctrl === 'block' || ctrl === 'unblock') {
-        if (at >= r.at) applyRemote(peer, ctrl === 'block' ? 'blocked' : r.prev === 'ok' ? 'ok' : 'none', at);
-        return false;
-      }
-      if (r.s === 'none' || r.s === 'out' || r.s === 'in' || (r.s === 'no' && at > r.at)) allow(peer, at);
+      if (ctrl) return false;
+      if (r.s === 'none' && !held.has(peer)) set(peer, 'sent', at);
+      else if (r.s === 'none' || r.s === 'in' || r.s === 'view' || (r.s === 'no' && at > r.at)) open(peer, at);
       return true;
     }
 
     if (o.inboundSync) {
-      // עותק מהמכשיר הראשי שלי: הוא כבר אישר.
-      if (r.s === 'none' || r.s === 'in') allow(peer, at);
-      return status(peer) === 'ok';
+      // עותק מהמכשיר הראשי שלי: שם כבר בחרתי להציג.
+      if (r.s === 'none' || r.s === 'in') set(peer, 'view', at);
+      return keep(status(peer)) !== '';
     }
     if (r.s === 'blocked' || (r.since && at <= r.since)) return false;
 
-    if (ctrl === 'accept') {
-      if (r.s === 'out') allow(peer, nowSec());
-      else if (r.s === 'none') {
-        store.p[peer] = Object.assign({ s: 'none', at: 0 }, rec(peer) || {}, { acc: at });
-        save();
-      }
-      return false;
-    }
     if (ctrl === 'request') {
-      if (r.s === 'ok') {
-        // הצד השני איבד את האישור (מכשיר חדש): מאשרים לו שוב, פעם אחת לכל בקשה.
+      // בקשה מגרסה קודמת, שבה ההודעה חיכתה אצל השולח.
+      if (r.s === 'ok' || r.s === 'view') {
         if (at > r.at && at > (r.ra || 0)) {
           rec(peer).ra = at;
           save();
           App.publishChatControl(peer, 'accept').catch(() => {});
         }
-      } else if (r.s === 'out') accept(peer);
-      else if (r.s === 'none' || (r.s === 'no' && at > r.at + DECLINE_SEC)) askMe(peer, at);
+      } else if (r.s === 'sent') {
+        open(peer, nowSec());
+        App.publishChatControl(peer, 'accept').catch(() => {});
+      } else if (r.s === 'none' || r.s === 'in' || (r.s === 'no' && at > r.at + DECLINE_SEC)) askMe(peer, at, true);
       return false;
     }
     if (ctrl) return false;
 
     if (r.s === 'ok') return true;
-    if (r.s === 'out') {
-      allow(peer, nowSec());
+    if (r.s === 'sent') {
+      open(peer, nowSec());
       return true;
+    }
+    if (r.s === 'view') {
+      // קבצים והצפה מחכים לתשובה שלי. כשאענה הם יימשכו מהשרתים.
+      return !o.hasFile && realMessages(peer).filter((x) => x.direction === 'incoming').length < MAX_UNANSWERED;
     }
     if (r.s === 'no' && at <= r.at + DECLINE_SEC) return false;
     hold(peer, o.event, at);
@@ -379,8 +391,8 @@
   function applyRemote(peer, s, at) {
     const r = rec(peer);
     if (!HEX64.test(peer) || peer === self() || (r && r.at >= at && r.at !== 1) || (r && r.s === s)) return false;
-    if (['blocked', 'no', 'ok', 'none'].indexOf(s) === -1) return false;
-    set(peer, s, at, Object.assign({ x: 1 }, s === 'blocked' ? { prev: r && r.s === 'ok' ? 'ok' : '' } : s === 'no' ? {} : { since: at }));
+    if (['blocked', 'no', 'none'].indexOf(s) === -1 && !keep(s)) return false;
+    set(peer, s, at, Object.assign({ x: 1 }, s === 'blocked' ? { prev: keep(r && r.s) } : s === 'no' ? {} : { since: at }));
     if (s === 'blocked') {
       dropLinks(peer);
       if (!realMessages(peer).length && App.removeChatContact) App.removeChatContact(peer);
@@ -424,7 +436,7 @@
     const p = {};
     Object.keys(store.p).forEach((pk) => {
       const r = store.p[pk];
-      if (r.s === 'blocked' || (r.s === 'no' && nowSec() - r.at < DECLINE_SEC) || (r.x && (r.s === 'ok' || r.s === 'none'))) p[pk] = [r.s, r.at];
+      if (r.s === 'blocked' || (r.s === 'no' && nowSec() - r.at < DECLINE_SEC) || (r.x && (keep(r.s) || r.s === 'none'))) p[pk] = [r.s, r.at];
     });
     const at = Math.max(nowSec(), listAt + 1);
     const content = await sg.nip04Encrypt(me, JSON.stringify({ v: 1, p }));
@@ -452,12 +464,7 @@
     if (listDirty) await flushList().catch(() => {});
     Object.keys(store.p).forEach((pk) => {
       const r = store.p[pk];
-      if (r.s === 'out' && !r.sent) sendRequest(pk);
-      if (r.s === 'ok' && r.w) release(pk);
-      if (r.s === 'ok' && r.a) {
-        delete r.a;
-        accept(pk);
-      }
+      if (r.w && keep(r.s)) release(pk);
     });
   }
 
@@ -474,9 +481,11 @@
   });
 
   App.ChatConsent = Object.freeze({
-    ready, status, allows, allowsAsync, isBlocked, queue, accept, decline, block, unblock, blockedList, onEvent,
+    ready, status, allows, allowsAsync, isBlocked, beforeSend, mustWait, accept, decline, block, unblock, blockedList, onEvent,
     /** Loading a stranger's picture from an address he chose would show him my IP. */
-    hidesPicture: (pk) => ['in', 'blocked', 'no'].indexOf(status(pk)) !== -1,
+    hidesPicture: (pk) => ['in', 'view', 'blocked', 'no'].indexOf(status(pk)) !== -1,
+    /** Text only until I answer: a preview would load an address that the stranger chose. */
+    plainText: (pk) => status(pk) === 'view',
   });
 
   setTimeout(() => tick().catch(() => {}), 5000);

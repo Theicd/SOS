@@ -79,15 +79,22 @@
     const s = C().status(peer);
     const name = nameOf(peer);
     dialog({
-      title: s === 'blocked' ? 'המשתמש חסום' : 'צריך אישור של ' + name,
+      title: s === 'blocked' ? 'המשתמש חסום' : s === 'view' ? 'צריך לענות קודם' : 'מחכים לתשובה של ' + name,
       text: s === 'blocked'
         ? 'בטלו את החסימה כדי ליצור קשר עם ' + name + '.'
-        : what + ' יתאפשרו אחרי אישור של ' + name + '. ' + (s === 'out' ? 'הבקשה כבר נשלחה.' : 'כתבו הודעה ראשונה, והבקשה תישלח לבד.'),
+        : what + (s === 'view' ? ' ייפתחו אחרי תשובה שלך בהודעה.' : ' ייפתחו אחרי תשובה של ' + name + '.' + (s === 'sent' ? '' : ' אפשר להתחיל בהודעת טקסט.')),
       ok: 'הבנתי',
     });
     return true;
   }
   App.chatNeedsApproval = stopUntilApproved;
+
+  /** A stranger gets three messages, not a flood. */
+  App.chatMustWait = (peer) => {
+    if (!C() || !peer || !C().mustWait(peer)) return false;
+    dialog({ title: 'מחכים לתשובה של ' + nameOf(peer), text: 'שלחת 3 הודעות. אפשר להמשיך לכתוב כשתגיע תשובה.', ok: 'הבנתי' });
+    return true;
+  };
 
   // ---------------------------------------------------------------- בתוך השיחה
 
@@ -124,9 +131,9 @@
       el('h3', { textContent: name, dir: 'auto' }),
       group ? el('span', { className: 'sos-group-chip', textContent: group, dir: 'auto' }) : null,
       el('p', { textContent: 'רוצה לשלוח לך הודעה' }),
-      el('p', { className: 'sos-consent-note', textContent: 'ההודעה תגיע רק אחרי אישור. בינתיים אין ביניכם חיבור, והצד השני לא רואה אם נכנסת.' }),
+      el('p', { className: 'sos-consent-note', textContent: 'אפשר לקרוא בלי שהצד השני יידע. שיחות, קבצים וחיבור ישיר ביניכם ייפתחו רק אם תבחרו לענות.' }),
       el('div', { className: 'sos-consent-actions' }, [
-        btn('sosConsentAccept', 'sos-consent-btn--main', 'אישור', () => C().accept(peer)),
+        btn('sosConsentAccept', 'sos-consent-btn--main', 'הצגת ההודעה', () => C().accept(peer)),
         btn('sosConsentDecline', '', 'מחיקה', () => { backToList(); C().decline(peer); }),
         btn('sosConsentBlock', 'sos-consent-btn--danger', 'חסימה', () => askBlock(peer, true)),
       ]),
@@ -135,6 +142,23 @@
 
   function bar(peer, s) {
     const name = nameOf(peer);
+    if (s === 'view') {
+      const act = (id, cls, text, run) => {
+        const b = el('button', { type: 'button', id, className: 'sos-consent-btn ' + cls, textContent: text });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          run();
+        });
+        return b;
+      };
+      return el('div', { className: 'sos-consent-bar', id: 'sosConsentBar' }, [
+        el('span', { textContent: 'הצד השני לא יודע שקראת. תשובה שלך תפתח ביניכם חיבור מלא.' }),
+        el('div', { className: 'sos-consent-actions' }, [
+          act('sosConsentDecline', '', 'מחיקה', () => { backToList(); C().decline(peer); }),
+          act('sosConsentBlock', 'sos-consent-btn--danger', 'חסימה', () => askBlock(peer, true)),
+        ]),
+      ]);
+    }
     if (s === 'blocked') {
       const b = el('button', { type: 'button', id: 'sosConsentUnblock', className: 'sos-consent-btn', textContent: 'ביטול חסימה' });
       b.addEventListener('click', (e) => {
@@ -144,7 +168,7 @@
       return el('div', { className: 'sos-consent-bar', id: 'sosConsentBar' }, [el('span', { textContent: 'חסמת את ' + name }), b]);
     }
     return el('div', { className: 'sos-consent-bar', id: 'sosConsentBar' }, [
-      el('span', { textContent: s === 'out' ? 'ממתינים לאישור של ' + name + '. ההודעות שמורות אצלך ויישלחו מיד אחרי האישור.' : 'זו פנייה ראשונה. ההודעה תישלח רק אחרי אישור של ' + name + '.' }),
+      el('span', { textContent: s === 'sent' ? 'שיחות, קבצים וחיבור ישיר ייפתחו אחרי תשובה של ' + name + '.' : 'זו פנייה ראשונה. אפשר לשלוח עד 3 הודעות טקסט, ואחרי תשובה הכול נפתח.' }),
     ]);
   }
 
@@ -252,6 +276,7 @@
       if (typeof App.renderChatContacts === 'function') App.renderChatContacts();
       if (active() !== peer) return;
       render();
+      if (e.detail.status === 'view' && typeof App.renderMessages === 'function') App.renderMessages(peer, { force: true });
       if (e.detail.status === 'ok') {
         if (typeof App.renderMessages === 'function') App.renderMessages(peer, { force: true });
         if (App.dataChannel && App.dataChannel.connect) App.dataChannel.connect(peer);

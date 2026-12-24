@@ -10,7 +10,8 @@
 }
 
 .chat-panel[data-consent="none"] .chat-composer__icon--file,
-.chat-panel[data-consent="out"] .chat-composer__icon--file,
+.chat-panel[data-consent="sent"] .chat-composer__icon--file,
+.chat-panel[data-consent="view"] .chat-composer__icon--file,
 .chat-panel[data-consent="no"] .chat-composer__icon--file {
   /* המקום נשמר, כדי ששורת הכתיבה לא תזוז */
   visibility: hidden !important;
@@ -81,6 +82,9 @@
   text-align: center;
   direction: rtl;
 }
+
+.sos-consent-bar .sos-consent-actions { margin-top: 0; }
+.sos-consent-bar .sos-consent-btn { padding: 8px 16px; }
 
 .sos-blocked-open {
   display: flex;

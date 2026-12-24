@@ -5955,7 +5955,8 @@
       let youtubeHtml = '';
       let youtubeRemainingText = '';
       let youtubeCopyUrl = '';
-      if (!a && rawMessageContent && typeof App.extractYouTubeId === 'function') {
+      const plainOnly = !!App.ChatConsent && App.ChatConsent.plainText(state.activeContact);
+      if (!a && !plainOnly && rawMessageContent && typeof App.extractYouTubeId === 'function') {
         const videoId = App.extractYouTubeId(rawMessageContent);
         if (videoId) {
           mediaDebugLog('message-youtube-detect', { messageId: message.id, videoId });
@@ -5973,7 +5974,7 @@
       let linkPreviewHtml = '';
       let linkPreviewRemainingText = '';
       let linkCopyUrl = '';
-      if (!a && !youtubeHtml && rawMessageContent && typeof App.extractPreviewableUrl === 'function') {
+      if (!a && !plainOnly && !youtubeHtml && rawMessageContent && typeof App.extractPreviewableUrl === 'function') {
         const previewUrl = App.extractPreviewableUrl(rawMessageContent);
         if (previewUrl && typeof App.renderLinkPreviewCard === 'function') {
           mediaDebugLog('message-link-preview-detect', { messageId: message.id, url: previewUrl });
@@ -5993,7 +5994,7 @@
       let isMediaUrl = false;
       let remainingText = rawMessageContent;
       // חלק זיהוי URL (chat-ui.js) – גם אם יש attachment, נבדוק URLs בטקסט | HYPER CORE TECH
-      if (!youtubeHtml && !linkPreviewHtml && rawMessageContent) {
+      if (!youtubeHtml && !linkPreviewHtml && !plainOnly && rawMessageContent) {
         const IMAGE_EXTS = /\.(jpe?g|png|gif|webp|heic|heif|bmp|svg)(\?|#|$)/i;
         // חלק זיהוי אודיו מקיף (chat-ui.js) – כל פורמטי האודיו PC/Android/iPhone/Apple | HYPER CORE TECH
         const AUDIO_EXTS = /\.(mp3|m4a|aac|ogg|oga|opus|wav|wave|webm|flac|wma|aiff|aif|caf|amr|3gp|3gpp|mp4a|m4b|m4p|m4r|alac)(\?|#|$)/i;
@@ -6512,7 +6513,8 @@
     let linkPreviewHtml = '';
     let linkCopyUrl = '';
     let textToShow = rawContent;
-    if (!message.attachment && rawContent && typeof App.extractYouTubeId === 'function') {
+    const plainOnly = !!App.ChatConsent && App.ChatConsent.plainText(state.activeContact);
+    if (!message.attachment && !plainOnly && rawContent && typeof App.extractYouTubeId === 'function') {
       const videoId = App.extractYouTubeId(rawContent);
       if (videoId && typeof App.renderYouTubeCard === 'function') {
         youtubeHtml = App.renderYouTubeCard(videoId);
@@ -6522,7 +6524,7 @@
           .trim();
       }
     }
-    if (!message.attachment && !youtubeHtml && rawContent && typeof App.extractPreviewableUrl === 'function') {
+    if (!message.attachment && !plainOnly && !youtubeHtml && rawContent && typeof App.extractPreviewableUrl === 'function') {
       const previewUrl = App.extractPreviewableUrl(rawContent);
       if (previewUrl && typeof App.renderLinkPreviewCard === 'function') {
         linkPreviewHtml = App.renderLinkPreviewCard(previewUrl);
@@ -6995,6 +6997,7 @@
     if (!trimmed && !hasAttachment) {
       return;
     }
+    if (App.chatMustWait?.(state.activeContact)) return;
     if (trimmed.length > CHAT_TEXT_FILE_LIMIT && App.chatNeedsApproval?.(String(state.activeContact).toLowerCase(), 'הודעות ארוכות וקבצים')) return;
     if (!hasAttachment && trimmed.length > CHAT_TEXT_FILE_LIMIT && typeof App.sendChatSelectedFile === 'function') {
       clearComposerDraft();
@@ -7040,10 +7043,6 @@
     // 3. שלח ברקע – מחליף את ה-temp במקום ליצור הודעה שנייה | HYPER CORE TECH
     App.publishChatMessage(state.activeContact, messageText, { clientTempId: tempId })
       .then((result) => {
-        if (result?.waiting) {
-          updateMessageStatus(tempId, 'waiting');
-          return;
-        }
         if (!result?.ok) {
           console.warn('Failed to send chat message', result?.error);
           updateMessageStatus(tempId, 'failed');
