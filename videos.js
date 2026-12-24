@@ -12502,7 +12502,9 @@ window.addEventListener('message', function handleOverlayMessage(event) {
   if (data.type === 'closePublicProfile') {
     console.log('[VIDEOS] Closing public profile panel via postMessage');
     closePublicProfilePanel();
-    resumeCenteredFeedVideo();
+    // פרופיל שנפתח מתוך שיחה נסגר חזרה לשיחה, בלי להפעיל סרטון מאחוריה
+    const chat = document.getElementById('chatPanel');
+    if (!chat || chat.hidden) resumeCenteredFeedVideo();
     return;
   }
   if (data.type === 'closeGames') {

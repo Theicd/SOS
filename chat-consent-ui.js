@@ -114,6 +114,28 @@
     if (active() && typeof App.openChatList === 'function') App.openChatList();
   }
 
+  function pictureOf(peer) {
+    const c = App.chatState && App.chatState.contacts && App.chatState.contacts.get(peer);
+    return (c && c.picture && C().safePicture(peer, c.picture)) || '';
+  }
+
+  /** The picture, or the first letters of the name when there is none. */
+  function avatarOf(peer, initials) {
+    const box = el('span', { className: 'sos-consent-avatar', textContent: initials });
+    const src = pictureOf(peer);
+    if (!src) return box;
+    const img = el('img', { alt: '', decoding: 'async', referrerPolicy: 'no-referrer' });
+    img.addEventListener('error', () => { box.textContent = initials; }, { once: true });
+    img.src = src;
+    box.replaceChildren(img);
+    return box;
+  }
+
+  function openProfile(peer) {
+    if (!peer || peer === String(App.publicKey || '').toLowerCase() || typeof App.openProfileByPubkey !== 'function') return;
+    App.openProfileByPubkey(peer);
+  }
+
   function requestCard(peer) {
     const name = nameOf(peer);
     const group = groupOf(peer);
@@ -127,8 +149,15 @@
       return b;
     };
     return el('div', { className: 'sos-consent-card', id: 'sosConsentCard' }, [
-      el('span', { className: 'sos-consent-avatar', textContent: initials }),
-      el('h3', { textContent: name, dir: 'auto' }),
+      (() => {
+        const b = el('button', { type: 'button', id: 'sosConsentProfile', className: 'sos-consent-who' }, [avatarOf(peer, initials), el('h3', { textContent: name, dir: 'auto' })]);
+        b.setAttribute('aria-label', 'הפרופיל של ' + name);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openProfile(peer);
+        });
+        return b;
+      })(),
       group ? el('span', { className: 'sos-group-chip', textContent: group, dir: 'auto' }) : null,
       el('p', { textContent: 'רוצה לשלוח לך הודעה' }),
       el('p', { className: 'sos-consent-note', textContent: 'אפשר לקרוא בלי שהצד השני יידע. שיחות, קבצים וחיבור ישיר ביניכם ייפתחו רק אם תבחרו לענות.' }),
@@ -261,6 +290,28 @@
         else askBlock(peer);
       });
     }
+    // לחיצה על התמונה או השם בראש השיחה פותחת את הפרופיל, כמו בוואטסאפ
+    const who = [$('chatConversationAvatar'), $('chatConversationName')].filter(Boolean);
+    who.forEach((n, i) => {
+      n.classList.add('sos-chat-who');
+      n.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openProfile(active());
+      });
+      if (i) return;
+      n.tabIndex = 0;
+      n.setAttribute('role', 'button');
+      n.setAttribute('aria-label', 'פתיחת הפרופיל');
+      n.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        openProfile(active());
+      });
+    });
+    const list = $('chatMessages');
+    if (list) list.addEventListener('click', (e) => {
+      if (e.target.closest('.chat-message--incoming .chat-message__avatar')) openProfile(active());
+    });
     // כפתורי השיחה: לפני אישור אין למי לחייג.
     doc.addEventListener('click', (e) => {
       const b = e.target.closest && e.target.closest('.chat-conversation__icon--voice,.chat-conversation__icon--video');

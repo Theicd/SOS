@@ -47,6 +47,12 @@
   font-size: 1.8rem;
   font-weight: 700;
 }
+.sos-consent-avatar { overflow: hidden; }
+.sos-consent-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sos-consent-who { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sos-chat-who, .chat-message--incoming .chat-message__avatar { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.sos-chat-who:focus-visible, .sos-consent-who:focus-visible { outline: 2px solid #4c9bff; outline-offset: 2px; }
+
 .sos-consent-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
 
 .sos-consent-btn {
@@ -120,3 +126,12 @@
 
 /* מונה ההודעות נשאר על המסך גם אחרי שהכול נקרא */
 .nav-item__badge[hidden] { display: none !important; }
+
+/* פרופיל שנפתח מתוך שיחה */
+#publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { z-index: 100000 !important; }
+@media (min-width: 769px) {
+  #publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { right: var(--over-chat-right, 220px) !important; }
+}
+@media (max-width: 768px) {
+  #publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { top: 0 !important; bottom: 0 !important; height: 100dvh !important; max-height: none !important; }
+}

@@ -97,6 +97,22 @@
     return '';
   };
 
+  /**
+   * Pictures on the shared media servers are safe to load: the server belongs to neither side.
+   * Any other address may belong to the person who chose it, and loading it would show him my IP.
+   */
+  const SHARED_MEDIA = ['blossom.band', 'nostr.build', 'primal.net', 'sovbit.host'];
+  App.isSharedMediaUrl = function isSharedMediaUrl(url) {
+    const u = String(url || '').trim();
+    if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(u)) return true;
+    try {
+      const p = new URL(u);
+      return p.protocol === 'https:' && !p.port && SHARED_MEDIA.some((h) => p.hostname === h || p.hostname.endsWith('.' + h));
+    } catch (_e) {
+      return false;
+    }
+  };
+
   // חלק פרופיל ציבורי (utils.js) – פתיחת פרופיל משתמש אחר כ-overlay ללא רענון הפיד | HYPER CORE TECH
   App.openProfileByPubkey = function openProfileByPubkey(pubkey) {
     if (!pubkey || typeof pubkey !== 'string' || !pubkey.trim()) {
@@ -131,7 +147,14 @@
       if (typeof App.pauseAllFeedVideos === 'function') {
         App.pauseAllFeedVideos();
       }
-      publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20260803d`;
+      publicFrame.src = `./profile-viewer.html?pubkey=${encoded}&embedded=1&v=20261224e1`;
+      // מתוך שיחה הפרופיל נפתח מעל הצ'אט, וסגירה שלו מחזירה לשיחה
+      const chat = document.getElementById('chatPanel');
+      publicPanel.classList.toggle('profile-panel--over-chat', !!chat && !chat.hidden);
+      // במחשב הפרופיל מכסה את השיחה בלבד, ורשימת השיחות נשארת גלויה
+      const talk = chat && !chat.hidden && chat.querySelector('.chat-conversation');
+      const box = talk && talk.getBoundingClientRect();
+      if (box && box.width) publicPanel.style.setProperty('--over-chat-right', Math.max(0, Math.round(window.innerWidth - box.right)) + 'px');
       publicPanel.hidden = false;
       console.log('[UTILS] Public profile opened as overlay:', normalized.slice(0, 8));
       return;

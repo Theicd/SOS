@@ -4167,6 +4167,7 @@
     let last = null;
     let lastTs = -1;
     messages.forEach((m) => {
+      if (isSystemChatMessage(m)) return; // "ניקוי אוטומטי" הוא לא ההודעה האחרונה של האדם
       const ts = Number(m?.createdAt) || 0;
       if (ts >= lastTs) {
         lastTs = ts;
@@ -4869,7 +4870,7 @@
   }
 
   function maybeFetchContactProfile(pubkey, contact) {
-    if (contact?.emergencyMesh || App.ChatConsent?.hidesPicture(pubkey)) {
+    if (contact?.emergencyMesh || ['no', 'blocked'].includes(App.ChatConsent?.status(pubkey))) {
       return;
     }
     if (!pubkey || typeof App.fetchProfile !== 'function') {

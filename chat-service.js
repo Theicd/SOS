@@ -1379,7 +1379,8 @@
         const profile = await App.fetchProfile(pubkey);
         if (profile) {
           profile.profileFetchedAt = nowSec;
-          if (profile.picture && !App.ChatConsent?.hidesPicture(normalized)) {
+          if (profile.picture && App.ChatConsent && !App.ChatConsent.safePicture(normalized, profile.picture)) return { ...profile, picture: '' };
+          if (profile.picture) {
             const cachedAvatar = await cacheAvatar(profile.picture);
             if (cachedAvatar) {
               profile.picture = cachedAvatar;

@@ -1053,7 +1053,7 @@ body.chat-overlay-open::before {
 
 .chat-conversation__name .sos-group-chip {
   display: inline-block;
-  margin-inline-start: 6px;
+  margin: 0 8px; /* התווית יכולה להיות באנגלית, אז רווח משני הצדדים */
   vertical-align: middle;
 }
 

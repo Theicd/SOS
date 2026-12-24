@@ -84,6 +84,7 @@
 
   const allows = (pk) => status(pk) === 'ok';
   const isBlocked = (pk) => status(pk) === 'blocked';
+  const isStranger = (pk) => ['in', 'view', 'blocked', 'no'].indexOf(status(pk)) !== -1;
   const keep = (s) => (['ok', 'view', 'sent'].indexOf(s) !== -1 ? s : '');
 
   async function allowsAsync(pk) {
@@ -293,14 +294,15 @@
     }
     if (Object.keys(store.p).filter((k) => store.p[k].s === 'in').length >= MAX_REQUESTS) return;
     set(peer, 'in', at, asked ? { q: 1 } : {});
-    const show = (name) => {
+    const show = (p) => {
       if (status(peer) !== 'in' || typeof App.noteChatRequest !== 'function') return;
-      App.noteChatRequest(peer, name, at);
+      App.noteChatRequest(peer, p, at);
+      emit(peer);
     };
     const profile = typeof App.fetchProfile === 'function' ? Promise.resolve(App.fetchProfile(peer)).catch(() => null) : Promise.resolve(null);
     Promise.race([profile, new Promise((r2) => setTimeout(() => r2(null), 4000))]).then((p) => {
-      show(p && p.name);
-      if (!(p && p.name)) profile.then((late) => { if (late && late.name) show(late.name); });
+      show(p);
+      if (!(p && p.name)) profile.then((late) => { if (late && late.name) show(late); });
       if (nowSec() - at < 120 && status(peer) === 'in' && typeof App.notifyChatRequest === 'function') App.notifyChatRequest(peer, at);
     });
   }
@@ -482,8 +484,9 @@
 
   App.ChatConsent = Object.freeze({
     ready, status, allows, allowsAsync, isBlocked, beforeSend, mustWait, accept, decline, block, unblock, blockedList, onEvent,
-    /** Loading a stranger's picture from an address he chose would show him my IP. */
-    hidesPicture: (pk) => ['in', 'view', 'blocked', 'no'].indexOf(status(pk)) !== -1,
+    isStranger,
+    /** A stranger's picture is loaded only from the shared media servers; another address would show him my IP. */
+    safePicture: (pk, url) => (url && (!isStranger(pk) || (App.isSharedMediaUrl && App.isSharedMediaUrl(url))) ? url : ''),
     /** Text only until I answer: a preview would load an address that the stranger chose. */
     plainText: (pk) => status(pk) === 'view',
   });

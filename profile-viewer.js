@@ -272,7 +272,51 @@
     }
   }
 
-  function renderProfileCard(profile) {
+  /** The page that opened this panel knows who is a stranger in the chat and which group each person belongs to. */
+  function hostApp() {
+    try {
+      return (window.parent !== window && window.parent.NostrApp) || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Reading a first message must stay secret, so a stranger's pictures come only from the shared media servers. */
+  function safeForReader(profile) {
+    const C = hostApp()?.ChatConsent;
+    if (!C || typeof C.isStranger !== 'function' || !C.isStranger(state.targetPubkey)) return profile;
+    const ok = (u) => (App.isSharedMediaUrl && App.isSharedMediaUrl(u) ? u : '');
+    return { ...profile, picture: ok(profile.picture), cover: ok(profile.cover), banner: ok(profile.banner), gallery: (profile.gallery || []).filter(ok) };
+  }
+
+  function otherGroup() {
+    const D = hostApp()?.GroupDirectory;
+    return (D && D.otherGroupOf(state.targetPubkey)) || null;
+  }
+
+  function renderGroupNote(posts) {
+    document.getElementById('viewerGroupNote')?.remove();
+    const g = otherGroup();
+    if (!g || !refs.timelineList || (posts && posts.length)) return;
+    const li = document.createElement('li');
+    li.id = 'viewerGroupNote';
+    li.className = 'profile-timeline__item';
+    li.style.cssText = 'grid-column:1/-1;aspect-ratio:auto;height:auto;min-height:0;padding:28px 16px;text-align:center;list-style:none';
+    const p = document.createElement('p');
+    p.style.margin = '0 0 16px';
+    p.textContent = 'הפוסטים של ' + (refs.name?.textContent || 'המשתמש') + ' נמצאים בקבוצה ' + g.name + '.';
+    const a = document.createElement('a');
+    a.href = g.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'מעבר ל-' + g.name;
+    a.style.cssText = 'display:inline-block;padding:10px 18px;border-radius:12px;background:#1f6feb;color:#fff;text-decoration:none;font-weight:600';
+    li.append(p, a);
+    refs.timelineList.replaceChildren(li);
+  }
+
+  function renderProfileCard(rawProfile) {
+    const profile = safeForReader(rawProfile);
     if (refs.name) refs.name.textContent = profile.name || `משתמש ${state.targetPubkey.slice(0, 8)}`;
     if (refs.bio) refs.bio.textContent = profile.bio || 'המשתמש עדיין לא עדכן ביוגרפיה.';
     if (refs.sidebarBio) refs.sidebarBio.textContent = profile.bio || 'אין תיאור זמין.';
@@ -707,6 +751,7 @@
     }
     
     renderTimeline(posts, replies);
+    renderGroupNote(posts);
     updateActivityStats(posts, replies);
     updateActivityChart(posts);
     subscribeFollowers();
