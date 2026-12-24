@@ -3986,6 +3986,7 @@ function rearmBootGate(reason = 'rearm', { showSoft = false, holdMs = 0 } = {}) 
 
 async function releaseBootLoading(reason = 'ready') {
   if (bootGate.released) return;
+  watchForEmptiedFeed();
   // בלי השהיית hold מלאכותית — סוגרים כש־2 פוסטים מוכנים | HYPER CORE TECH
   bootGate.holdUntil = 0;
   bootGate.released = true;
@@ -4463,6 +4464,57 @@ function bootCardState(video) {
   return 'pending';
 }
 
+// ---- פיד ריק: קבוצה שעוד אין בה פוסטים ----
+const EMPTY_FEED_CHECKS = window.SOS_GROUP ? 2 : 4;
+const EMPTY_FEED_OFFLINE_MS = 12000;
+const EMPTY_FEED_POLL_MS = 8000;
+let emptyFeedChecks = 0;
+let emptyFeedSince = 0;
+let emptyFeedTimer = null;
+
+function anyRelayConnected() {
+  try {
+    const list = window.NostrApp?.pool?.listConnectionStatus?.();
+    return !list || Array.from(list.values()).some(Boolean);
+  } catch (_) {
+    return true;
+  }
+}
+
+// נקרא אחרי טעינה מלאה שלא הביאה אף פוסט להצגה. "ריק" נאמר רק כשהשרתים באמת ענו, יותר מפעם אחת | HYPER CORE TECH
+function noteEmptyFeed() {
+  if (state.feedMode && state.feedMode !== 'all') return;
+  const connected = anyRelayConnected() && navigator.onLine !== false;
+  if (!emptyFeedSince) emptyFeedSince = Date.now();
+  if (connected) emptyFeedChecks += 1;
+  const empty = connected && emptyFeedChecks >= EMPTY_FEED_CHECKS;
+  const offline = !connected && Date.now() - emptyFeedSince >= EMPTY_FEED_OFFLINE_MS;
+  const view = window.NostrApp?.FeedEmpty;
+  if ((empty || offline) && view) {
+    view.show({ offline });
+    if (selectors.status) selectors.status.style.display = 'none';
+    if (!bootGate.released) releaseBootLoading(offline ? 'offline' : 'empty-feed');
+  }
+  clearTimeout(emptyFeedTimer);
+  emptyFeedTimer = setTimeout(() => {
+    if (getDisplayVideos().length) return;
+    loadVideos().catch((err) => console.warn('[videos] empty feed check failed', err));
+  }, bootGate.released ? EMPTY_FEED_POLL_MS : 1500);
+}
+
+// הפוסט האחרון נמחק בזמן שהפיד פתוח | HYPER CORE TECH
+let emptyFeedWatchTimer = null;
+function watchForEmptiedFeed() {
+  if (!selectors.stream || typeof MutationObserver !== 'function') return;
+  new MutationObserver(() => {
+    if (!bootGate.released || selectors.stream.childElementCount) return;
+    clearTimeout(emptyFeedWatchTimer);
+    emptyFeedWatchTimer = setTimeout(() => {
+      if (!selectors.stream.childElementCount && !getDisplayVideos().length) noteEmptyFeed();
+    }, 700);
+  }).observe(selectors.stream, { childList: true });
+}
+
 // חלק טעינה (videos.js) – סגירת LoadNug כש־2 מתוך חלון 6 הראשונים מוכנים; פריט מת לא חוסם | HYPER CORE TECH
 async function ensureBootFeedReady() {
   syncFeedWarmupPauseWithChat('boot');
@@ -4478,6 +4530,7 @@ async function ensureBootFeedReady() {
     if (!posts.length) {
       console.log('[videos] boot gate: no posts yet');
       bootGate.releasePromise = null;
+      noteEmptyFeed();
       return;
     }
 
@@ -5701,6 +5754,10 @@ function renderVideos() {
 
   if (!Array.isArray(sourceVideos) || sourceVideos.length === 0) {
     hideLoadingAnimation();
+    if (bootGate.released && (!state.feedMode || state.feedMode === 'all')) {
+      noteEmptyFeed();
+      return;
+    }
     setStatus(
       state.feedMode === 'games'
         ? 'אין משחקים להצגה'
@@ -9153,7 +9210,7 @@ async function loadVideos() {
   }
 
   // הצגת אנימציית טעינה רק אם אין תוכן מהמטמון
-  if (!state.firstCardRendered) {
+  if (!state.firstCardRendered && !window.NostrApp?.FeedEmpty?.isShown()) {
     showLoadingAnimation();
   }
   
@@ -9287,7 +9344,7 @@ async function loadVideos() {
   if (!Array.isArray(sourceEvents) || sourceEvents.length === 0) {
     console.warn('[videos] loadVideos: no events after both sources');
     setLoadingStatus('מחפש תוכן...');
-    setTimeout(loadVideos, 1000);
+    noteEmptyFeed();
     return;
   }
 
@@ -11186,6 +11243,10 @@ function forceFullFeedRerender() {
   const videos = getDisplayVideos();
   if (!videos.length) {
     hideLoadingAnimation();
+    if (bootGate.released && (!state.feedMode || state.feedMode === 'all')) {
+      noteEmptyFeed();
+      return;
+    }
     setStatus(
       state.feedMode === 'games'
         ? 'אין משחקים להצגה'

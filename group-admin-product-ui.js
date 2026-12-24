@@ -1413,20 +1413,22 @@
         const img = new Image();
         img.onerror = () => reject(new Error('decode'));
         img.onload = () => {
-          const max = 128;
-          const scale = Math.min(1, max / Math.max(img.width, img.height));
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(img.width * scale));
-          c.height = Math.max(1, Math.round(img.height * scale));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           const P = App.AdminSigningPolicy || window.SosAdminSigningPolicy;
           const limit = (P && P.LOGO_REF_MAX) || 24576;
-          for (const q of [0.85, 0.7, 0.5, 0.35]) {
-            let d = c.toDataURL('image/webp', q);
-            if (!/^data:image\/webp/.test(d)) d = c.toDataURL('image/jpeg', q);
-            if (d.length <= limit) {
-              resolve(d);
-              return;
+          // The largest size that fits in the signed settings, so the logo stays sharp in the side menu.
+          for (const max of [256, 192, 128]) {
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            for (const q of max > 128 ? [0.9, 0.8, 0.7] : [0.85, 0.7, 0.5, 0.35]) {
+              let d = c.toDataURL('image/webp', q);
+              if (!/^data:image\/webp/.test(d)) d = c.toDataURL('image/jpeg', q);
+              if (d.length <= limit) {
+                resolve(d);
+                return;
+              }
             }
           }
           reject(new Error('too_large'));

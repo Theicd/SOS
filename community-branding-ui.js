@@ -6,15 +6,19 @@
   'use strict';
 
   const App = window.NostrApp || (window.NostrApp = {});
-  const GROUP_LOGO = (globalThis.SOS_GROUP && globalThis.SOS_GROUP.logo) || '';
-  const SOS_LOGO = GROUP_LOGO || 'icons/sos-logo.PNG';
-  const SOS_LOGO_MOBILE = GROUP_LOGO || 'icons/sos-logo-mobile.png';
+  const SOS_LOGO = 'icons/sos-logo.PNG';
+  const SOS_LOGO_MOBILE = 'icons/sos-logo-mobile.png';
 
   function CC() {
     return App.CommunityContext || window.SosCommunityContext;
   }
 
   function applyBranding(snap) {
+    // קבוצה עם אתר משלה: השם והלוגו מנוהלים במקום אחד (group-boot.js)
+    if (window.SosGroupBrand) {
+      window.SosGroupBrand.apply();
+      return;
+    }
     const FF = App.FeatureFlags;
     const v2 =
       window.SOS_ACCESS_CONTROL_V2 === true &&

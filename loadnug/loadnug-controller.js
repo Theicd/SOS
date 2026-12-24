@@ -196,6 +196,9 @@ export class LoadNugController {
         </ul>
       </div>`;
 
+    // בקבוצה: השם והלוגו שלה במקום SOS, ומתחתם BY SOS
+    if (window.SosGroupBrand) window.SosGroupBrand.apply(ov);
+
     const bootShell = document.getElementById('feedBootShell');
     if (bootShell) {
       try { bootShell.remove(); } catch (_) {}

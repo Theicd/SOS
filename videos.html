@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <script src="./group-config.js"></script>
-    <script src="./group-boot.js"></script>
+    <script src="./group-boot.js?v=2"></script>
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
     <script>console.log('%c[SOS-HTML] build=20260902feed9','color:#00e676;font-weight:bold;font-size:14px');</script>
     <script>
@@ -2448,7 +2448,7 @@
     <script src="./identity-storage-bootstrap.js?pkg=899" defer></script>
     <script src="./config.js?pkg=899p&ap=2&g=1" defer></script>
     <script src="./community-context.js?pkg=899g4&g=1" defer></script>
-    <script src="./community-branding-ui.js?pkg=899g4&g=2" defer></script>
+    <script src="./community-branding-ui.js?pkg=899g4&g=2&b=2" defer></script>
     <script src="./community-feed-selection.js?pkg=899g4" defer></script>
     <script src="./access-control-v2-local-test.js?v=20260926acv2prod1" defer></script>
     <script src="./access-control.js?v=20260923ac1" defer></script>
@@ -2554,7 +2554,7 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261206desk5&pkg=899s&ap=1&g=1&t=4" defer></script>
+    <script src="./videos.js?v=20261206desk5&pkg=899s&ap=1&g=1&t=5" defer></script>
     <script src="./explore-search.js?v=20261203exp3" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
     <script src="./auth.js?g=1" defer></script>
@@ -2562,6 +2562,7 @@
     <script src="./moderation-policy.js?pkg=899q&ap=1&g=1&t=3" defer></script>
     <script src="./membership-state.js?pkg=899g4&ap=1&g=1&t=3" defer></script>
     <script src="./approval-gate.js?v=3" defer></script>
+    <script src="./feed-empty.js?v=1" defer></script>
     <script src="./group-control-mutations.js?pkg=899p4" defer></script>
     <script src="./member-admin-operations.js?pkg=899p" defer></script>
     <script src="./first-group-admission-client.js?pkg=899p&g=1&t=3" defer></script>
@@ -2573,7 +2574,7 @@
     <script src="./member-directory-ui.js?v=20260923ac7" defer></script>
     <script src="./group-reports.js?v=20261223gr2&pkg=899m&g=1" defer></script>
     <script src="./group-requests.js?v=1" defer></script>
-    <script src="./group-admin-product-ui.js?pkg=899q&ap=2&ni=2&g=2&t=3" defer></script>
+    <script src="./group-admin-product-ui.js?pkg=899q&ap=2&ni=2&g=2&t=3&b=2" defer></script>
     <script src="./invite-service.js?pkg=899p&g=1" defer></script>
     <script src="./vendor/qrcode-browser.js?v=20260926web1" defer></script>
     <script src="./sos-md2-pairing-qr.js?v=20261012&pkg=899s15" defer></script>
@@ -4221,6 +4222,6 @@
     </script>
 
     <script>window.addEventListener('load',function(){var App=window.NostrApp||(window.NostrApp={});try{var cold=window.SosCallColdBoot;if(cold&&typeof cold.detectFromPage==='function'&&cold.detectFromPage()){cold.enable(cold.detectSource?cold.detectSource():'videos-load');}if(cold&&typeof cold.isActive==='function'&&cold.isActive()){try{if(typeof App.publicKey==='string'&&App.publicKey&&typeof App.privateKey==='string'&&App.privateKey){console.log('CALL_REQUIRED_IDENTITY_BOOTSTRAP ok=1 deferred=0');}else{console.log('CALL_REQUIRED_IDENTITY_BOOTSTRAP pending=1 deferred=0');}}catch(e){}if(typeof cold.defer==='function'){cold.defer('notifications-restore',function(){try{if(typeof App.publicKey==='string'&&App.publicKey&&!App.notificationsRestored&&typeof App.restoreNotificationsFromStorage==='function'){App.restoreNotificationsFromStorage();App.notificationsRestored=true;}if(typeof App.setupNotificationUI==='function'){App.setupNotificationUI();}}catch(e){console.error('[VIDEOS] deferred notification setup error:',e);}});cold.defer('full-chat-history-bootstrap',function(){try{if(typeof App.bootstrapChatContacts==='function'){App.bootstrapChatContacts();App._videosChatBootstrapped=true;}if(typeof App.bootstrapChatConversation==='function'){App.bootstrapChatConversation();}}catch(e){}});}return;}}catch(e){}console.log('[VIDEOS] Page loaded, initializing notifications');setTimeout(function(){console.log('[VIDEOS] Initializing notifications system');try{App=window.NostrApp||(window.NostrApp={});if(typeof App.publicKey==='string'&&App.publicKey&&!App.notificationsRestored){console.log('[VIDEOS] Restoring notifications from localStorage for pubkey:',App.publicKey.slice(0,8));if(typeof App.restoreNotificationsFromStorage==='function'){App.restoreNotificationsFromStorage();App.notificationsRestored=true;console.log('[VIDEOS] Notifications restored, count:',App.notifications&&App.notifications.length||0);}else{console.warn('[VIDEOS] restoreNotificationsFromStorage not available');}}else{console.log('[VIDEOS] Skip restore - publicKey:',!!App.publicKey,'notificationsRestored:',!!App.notificationsRestored);}if(typeof App.setupNotificationUI==='function'){console.log('[VIDEOS] Calling setupNotificationUI');App.setupNotificationUI();console.log('[VIDEOS] setupNotificationUI completed');}else{console.warn('[VIDEOS] setupNotificationUI not available');}}catch(e){console.error('[VIDEOS] Notification setup error:',e);}},300);try{if(typeof window.openCompose!=='function'){window.openCompose=function(){var innerApp=window.NostrApp||{};if(typeof innerApp.openCompose==='function'){innerApp.openCompose();}else{console.warn('[VIDEOS] openCompose not available');}};}}catch(e){console.warn('[VIDEOS] Failed to bind openCompose fallback',e);}var attempts=0;function ensureChatReady(){if(App._videosChatBootstrapped){return;}if(!App.pool||!Array.isArray(App.relayUrls)||!App.relayUrls.length){if(attempts++<25){setTimeout(ensureChatReady,400);return;}}if(typeof App.bootstrapChatContacts==='function'){App.bootstrapChatContacts();App._videosChatBootstrapped=true;}if(typeof App.bootstrapChatConversation==='function'){App.bootstrapChatConversation();}}ensureChatReady();var triviaButton=document.getElementById('videosTriviaLauncher');if(triviaButton){triviaButton.addEventListener('click',function(){if(typeof window.NostrApp?.openTriviaGame==='function'){window.NostrApp.openTriviaGame();}else{console.warn('[VIDEOS] Trivia game not ready');}});}var doomButton=document.getElementById('videosDoomLauncher');if(doomButton){doomButton.addEventListener('click',function(){console.log('[VIDEOS] Doom Multiplayer button clicked');window.open('./doom-multiplayer.html','doomGame','width=1200,height=800');});}});</script>
-      <script type="module" src="./loadnug/loadnug-controller.js?v=20261206same1"></script>
+      <script type="module" src="./loadnug/loadnug-controller.js?v=20261224brand1"></script>
 </body>
 </html>
