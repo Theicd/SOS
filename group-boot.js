@@ -53,6 +53,8 @@
   // ---------------------------------------------------------------- brand
   const CACHE_KEY = 'sos_group_brand_v1_' + tag;
   const IMG = 'icons/sos-logo';
+  /** SO CALL is one shared chat: its name and logo are the same in every group. */
+  const SOCALL = '.chat-panel';
 
   function safeLogo(ref) {
     const s = String(ref || '');
@@ -129,6 +131,7 @@
   function apply(scope) {
     const at = scope || doc;
     at.querySelectorAll('img[src*="' + IMG + '"], img[data-sos-brand="logo"]').forEach((img) => {
+      if (img.closest(SOCALL)) return;
       const src = brand.logo || monogram();
       if (img.getAttribute('src') !== src) img.src = src;
       if (img.alt !== '') img.alt = brand.name;
@@ -200,6 +203,7 @@
   const css = el('style');
   css.id = 'sosGroupBrandCss';
   css.textContent = [
+    '.sos-group ' + SOCALL + ' img[src*="' + IMG + '"]{visibility:inherit!important}',
     '.sos-group img[src*="' + IMG + '"],.sos-group .sos-loadnug__logo:not([data-sos-brand]),.sos-group .primary-nav__desktop-logo:not([data-sos-brand])>*{visibility:hidden}',
     '.sgb-by{display:inline-flex;align-items:center;gap:.5em;direction:ltr;font:700 13px/1 Orbitron,Assistant,Rubik,system-ui,sans-serif;letter-spacing:.16em;color:#aeb9cc;text-decoration:none;filter:none;text-shadow:none;white-space:nowrap}',
     '.sgb-by__sos{display:inline-flex;font-weight:900;font-size:1.25em;letter-spacing:.06em}',

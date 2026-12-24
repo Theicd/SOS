@@ -1417,6 +1417,7 @@
         if (!prev || (ev.created_at || 0) > (prev.created_at || 0)) newest.set(author, ev);
       });
       events = Array.from(newest.values());
+      if (App.GroupDirectory) events.forEach(App.GroupDirectory.noteProfile);
       events.forEach((ev) => {
         const author = typeof ev?.pubkey === 'string' ? ev.pubkey.toLowerCase() : '';
         if (!author || !ev?.content) return;

@@ -1034,6 +1034,33 @@ body.chat-overlay-open::before {
   text-overflow: ellipsis;
 }
 
+/* חלק צ'אט (chat.css) – הקבוצה של מי שמגיע מקבוצה אחרת */
+.sos-group-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 9.5em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(76, 155, 255, 0.16);
+  color: #9cc7ff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-conversation__name .sos-group-chip {
+  display: inline-block;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+
+.chat-contact__row .sos-group-chip {
+  margin-inline-end: auto;
+}
+
  .chat-contact__time {
   font-size: 0.72rem;
   color: var(--muted);

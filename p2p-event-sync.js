@@ -303,6 +303,9 @@
   async function sendInventory(peerPubkey, channel) {
     if (!peerPubkey || !channel || channel.readyState !== 'open') return false;
 
+    // חברים מקבוצות שונות מתכתבים, אבל לא מחליפים ביניהם את הפיד
+    if (App.GroupDirectory?.otherGroupOf(peerPubkey)) return false;
+
     const now = Date.now();
     const last = state.lastInvSentAt.get(peerPubkey) || 0;
     if (now - last < MIN_INV_INTERVAL_MS) return false;
@@ -398,6 +401,7 @@
     const newComments = [];
     
     for (const ev of events) {
+      if (App.GroupDirectory?.isForeignEvent(ev)) continue;
       if (await ingestEvent(ev, { source: 'p2p:' + senderPubkey.slice(0, 8) })) {
         stored++;
         // חלק P2P לייב (p2p-event-sync.js) – איסוף אירועים חדשים לעדכון הפיד | HYPER CORE TECH
@@ -515,7 +519,7 @@
           return;
         }
         const rec = cursor.value;
-        if (rec && kindsSet.has(rec.kind) && rec.created_at >= since) {
+        if (rec && kindsSet.has(rec.kind) && rec.created_at >= since && !App.GroupDirectory?.isForeignEvent(rec)) {
           if (isDeletedId(rec.id)) {
             cursor.continue();
             return;

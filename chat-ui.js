@@ -82,6 +82,8 @@
     if (elements.conversationName) {
       elements.conversationName.textContent = name;
       try { elements.conversationName.title = rawName; } catch (_) {}
+      // שם הקבוצה ליד מי שמגיע מקבוצה אחרת
+      if (App.GroupDirectory) elements.conversationName.insertAdjacentHTML('beforeend', App.GroupDirectory.chip(peer));
     }
     const picture =
       contact?.picture ||
@@ -4973,6 +4975,7 @@
         <div class="chat-contact__body">
           <div class="chat-contact__row">
             <span class="chat-contact__name">${safeName}</span>
+            ${App.GroupDirectory ? App.GroupDirectory.chip(contact.pubkey) : ''}
             ${timeHtml}
           </div>
           <div class="chat-contact__row chat-contact__row--sub">
@@ -5225,7 +5228,7 @@
     updateSearchLoadingUI();
     renderContacts(true);
     try {
-      const results = await App.searchProfilesByName(q, { limit: 20 });
+      const results = await App.searchProfilesByName(q, { limit: 20, allGroups: true });
       if (token !== state.networkSearchToken) return;
       state.networkSearchResults = Array.isArray(results) ? results : [];
     } catch (err) {

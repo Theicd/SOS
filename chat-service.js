@@ -2564,6 +2564,7 @@
       meta = {};
     }
     const pubkey = String(event.pubkey).toLowerCase();
+    App.GroupDirectory?.noteProfile(event);
     const name = String(meta.display_name || meta.name || meta.username || '').trim();
     if (!name) return null;
     const picture = typeof meta.picture === 'string' ? meta.picture : '';
@@ -2627,9 +2628,16 @@
     const limit = Math.max(5, Math.min(30, Number(options.limit) || 20));
     const selfKey = String(App.publicKey || '').toLowerCase();
     const byPubkey = new Map();
+    // allGroups – רק SO CALL מחפש בכל הקבוצות; לוח הניהול נשאר בקבוצה שלו
+    const GD = App.GroupDirectory || null;
+    const allGroups = options.allGroups === true && !!GD;
+    if (allGroups) await GD.load();
+    const otherTags = allGroups ? GD.groups().slice(1).map((g) => g.networkTag) : [];
+    const isOther = (pubkey) => !!(GD && GD.otherGroupOf(pubkey));
 
     const pushProfile = (profile) => {
       if (!profile?.pubkey || profile.pubkey === selfKey) return;
+      if (!allGroups && isOther(profile.pubkey)) return;
       if (!profileMatchesQuery(profile, q)) return;
       if (byPubkey.has(profile.pubkey)) return;
       byPubkey.set(profile.pubkey, {
@@ -2659,7 +2667,7 @@
     // 2) NIP-50 search אם הריליי תומך
     try {
       const searchFilter = { kinds: [0], search: q, limit: 40 };
-      if (App.NETWORK_TAG) searchFilter['#t'] = [App.NETWORK_TAG];
+      if (App.NETWORK_TAG) searchFilter['#t'] = [App.NETWORK_TAG].concat(otherTags);
       const searchEvents = await listMetadataEvents([searchFilter], 3500);
       (searchEvents || []).forEach((event) => pushProfile(parseKind0ToProfile(event)));
     } catch (err) {
@@ -2667,7 +2675,8 @@
     }
 
     // 3) גיבוי: סריקת מטא־דאטה אחרונה וסינון לפי שם
-    if (byPubkey.size < 5) {
+    const othersScan = scanOtherGroups(otherTags);
+    if (Array.from(byPubkey.keys()).filter((pk) => !isOther(pk)).length < 5) {
       try {
         const recentFilter = { kinds: [0], limit: 400 };
         if (App.NETWORK_TAG) recentFilter['#t'] = [App.NETWORK_TAG];
@@ -2685,7 +2694,34 @@
       }
     }
 
-    return Array.from(byPubkey.values()).slice(0, limit);
+    (await othersScan).forEach(pushProfile);
+
+    const found = Array.from(byPubkey.values());
+    if (!allGroups) return found.slice(0, limit);
+    // הקבוצה שלי קודם, ואחריה שאר הקבוצות – כל צד עם מכסה משלו כדי שאף אחד לא ייעלם
+    return found.filter((p) => !isOther(p.pubkey)).slice(0, limit)
+      .concat(found.filter((p) => isOther(p.pubkey)).slice(0, limit));
+  }
+
+  // הפרופילים של הקבוצות האחרות נמשכים פעם בשתי דקות לכל היותר, לא בכל הקשה
+  let otherScan = { key: '', at: 0, rows: null };
+  function scanOtherGroups(tags) {
+    if (!tags.length) return Promise.resolve([]);
+    const key = tags.join(',');
+    if (otherScan.rows && otherScan.key === key && Date.now() - otherScan.at < 120000) return otherScan.rows;
+    const jobs = [];
+    for (let i = 0; i < tags.length; i += 10) jobs.push(listMetadataEvents([{ kinds: [0], '#t': tags.slice(i, i + 10), limit: 400 }], 5000));
+    const rows = Promise.all(jobs).then((lists) => {
+      const out = [].concat(...lists.map((l) => l || []))
+        .filter((evt) => evt && typeof evt.created_at === 'number')
+        .sort((a, b) => b.created_at - a.created_at)
+        .map(parseKind0ToProfile)
+        .filter(Boolean);
+      if (!out.length) otherScan.at = 0;
+      return out;
+    });
+    otherScan = { key, at: Date.now(), rows };
+    return rows;
   }
 
   // חלק המתנה לקאש (chat-service.js) – ממתין לטעינת lastSyncTs לפני סנכרון | HYPER CORE TECH

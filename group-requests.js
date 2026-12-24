@@ -78,7 +78,10 @@
       row.status = 'OPENED';
       row.group = { name: clean(g.name, 40), url: safeUrl(g.url), adminPubkey: g.adminPubkey, networkTag: g.networkTag };
     });
-    return Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
+    const list = Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
+    // קבוצה שנפתחה נכנסת לבד לרשימת הקבוצות החתומה, וכך החברים שלה מופיעים בחיפוש של כולם.
+    if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.publish(list.filter((r) => r.group).map((r) => r.group)).catch(() => {});
+    return list;
   }
 
   async function submit(name, description) {
@@ -110,6 +113,12 @@
     try {
       g = JSON.parse(localStorage.getItem(OPENED_KEY) || 'null');
     } catch (_e) {}
+    if (g && isMainAdmin() && App.GroupDirectory) {
+      // קבוצה שהמנהל הראשי פתח בעצמו: אין בקשה, היא נכנסת ישר לרשימת הקבוצות.
+      const res = await App.GroupDirectory.publish([g]);
+      if (res.ok) localStorage.removeItem(OPENED_KEY);
+      return;
+    }
     if (!g || !REQUEST_ID.test(g.requestId)) return;
     const mine = (await load()).find((r) => r.requestId === g.requestId && r.from === me());
     if (!mine) return;
@@ -228,7 +237,10 @@
     syncMenu();
     window.addEventListener('sos-identity-ready', syncMenu);
     setInterval(syncMenu, 5000);
-    setTimeout(() => reportOpened().catch(() => {}), 8000);
+    setTimeout(async () => {
+      await reportOpened().catch(() => {});
+      if (isMainAdmin()) await load().catch(() => {});
+    }, 8000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

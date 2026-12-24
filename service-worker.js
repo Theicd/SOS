@@ -2,12 +2,13 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261224update9'; // Lighter logos, same pixel size
+  const CACHE_NAME = 'sos-cache-v20261224groups10'; // Lighter logos, same pixel size
   const PRECACHE_URLS = [
     './',
     './videos.html',
     './group-config.js',
     './group-boot.js',
+    './group-directory.js',
     './videos.js',
     './feed.js',
     './feed-seal.js',
@@ -516,7 +517,13 @@
   function buildDeepLinkUrl(baseUrl, peerPubkey, incomingCall) {
     try {
       const origin = self.location && self.location.origin ? self.location.origin : self.registration.scope;
-      const absolute = new URL(baseUrl || '/videos.html', origin);
+      let absolute = new URL(baseUrl || '/videos.html', origin);
+      // ההתראה נשלחת גם מאתר של קבוצה אחרת, ותמיד נפתחת באתר של מי שקיבל אותה
+      if (absolute.origin !== origin) {
+        const own = new URL('./videos.html', self.registration.scope);
+        own.search = absolute.search;
+        absolute = own;
+      }
       if (!String(absolute.pathname || '').includes('videos.html')) {
         absolute.pathname = '/videos.html';
       }
