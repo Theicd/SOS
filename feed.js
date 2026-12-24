@@ -3464,6 +3464,7 @@
         textarea.value = '';
       } catch (err) {
         console.error('Comment publish error', err);
+        if (err && err.code) App.ApprovalGate?.prompt(err.code, 'comment_reply');
       } finally {
         textarea.disabled = false;
         textarea.focus();
@@ -4191,7 +4192,7 @@
     }
     const commentGate = await App.ApprovalGate.ensure('comment_reply');
     if (!commentGate.ok) {
-      throw new Error(App.ApprovalGate.message(commentGate.code));
+      throw Object.assign(new Error(App.ApprovalGate.message(commentGate.code)), { code: commentGate.code });
     }
 
     const now = Math.floor(Date.now() / 1000);
@@ -4942,6 +4943,7 @@ async function loadFeed() {
 
   async function sharePost(eventId, destNetworkTag) {
     if (!eventId) return null;
+    if (App.ApprovalGate && !(await App.ApprovalGate.require('post_create'))) return null;
     const networkTag = resolveFeedNetworkTag(destNetworkTag);
     const draft = {
       kind: 6,
@@ -4978,6 +4980,9 @@ async function loadFeed() {
       return;
     }
     const sharer = typeof event.pubkey === 'string' ? event.pubkey.toLowerCase() : null;
+    // שיתוף של מי שלא אושר או נחסם לא מקפיץ פוסטים בפיד
+    const policy = App.ModerationPolicy;
+    if (policy && policy.approvalKnown() && policy.isAuthorSuppressed(sharer, null, event.created_at)) return;
     const shareAt = Number(event.created_at) || Math.floor(Date.now() / 1000);
     const targetIds = new Set();
     event.tags.forEach((tag) => {

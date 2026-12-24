@@ -1221,6 +1221,12 @@
       }
     }
     
+    // מי שעוד לא אושר מקבל הסבר כבר בלחיצה על הפלוס, לפני שהוא בוחר או מצלם משהו
+    if (app.ApprovalGate && !app.ApprovalGate.check('post_create').ok) {
+      app.ApprovalGate.require('post_create').then((ok) => { if (ok) openCompose(options); });
+      return;
+    }
+
     // סגירת פאנל פרופיל אם פתוח | HYPER CORE TECH
     if (typeof app.closeProfilePanel === 'function') {
       app.closeProfilePanel();
@@ -1918,6 +1924,12 @@
 
   // חלק קומפוזר (compose.js) – פרסום פוסט: דחיסת וידאו → בניית payload → חתימה ופרסום | HYPER CORE TECH
   async function publishPostImpl() {
+    // חלון השיתוף כבר סגור בזמן הפרסום, ולכן שגיאה מוצגת גם בחלון נפרד
+    const fail = (text, code) => {
+      setStatus(text, 'error');
+      const gateUi = window.NostrApp?.ApprovalGate;
+      if (gateUi && !(modal && modal.classList.contains('is-visible'))) gateUi.prompt(code || text, 'post_create');
+    };
     const stopAnim = () => {
       try { if (typeof window.stopProcessingAnimation === 'function') window.stopProcessingAnimation(); } catch (_) {}
     };
@@ -1928,7 +1940,7 @@
       if (!Gate.check('post_create').ok) setStatus('בודקים שהחשבון אושר…');
       const gate = await Gate.ensure('post_create');
       if (!gate.ok) {
-        setStatus(Gate.message(gate.code), 'error');
+        fail(Gate.message(gate.code), gate.code);
         stopAnim();
         return;
       }
@@ -1957,7 +1969,7 @@
           await ensureVideoReadyForPublish();
         } catch (videoErr) {
           console.error('[COMPOSE] Media processing failed before publish', videoErr);
-          setStatus(videoErr?.message || 'שגיאה בעיבוד המדיה', 'error');
+          fail(videoErr?.message || 'שגיאה בעיבוד המדיה');
           stopAnim();
           return;
         }
@@ -1971,7 +1983,7 @@
 
       const app = window.NostrApp || {};
       if (!app.pool || !Array.isArray(app.relayUrls) || app.relayUrls.length === 0) {
-        setStatus('אין חיבור לריליים. נסה שוב לאחר ההתחברות.', 'error');
+        fail('אין חיבור לרשת. נסו שוב בעוד רגע.');
         stopAnim();
         return;
       }
@@ -1979,7 +1991,7 @@
         !(app.SosCryptoSigner && app.SosCryptoSigner.hasIdentityKey()) ||
         !app.publicKey
       ) {
-        setStatus('חסר מפתח או חתימה. היכנס/י לחשבון ונסה שוב.', 'error');
+        fail('חסר מפתח או חתימה. היכנסו לחשבון ונסו שוב.');
         stopAnim();
         return;
       }
@@ -2020,7 +2032,7 @@
       stopAnim();
     } catch (err) {
       console.error('Failed to publish post', err);
-      setStatus('שגיאה בפרסום. נסה שוב.', 'error');
+      fail('שגיאה בפרסום. נסו שוב.');
       stopAnim();
     }
   }

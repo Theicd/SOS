@@ -6559,7 +6559,7 @@ function openCommentsPanel(eventId) {
       await loadCommentsForPost(eventId);
     } catch (err) {
       console.error('[videos] Failed to send comment:', err);
-      if (typeof app.showToast === 'function') app.showToast(err.message);
+      if (app.ApprovalGate) app.ApprovalGate.prompt(err.code || err.message, 'comment_reply');
       else window.alert(err.message);
     }
   };
@@ -7267,6 +7267,7 @@ async function sharePostToFeed(eventId) {
   if (typeof app.requireAuth === 'function') {
     if (!app.requireAuth('כדי לשתף בפיד צריך להתחבר או להירשם.')) return false;
   }
+  if (app.ApprovalGate && !(await app.ApprovalGate.require('post_create'))) return false;
   if (typeof app.sharePost !== 'function') {
     showVideosShareToast('שיתוף בפיד לא זמין כרגע');
     return false;

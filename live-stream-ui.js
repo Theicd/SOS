@@ -284,6 +284,7 @@
 
   async function beginBroadcastFromSetup() {
     if (!studio) return;
+    if (App.ApprovalGate && !(await App.ApprovalGate.require('group_media_publish'))) return;
     silenceHomeFeed();
     const titleInput = studio.querySelector('#liveStudioTitle');
     const title = String((titleInput && titleInput.value) || '').trim() || 'שידור חי';

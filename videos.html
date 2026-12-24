@@ -2493,10 +2493,10 @@
       })();
     </script>
     <script src="./live-stream.js?v=20261104cam1&t=3" defer></script>
-    <script src="./live-stream-ui.js?v=20261104card1" defer></script>
+    <script src="./live-stream-ui.js?v=20261104card1&t=4" defer></script>
     <script src="./navigation.js?v=20261205cleanup1" defer></script>
     <script src="./feed-seal.js?v=20261206vid4" defer></script>
-    <script src="./feed.js?v=20261206vid4&pkg=899s54&ap=1&g=1&t=3" defer></script>
+    <script src="./feed.js?v=20261206vid4&pkg=899s54&ap=1&g=1&t=4" defer></script>
     <script src="./follow-service.js?v=20261005follow1&pkg=899j" defer></script>
     <script src="./media.js" defer></script>
 <!-- chartjs-chart-financial הוסר - גורם ל-404 ולא נדרש לממשק הנוכחי -->
@@ -2536,7 +2536,7 @@
       })();
     </script>
     <!-- חלק קומפוזר (videos.html) — מודול הקומפוזר | HYPER CORE TECH -->
-    <script src="./compose.js?v=20261206vid1&ap=2&g=1&t=3" defer></script>
+    <script src="./compose.js?v=20261206vid1&ap=2&g=1&t=4" defer></script>
     <!-- חלק רקעים (videos.html) — מודול בורר רקעים כמו ב-index.html | HYPER CORE TECH -->
     <script src="./compose-backgrounds.js" defer></script>
     <script>
@@ -2554,14 +2554,14 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261206desk5&pkg=899s&ap=1&g=1&t=3" defer></script>
+    <script src="./videos.js?v=20261206desk5&pkg=899s&ap=1&g=1&t=4" defer></script>
     <script src="./explore-search.js?v=20261203exp3" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
     <script src="./auth.js?g=1" defer></script>
     <script src="./invite-policy.js?pkg=899p4" defer></script>
     <script src="./moderation-policy.js?pkg=899q&ap=1&g=1&t=3" defer></script>
     <script src="./membership-state.js?pkg=899g4&ap=1&g=1&t=3" defer></script>
-    <script src="./approval-gate.js?v=2" defer></script>
+    <script src="./approval-gate.js?v=3" defer></script>
     <script src="./group-control-mutations.js?pkg=899p4" defer></script>
     <script src="./member-admin-operations.js?pkg=899p" defer></script>
     <script src="./first-group-admission-client.js?pkg=899p&g=1&t=3" defer></script>
@@ -3930,6 +3930,10 @@
 
           // סגירת חלון התנאים
           closeTermsModal();
+
+          // בלי אישור מנהל לא מעבדים ולא מעלים קובץ. הטיוטה נשארת פתוחה בחלון השיתוף
+          const approvalGate = window.NostrApp && window.NostrApp.ApprovalGate;
+          if (approvalGate && !(await approvalGate.require('post_create'))) return;
           
           // סגירת חלון השיתוף — שומרים טיוטה עד סיום העלאה/פרסום | HYPER CORE TECH
           if (typeof closeCompose === 'function') {
