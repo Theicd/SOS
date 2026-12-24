@@ -118,6 +118,12 @@
    * Never calls generateSecretKey / generateAndStoreKey / createNewIdentityExplicit.
    */
   function ensureKeys() {
+    // Another tab logged out or switched account. This tab must not bring its old identity back.
+    const authority = App.SessionAuthority || window.SosSessionAuthority;
+    if (App._accountSwitchInProgress !== true && authority && typeof authority.isDetached === 'function' && authority.isDetached()) {
+      clearAppIdentityMemory();
+      return { ok: false, state: IDENTITY_NEW_USER, privateKey: null, publicKey: null };
+    }
     const rawMemory = App.privateKey;
     const rawStored = loadStoredNostrPrivateKey();
     const hadRaw = hasNonEmptyRaw(rawMemory) || hasNonEmptyRaw(rawStored);

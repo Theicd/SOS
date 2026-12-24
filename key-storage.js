@@ -138,6 +138,13 @@
     'nzp-multiplayer.html',
     'doom-multiplayer.html',
   ]);
+  /**
+   * Set (synchronously) while the saved identity is being replaced or deleted. The encrypted copy is
+   * updated asynchronously, so a page that closes in the middle would otherwise bring the previous
+   * account back. While it is set, the next page start drops the encrypted copy and trusts only LS.
+   */
+  const CHANGE_MARK = 'sos_identity_change_pending';
+  let identityEpoch = 0;
   let memoryPriv = '';
   let memoryPub = '';
   let providerState = WEB_SECURE_NONE;
@@ -627,7 +634,20 @@
     try { await idbDelete('metadata', 'provider'); } catch (_e3) {}
   }
 
-  async function writeBrowserVerified(privHex) {
+  function markIdentityChange() {
+    identityEpoch += 1;
+    try { window.localStorage.setItem(CHANGE_MARK, '1'); } catch (_e) {}
+    return identityEpoch;
+  }
+
+  function finishIdentityChange(epoch) {
+    if (epoch !== identityEpoch) return;
+    try { window.localStorage.removeItem(CHANGE_MARK); } catch (_e) {}
+  }
+
+  async function writeBrowserVerified(privHex, epoch) {
+    // A newer login or logout already replaced this write.
+    if (epoch !== identityEpoch) return false;
     if (providerState === WEB_SECURE_MISMATCH || providerState === WEB_SECURE_RECOVERY_REQUIRED) {
       return false;
     }
@@ -649,6 +669,7 @@
     providerState = WEB_SECURE_COPYING;
     await encryptIdentity(pair);
     const again = await readSecureIdentity();
+    if (epoch !== identityEpoch) return false;
     if (!again.ok || again.priv !== pair.priv || again.pub !== pair.pub) {
       providerState = WEB_SECURE_RECOVERY_REQUIRED;
       return false;
@@ -664,6 +685,12 @@
 
   async function bootBrowserSecure() {
     browserSecureBootVerified = false;
+    let interrupted = false;
+    try { interrupted = window.localStorage.getItem(CHANGE_MARK) === '1'; } catch (_e) {}
+    if (interrupted) {
+      await deleteBrowserSecrets();
+      finishIdentityChange(identityEpoch);
+    }
     // F5A: Worker-authoritative page bootstrap — metadata only, never decrypt K into memoryPriv.
     // WORKER_MODE_BROWSERSECURE_MEMORY_PRIV=false
     if (workerAuthPageOwnsNoRawK()) {
@@ -1217,7 +1244,14 @@
         if (providerState === WEB_SECURE_MISMATCH || providerState === WEB_SECURE_RECOVERY_REQUIRED) return false;
         memoryPriv = pair.priv;
         memoryPub = pair.pub;
-        enqueue(() => writeBrowserVerified(pair.priv));
+        if (String(readLegacyPlaintext()).trim().toLowerCase() !== pair.priv) {
+          window.localStorage.setItem(LS, pair.priv);
+          markIdentityChange();
+        }
+        const epoch = identityEpoch;
+        enqueue(async () => {
+          if (await writeBrowserVerified(pair.priv, epoch)) finishIdentityChange(epoch);
+        });
         return true;
       }
       window.localStorage.setItem(LS, str);
@@ -1249,11 +1283,30 @@
       }
     }
     if (browserSecureActivated) {
+      const epoch = markIdentityChange();
       enqueue(async () => {
         await deleteBrowserSecrets();
+        finishIdentityChange(epoch);
       });
     }
   }
+
+  /** This tab lost its session to another tab: forget its copy, and leave what is saved for the new account alone. */
+  function forgetPageIdentity() {
+    identityEpoch += 1;
+    memoryPriv = '';
+    memoryPub = '';
+  }
+
+  // Every page, also those without the session module: another tab saved a different account or logged out.
+  try {
+    window.addEventListener('storage', (event) => {
+      if (event.key !== LS || !memoryPriv || activeProviderName() !== PROVIDER_BROWSER_SECURE) return;
+      if (String(event.newValue || '').trim().toLowerCase() === memoryPriv) return;
+      forgetPageIdentity();
+      if (window.NostrApp) window.NostrApp.privateKey = null;
+    });
+  } catch (_e) {}
 
   /** F5A: drop in-page memory copy of K without deleting durable BrowserSecure IDB */
   function dropPageMemoryPrivateKey() {
@@ -1291,6 +1344,7 @@
     writePrivateKeyRaw,
     writePrivateKeyHex,
     clearPrivateKey,
+    forgetPageIdentity,
     dropPageMemoryPrivateKey,
     SESSION_ONLY_FLAG: FLAG,
     PROVIDER_LEGACY,

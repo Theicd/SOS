@@ -130,27 +130,96 @@
     }
   }
 
+  const LOGOUT_ID = 'sosLogoutDialog';
+
+  function closeLogoutDialog() {
+    const el = document.getElementById(LOGOUT_ID);
+    if (el) el.remove();
+  }
+
+  /** Saves the key of the connected account to a file. The key itself is never shown on the screen. */
+  function saveKeyFile(note) {
+    const key = getDisplayKey();
+    if (!key) return;
+    const url = URL.createObjectURL(new Blob([key], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'SOS-personal-key.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    note.textContent = 'הקובץ נשמר בתיקיית ההורדות. שמרו אותו במקום פרטי.';
+  }
+
+  function doLogout(note) {
+    if (typeof App.logoutIdentity !== 'function') {
+      clearCredentials();
+      window.location.replace('videos.html');
+      return;
+    }
+    const result = App.logoutIdentity({ redirect: true, redirectUrl: 'videos.html' });
+    if (result && result.blocked === true) closeLogoutDialog();
+    else if (!result || result.ok !== true) note.textContent = 'ההתנתקות נכשלה. נסו שוב.';
+  }
+
+  /** The only logout screen: confirms, says which account it is, and never shows a private key. */
   function logoutAndSwitchUser() {
-    const confirmed = window.confirm('האם להתנתק מהמשתמש הנוכחי?');
-    if (!confirmed) {
+    const authority = App.SessionAuthority || window.SosSessionAuthority;
+    if (authority && typeof authority.isDetached === 'function' && authority.isDetached()) {
+      // Another tab already switched account: show that account instead of logging it out from here.
+      window.location.reload();
       return;
     }
     closeKeyViewer();
-    if (typeof App.logoutIdentity === 'function') {
-      const result = App.logoutIdentity({ redirect: true, redirectUrl: 'videos.html' });
-      if (result && result.blocked === true) return;
-      if (!result || result.ok !== true) {
-        setStatus('התנתקות נכשלה — נדרש שחזור זהות.', 'error');
-        try {
-          modal.style.display = 'flex';
-          modal.setAttribute('aria-hidden', 'false');
-        } catch (_e) {}
-      }
-      return;
+    closeLogoutDialog();
+    if (!document.getElementById(LOGOUT_ID + 'Css')) {
+      const css = document.createElement('style');
+      css.id = LOGOUT_ID + 'Css';
+      css.textContent =
+        '#sosLogoutDialog{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.72);direction:rtl;font-family:inherit}' +
+        '#sosLogoutDialog .sld-card{width:100%;max-width:360px;box-sizing:border-box;background:#14161d;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:0 22px 20px;text-align:center;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}' +
+        '#sosLogoutDialog .sld-bar{height:4px;margin:0 -22px 22px;background:linear-gradient(90deg,#2d88ff,#22c55e,#ff2d55)}' +
+        '#sosLogoutDialog h2{margin:0 0 6px;font-size:20px;line-height:1.3;font-weight:700;color:#fff}' +
+        '#sosLogoutDialog p{margin:0 0 18px;font-size:15px;line-height:1.55;color:#c6cad3}' +
+        '#sosLogoutDialog .sld-name{margin:0 0 12px;color:#fff;font-weight:600;overflow-wrap:anywhere}' +
+        '#sosLogoutDialog .sld-note{margin:12px 0 0;font-size:14px;color:#8fd3a8}' +
+        '#sosLogoutDialog .sld-note:empty{display:none}' +
+        '#sosLogoutDialog button{display:block;width:100%;min-height:46px;margin:0 0 10px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;color:#fff;background:#2a2e3a}' +
+        '#sosLogoutDialog button[data-sld="out"]{background:#c92a3f}' +
+        '#sosLogoutDialog button[data-sld="save"]{margin:0;min-height:44px;background:none;color:#7db8ff;font-size:15px;font-weight:600}' +
+        '#sosLogoutDialog button:focus-visible{outline:2px solid #fff;outline-offset:2px}';
+      document.head.appendChild(css);
     }
-    // Fallback without lifecycle module
-    clearCredentials();
-    window.location.replace('videos.html');
+    const el = document.createElement('div');
+    el.id = LOGOUT_ID;
+    el.setAttribute('role', 'alertdialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'sldTitle');
+    el.innerHTML =
+      '<div class="sld-card"><div class="sld-bar"></div><h2 id="sldTitle">להתנתק מהחשבון?</h2><p class="sld-name"></p>' +
+      '<p>כדי להיכנס שוב צריך את המפתח האישי שקיבלת בהרשמה. בלי המפתח אי אפשר לחזור לחשבון הזה.</p>' +
+      '<button type="button" data-sld="out">התנתק</button><button type="button" data-sld="cancel">ביטול</button>' +
+      '<button type="button" data-sld="save">שמירת המפתח כקובץ</button><p class="sld-note" role="status"></p></div>';
+    const name = String((App.profile && App.profile.name) || '').trim();
+    const nameEl = el.querySelector('.sld-name');
+    if (name) nameEl.textContent = name;
+    else nameEl.remove();
+    if (!getDisplayKey()) el.querySelector('[data-sld="save"]').remove();
+    const note = el.querySelector('.sld-note');
+    el.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const act = event.target === el ? 'cancel' : event.target.getAttribute('data-sld');
+      if (act === 'cancel') closeLogoutDialog();
+      if (act === 'save') saveKeyFile(note);
+      if (act === 'out') doLogout(note);
+    });
+    el.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') closeLogoutDialog();
+    });
+    document.body.appendChild(el);
+    el.querySelector('[data-sld="cancel"]').focus();
   }
 
   modal.addEventListener('click', (event) => {

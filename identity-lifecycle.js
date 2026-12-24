@@ -231,6 +231,11 @@
       const SA = App.SessionAuthority || window.SosSessionAuthority;
       if (SA && typeof SA.revokeSession === 'function') {
         SA.revokeSession({ reason: 'logout', nextAccountPubkey: '', rebind: false });
+      } else {
+        // Pages without the session module still tell the other tabs that this account logged out.
+        const gen = Number(window.localStorage.getItem('sos_session_generation')) || 0;
+        window.localStorage.setItem('sos_session_account', '');
+        window.localStorage.setItem('sos_session_generation', String(gen + 1));
       }
     } catch (_sa) {}
 
@@ -404,6 +409,11 @@
             };
           }
         } else if (window.SOSKeyStorage && typeof window.SOSKeyStorage.writePrivateKeyRaw === 'function') {
+          // Two different saved identities lock the storage. An explicit login decides which one is right.
+          const locked = typeof window.SOSKeyStorage.getProviderState === 'function' && window.SOSKeyStorage.getProviderState();
+          if (locked && (locked === window.SOSKeyStorage.WEB_SECURE_MISMATCH || locked === window.SOSKeyStorage.WEB_SECURE_RECOVERY_REQUIRED)) {
+            window.SOSKeyStorage.clearPrivateKey();
+          }
           const wrote = window.SOSKeyStorage.writePrivateKeyRaw(prepared.privateKey);
           if (wrote === false) {
             App._accountSwitchInProgress = false;

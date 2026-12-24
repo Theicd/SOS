@@ -63,7 +63,7 @@
               <span>הפרופיל שלי</span>
             </button>
             <div class="top-bar__dropdown-sep" role="separator" aria-hidden="true"></div>
-            <button type="button" class="top-bar__dropdown-item top-bar__dropdown-item--logout" id="topBarProfileKey" title="התנתק והצג מפתח">
+            <button type="button" class="top-bar__dropdown-item top-bar__dropdown-item--logout" id="topBarProfileKey" title="התנתק">
               <i class="fa-solid fa-right-from-bracket"></i>
               <span>התנתק</span>
             </button>
@@ -318,16 +318,16 @@
 <!-- חלק אחסון (storage.html) – טעינת ספריות לנוסטר, ניהול מפתחות ודחיסת וידאו | HYPER CORE TECH -->
     <script src="https://cdn.jsdelivr.net/npm/nostr-tools@2.7.2/lib/nostr.bundle.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js" defer></script>
-    <script src="./key-storage.js?pkg=889" defer></script>
+    <script src="./key-storage.js?pkg=889&k=1" defer></script>
     <script src="./identity-storage-bootstrap.js?pkg=889" defer></script>
     <script src="./config.js?pkg=899p4&g=1" defer></script>
     <script src="./key-utils.js" defer></script>
     <script src="./utils.js" defer></script>
     <script src="./nostr-event-integrity.js?pkg=889" defer></script>
     <script src="./secure-channel.js" defer></script>
-    <script src="./keys.js?pkg=889" defer></script>
+    <script src="./keys.js?pkg=889&k=1" defer></script>
     <script src="./f5b6w-handoff-client.js?pkg=899i" defer></script>
-    <script src="./identity-lifecycle.js?pkg=899i" defer></script>
+    <script src="./identity-lifecycle.js?pkg=899i&k=1" defer></script>
     <script src="./blossom.js" defer></script>
     <script src="./media-squash/sos-squash-bridge.js?v=20261203sq3" defer></script>
     <script src="./video-compressor.js?v=20261202sq1" defer></script>
@@ -382,12 +382,12 @@
     <script src="./chat-video-call-ui.js?x=1" defer></script>
     <script src="./chat-ui.js?v=20260920pres2&x=1" defer></script>
     <!-- לבסוף כמו בפיד: אתחול האפליקציה לאחר שכל המודולים קיימים -->
-    <script src="./app.js?pkg=889" defer></script>
+    <script src="./app.js?pkg=889&k=1" defer></script>
     <script src="./sos-crypto-signer.js?pkg=889" defer></script>
     <script src="./sos-crypto-worker-vault.js?pkg=889" defer></script>
     <!-- תפעול תפריט פרופיל בדף אחסון – קריאה ישירה לפונקציות כמו בפיד | HYPER CORE TECH -->
     <script src="./account.js?pkg=889" defer></script>
-    <script src="./key-viewer.js?pkg=899i" defer></script>
+    <script src="./key-viewer.js?pkg=899i&k=1" defer></script>
 <script>
       function initProfileMenuActions(){
         var App = window.NostrApp || window.App || {};
@@ -396,11 +396,7 @@
           key.addEventListener('click', function(ev){
             ev.preventDefault();
             ev.stopPropagation();
-            if (typeof App?.openKeyViewer === 'function') {
-              App.openKeyViewer();
-            } else if (typeof window.openKeyViewer === 'function') {
-              window.openKeyViewer();
-            }
+            if (typeof window.logoutAndSwitchUser === 'function') window.logoutAndSwitchUser();
           });
         }
       }

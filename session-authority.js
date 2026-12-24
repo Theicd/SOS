@@ -131,6 +131,8 @@
     boundAccount = '';
     try {
       App.privateKey = null;
+      const storage = root.SOSKeyStorage;
+      if (storage && typeof storage.forgetPageIdentity === 'function') storage.forgetPageIdentity();
     } catch (_e) {}
     try {
       // Clear page pubkey mirror so stale tab cannot publish as old account

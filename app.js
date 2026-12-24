@@ -560,8 +560,8 @@
     if (keyButton) {
       keyButton.addEventListener('click', () => {
         closeMenu();
-        if (typeof window.openKeyViewer === 'function') {
-          window.openKeyViewer();
+        if (typeof window.logoutAndSwitchUser === 'function') {
+          window.logoutAndSwitchUser();
         }
       });
     }

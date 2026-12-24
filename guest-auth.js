@@ -781,7 +781,8 @@
           return;
         }
         setWorkerKeyMode(false);
-        var privateKeyHex = generatePrivateKeyHex();
+        // מפתח אחד לכל הרשמה: חזרה אחורה לא מחליפה מפתח שהמשתמש כבר שמר
+        var privateKeyHex = signupData.privateKey || generatePrivateKeyHex();
         var displayValue = encodeKeyForDisplay(privateKeyHex);
         signupData.privateKey = privateKeyHex;
         signupData.workerCreate = false;

@@ -2444,7 +2444,7 @@
     <!-- Package 896: canonical runtime feature flags — must load before any V2 module -->
     <script src="./feature-flags.js?v=20261012&pkg=899s15&g=1"></script>
     <script src="./admin-2fa-protocol.js?pkg=899p4&g=1"></script>
-    <script src="./key-storage.js?pkg=899" defer></script>
+    <script src="./key-storage.js?pkg=899&k=1" defer></script>
     <script src="./identity-storage-bootstrap.js?pkg=899" defer></script>
     <script src="./config.js?pkg=899p&ap=2&g=1" defer></script>
     <script src="./community-context.js?pkg=899g4&g=1" defer></script>
@@ -2460,17 +2460,17 @@
     <script src="./utils.js?v=20260916sec18" defer></script>
     <script src="./nostr-event-integrity.js?pkg=899" defer></script>
     <script src="./secure-channel.js" defer></script>
-    <script src="./keys.js?pkg=899" defer></script>
+    <script src="./keys.js?pkg=899&k=1" defer></script>
     <script src="./f5b6w-handoff-client.js?pkg=899i" defer></script>
-    <script src="./identity-lifecycle.js?pkg=899i" defer></script>
-    <script src="./session-authority.js?v=20261014&pkg=899s26" defer></script>
+    <script src="./identity-lifecycle.js?pkg=899i&k=1" defer></script>
+    <script src="./session-authority.js?v=20261014&pkg=899s26&k=1" defer></script>
     <script src="./native-typed-crypto-bridge.js?pkg=899" defer></script>
     <script src="./signer-outage-isolation.js?v=20260923f5b4r" defer></script>
     <script src="./isolated-signer-trusted-import.js?v=20261014&pkg=899s17" defer></script>
     <script src="./profile.js?pkg=899j" defer></script>
     <!-- חלק הצגת מפתח (videos.html) — טעינת מודול ניהול חשבון להצגת המפתח | HYPER CORE TECH -->
     <script src="./account.js?pkg=899" defer></script>
-    <script src="./key-viewer.js?pkg=899i" defer></script>
+    <script src="./key-viewer.js?pkg=899i&k=1" defer></script>
     <script src="./media-cache.js?v=20260902feed9" defer></script>
     <script src="./media-mirror.js?v=20260914logpriv2" defer></script>
     <script src="./media-recheck.js" defer></script>
@@ -2482,7 +2482,7 @@
     <script src="./p2p-video-sharing.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./p2p-peer-exchange.js?v=20260916sec18" defer></script>
     <script src="./p2p-metadata-transfer.js" defer></script>
-<script src="./app.js?v=20261205cleanup1&pkg=899s26" defer></script>
+<script src="./app.js?v=20261205cleanup1&pkg=899s26&k=1" defer></script>
     <script src="./sos-crypto-signer.js?v=20261019&pkg=899s38" defer></script>
     <script src="./sos-crypto-worker-vault.js?v=20261019&pkg=899s38" defer></script>
     <!-- חלק ניווט (videos.html) — הגדרת לשונית פעילה לוידאו וטעינת מודול הניווט | HYPER CORE TECH -->
@@ -2586,7 +2586,7 @@
     <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./sos-web-phone-issuer.js?v=20261014&pkg=899s24" defer></script>
     <script src="./sos-web-linked-devices.js?v=20261205cleanup1&pkg=899s60" defer></script>
-    <script src="./guest-auth.js?v=20261223-open3&g=1" defer></script>
+    <script src="./guest-auth.js?v=20261223-open3&g=1&k=1" defer></script>
     <!-- מודולי צ'אט (videos.html) — זהים לעמודים הראשיים | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261029rev2&pkg=899s60" defer></script>
     <script src="./chat-e2ee.js?v=20260929cb1" defer></script>
@@ -2765,7 +2765,7 @@
             </button>
             <!-- התנתק — אחרון בתפריט, עם פס הפרדה | HYPER CORE TECH -->
             <div class="top-bar__dropdown-sep" role="separator" aria-hidden="true"></div>
-            <button type="button" class="top-bar__dropdown-item top-bar__dropdown-item--logout" id="topBarProfileKey" title="התנתק והצג מפתח">
+            <button type="button" class="top-bar__dropdown-item top-bar__dropdown-item--logout" id="topBarProfileKey" title="התנתק">
               <i class="fa-solid fa-right-from-bracket"></i>
               <span>התנתק</span>
             </button>
