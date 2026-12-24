@@ -462,6 +462,25 @@
     }
   }
 
+  /** A direct connection shows each side the other's IP, so it opens only between people who approved each other. */
+  function mayConnect(k) {
+    const C = App.ChatConsent;
+    if (!C) return false;
+    return C.allows(k) || (!C.isBlocked(k) && canUseMesh(k));
+  }
+  async function mayConnectAsync(k) {
+    return mayConnect(k) || (!!App.ChatConsent && await App.ChatConsent.allowsAsync(k));
+  }
+
+  /** Closes the link with a person who was blocked. */
+  function drop(peer) {
+    const k = String(peer || '').toLowerCase();
+    const i = connectQueue.indexOf(k);
+    if (i !== -1) connectQueue.splice(i, 1);
+    cleanup(k);
+    if (typeof App.onDataChannelStateChange === 'function') App.onDataChannelStateChange(k, 'closed');
+  }
+
   function enqueueConnect(peer, urgent) {
     const k = String(peer || '').toLowerCase();
     if (!isValidPeerKey(k)) return;
@@ -480,6 +499,7 @@
   }
 
   async function requestOfferFromInitiator(k) {
+    if (!mayConnect(k)) return;
     const s = ensPS(k);
     const now = Date.now();
     if (s.lastNeedOfferAt && (now - s.lastNeedOfferAt) < 8000) return;
@@ -511,6 +531,7 @@
     if (!isValidPeerKey(peer)) return;
     const k = peer.toLowerCase();
     if (!App.publicKey || !canSignal(k)) return;
+    if (!(await mayConnectAsync(k))) return;
     init();
     const ex = getPS(k);
     if (ex && ex.status === 'connected' && ex.dc && ex.dc.readyState === 'open') return;
@@ -557,6 +578,7 @@
 
   // חלק offer פנימי (chat-p2p-datachannel.js) – שליחת offer עם timer ל-retry | HYPER CORE TECH
   async function _sendOffer(k) {
+    if (!mayConnect(k)) return;
     const s = ensPS(k);
     s.init = true;
     s.status = 'connecting';
@@ -613,6 +635,7 @@
   // חלק offer נכנס (chat-p2p-datachannel.js) – רק responder מטפל ב-offers (אין עוד glare) | HYPER CORE TECH
   async function onOffer(peer,offer) {
     const k=peer.toLowerCase(), s=ensPS(k);
+    if(!mayConnect(k)) return;
     if(s.status==='connected'&&s.dc&&s.dc.readyState==='open') return;
     if(amInitiator(k)) {
       // APK ישן / פיד שלח offer כ-responder — לא לענות, לבקש שה-initiator ישלח | HYPER CORE TECH
@@ -735,6 +758,7 @@
     if (!Session || typeof Session.classifyP2pSignalAuthor !== 'function') { sigTrace('SIG_DROPPED', 'reason=NO_CLASSIFIER id=' + eventId); return; }
     const binding = await Session.classifyP2pSignalAuthor(author);
     if (!binding || binding.ok !== true) { sigTrace('SIG_DROPPED', 'reason=' + ((binding && binding.code) || 'UNAUTHORIZED') + ' id=' + eventId); return; }
+    if (!(await mayConnectAsync(author))) { sigTrace('SIG_DROPPED', 'reason=NOT_APPROVED id=' + eventId); return; }
     sigTrace('SIG_AUTHOR_AUTHORIZED', 'binding=' + (binding.binding || binding.code) + ' md3=' + (binding.SIGNAL_MD3_AUTHORIZED === true));
     const tag = tags.find((t) => Array.isArray(t) && t[0] === 'type');
     if (!tag) return;
@@ -1293,6 +1317,7 @@
       }
       const type = String(sig.type || '');
       if (!type.startsWith('dc-')) return;
+      if (App.ChatConsent && App.ChatConsent.isBlocked(peer)) return;
       const data = sig.data !== undefined ? sig.data : (sig.payload !== undefined ? sig.payload : null);
       ensPS(peer).sigTransport = 'MESH';
       { const e = ev(peer); e.lastPeerRxAt = Date.now(); e.peerSignalSeen = true; }
@@ -1326,7 +1351,7 @@
     return { active: !!sigSub, local: String(localEndpointPub() || '').slice(0, 8) };
   }
 
-  App.dataChannel={ connect, forceConnect, send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
+  App.dataChannel={ connect, forceConnect, drop, send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
   hookMeshReceiver();
 
   // חלק lazy trigger (chat-p2p-datachannel.js) – אתחול כשפותחים צ'אט / headless | HYPER CORE TECH

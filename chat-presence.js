@@ -419,6 +419,8 @@
 
   async function transmitPresence(payload) {
     if (!payload || !payload.to) return false;
+    // "מחובר/ת" רק למי שאישרתי
+    if (App.ChatConsent && !App.ChatConsent.allows(payload.to)) return false;
     if (sendPresenceOverDc(payload)) return true;
     return sendPresenceOverNostr(payload);
   }

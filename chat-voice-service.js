@@ -313,6 +313,7 @@
   async function sendVoiceBlobToChat(peerPubkey, result){
     if(!peerPubkey) throw new Error('missing-peer');
     if(!result || !result.blob) return null;
+    if (App.chatNeedsApproval && App.chatNeedsApproval(String(peerPubkey).toLowerCase(), 'הודעות קוליות')) return null;
     const selfAccount = String(App.publicKey || '').toLowerCase();
     if (String(peerPubkey).toLowerCase() === selfAccount && typeof App.sendP2PFile === 'function') {
       const voiceFile = new File([result.blob], 'voice-message.webm', { type: result.mimeType || result.blob.type || 'audio/webm' });

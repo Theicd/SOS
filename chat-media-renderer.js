@@ -429,6 +429,11 @@
         ? App.sanitizeIncomingChatFileName(filename || 'sos-file')
         : String(filename || 'sos-file').replace(/[\u0000-\u001f\u007f]/g, '').trim() || 'sos-file';
     if (!src) return false;
+    if (App.FileSafety) {
+      let local = null;
+      if (/^(blob|data):/.test(src)) local = await fetch(src).then((r) => r.blob()).catch(() => null);
+      if (!(await App.FileSafety.confirmDownload(name, (local && local.type) || '', local))) return false;
+    }
 
     const suppressOutsideClose = () => {
       App.__sosSuppressChatOutsideClose = true;
@@ -537,6 +542,7 @@
         const resp = await fetch(fetchUrl, { mode: 'cors', credentials: 'omit' });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const blob = await resp.blob();
+        if (App.FileSafety && !(await App.FileSafety.confirmDownload(name, blob.type, blob))) return false;
         const blobUrl = URL.createObjectURL(blob);
         triggerAnchorDownload(blobUrl);
         setTimeout(() => {
@@ -3380,7 +3386,7 @@
     const { full, display } = formatChatFileDisplayName(name);
     const safeFull = escapeChatFileNameHtml(full);
     const safeDisplay = escapeChatFileNameHtml(display);
-    return `<${tag} class="${className}" title="${safeFull}" data-full-name="${safeFull}">${safeDisplay}</${tag}>`;
+    return `<${tag} class="${className}" title="${safeFull}" data-full-name="${safeFull}">${safeDisplay}${App.FileSafety ? App.FileSafety.badge(full, '') : ''}</${tag}>`;
   }
 
   function readChatFileDisplayName(el) {

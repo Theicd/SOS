@@ -2444,6 +2444,8 @@
     let dc = getDc();
     if (dc && dc.readyState === 'open') return dc;
     if (!App.dataChannel) return null;
+    // ערוץ הצ'אט נפתח רק בין אנשים שאישרו זה את זה; לאחרים יש מסלול נפרד לסרטונים
+    if (App.ChatConsent && !App.ChatConsent.allows(peerKey)) return null;
     try {
       if (typeof App.dataChannel.init === 'function') App.dataChannel.init();
     } catch (_) {}
@@ -2466,6 +2468,7 @@
   // חלק P2P (p2p-video-sharing.js) – הורדת קובץ מ-peer
   async function downloadFromPeer(peerPubkey, hash) {
     const peerKey = String(peerPubkey || '').toLowerCase();
+    if (App.ChatConsent && App.ChatConsent.isBlocked(peerKey)) throw new Error('file not available');
     hash = String(hash || '').trim().toLowerCase();
 
     const chatDc = await ensureChatDcOpen(peerKey);
@@ -3526,6 +3529,7 @@
   // חלק P2P (p2p-video-sharing.js) – טיפול בבקשת קובץ
   async function handleFileRequest(peerPubkey, data) {
     const { offer, hash, connectionId } = data;
+    if (App.ChatConsent && App.ChatConsent.isBlocked(peerPubkey)) return;
 
     log('request', `🔧 מטפל בבקשת קובץ`, {
       peer: peerPubkey.slice(0, 16) + '...',

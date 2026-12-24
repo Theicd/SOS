@@ -887,6 +887,10 @@
   function ensureContact(pubkey, profile = {}) {
     if (!pubkey) return null;
     const normalized = pubkey.toLowerCase();
+    // תמונה מכתובת שבחר אדם שעוד לא אושר הייתה מגלה לו את ה-IP שלי
+    if (profile.picture && !/^data:image\//.test(profile.picture) && App.ChatConsent?.hidesPicture(normalized)) {
+      profile = { ...profile, picture: '' };
+    }
     const owners = (typeof window !== 'undefined' && window.__sosVerifiedDeviceOwners) || null;
     const owner = owners && typeof owners[normalized] === 'string' ? owners[normalized].toLowerCase() : '';
     if (!ensureContact._redirecting && /^[0-9a-f]{64}$/.test(owner) && owner !== normalized) {
@@ -989,6 +993,21 @@
     }
   }
 
+  /** A person who is not approved yet: a card in the list, without any message. */
+  function noteChatRequest(peerPubkey, name, ts) {
+    const known = name && !isPlaceholderContactName(name, peerPubkey);
+    const contact = ensureContact(peerPubkey, known ? { name, initials: typeof App.getInitials === 'function' ? App.getInitials(name) : '' } : {});
+    if (!contact) return;
+    contact.picture = '';
+    if (!contact.requestAt) {
+      contact.requestAt = ts;
+      updateContactMeta(peerPubkey, { lastMessage: 'רוצה לשלוח לך הודעה', timestamp: ts, incrementUnread: true });
+      recalculateUnreadTotal();
+    }
+    persistState();
+    debouncedNotifyContacts();
+  }
+
   function recalculateUnreadTotal() {
     chatState.unreadTotal = Array.from(chatState.contacts.values()).reduce((sum, contact) => sum + (contact.unreadCount || 0), 0);
     notify('unread', chatState.unreadTotal);
@@ -1065,6 +1084,7 @@
     const key = getConversationKey(from, to);
     if (!key) return;
     const self = (App.publicKey || '').toLowerCase();
+    if (from !== self && App.ChatConsent?.isBlocked(from)) return;
     if (from.toLowerCase() === self && to.toLowerCase() === self && message.logicalMessageId) {
       let provenExternal = false;
       chatState.conversations.forEach((other, otherKey) => {
@@ -1974,6 +1994,7 @@
     appendChatMessage: appendMessageToConversation,
     removeChatMessage: removeMessageFromConversation,
     removeChatContact,
+    noteChatRequest,
     setChatContactArchived: setContactArchived,
     isChatContactArchived: isContactArchived,
     markChatConversationRead: markConversationRead,

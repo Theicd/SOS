@@ -141,6 +141,8 @@
     if (!peer || !validateFile(file)) {
       return;
     }
+    if (App.chatNeedsApproval?.(String(peer).toLowerCase(), 'קבצים')) return;
+    if (App.FileSafety && !(await App.FileSafety.checkSend(file))) return;
     // כיתוב מהטיוטה — הודעה אחת עם הקובץ (כמו וואטסאפ) | HYPER CORE TECH
     const caption = String(uiRefs.getMessageDraft?.() || '').trim();
     if (caption && typeof uiRefs.clearMessageDraft === 'function') {

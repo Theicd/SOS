@@ -303,8 +303,14 @@
     }
   }
 
-  function openPreview(file) {
+  async function openPreview(file) {
     if (!file) return;
+    const peer = typeof App.getActiveChatPeer === 'function' ? App.getActiveChatPeer() : '';
+    if ((peer && App.chatNeedsApproval && App.chatNeedsApproval(String(peer).toLowerCase(), 'קבצים'))
+      || (App.FileSafety && !(await App.FileSafety.checkSend(file)))) {
+      hideFilePickLoading();
+      return;
+    }
     const el = ensurePreviewEl();
     const root = conversationRoot();
     if (!el || !root) {

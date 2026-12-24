@@ -1038,6 +1038,7 @@
     let peerKey = toPeerKey(peerPubkey);
     const accountKey = String(App.publicKey || '').toLowerCase();
     const selfChat = peerKey === accountKey;
+    if (App.ChatConsent && !selfChat && !App.ChatConsent.allows(peerKey)) throw new Error('consent-required');
     let conversationPeer = peerKey;
     if (selfChat) {
       const device = await resolveSelfChatDataPeer();

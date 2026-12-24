@@ -2,13 +2,16 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261224groups10'; // Lighter logos, same pixel size
+  const CACHE_NAME = 'sos-cache-v20261224consent11'; // Lighter logos, same pixel size
   const PRECACHE_URLS = [
     './',
     './videos.html',
     './group-config.js',
     './group-boot.js',
     './group-directory.js',
+    './chat-consent.js',
+    './chat-consent-ui.js',
+    './chat-file-safety.js',
     './videos.js',
     './feed.js',
     './feed-seal.js',
@@ -142,7 +145,7 @@
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter(name => name !== CACHE_NAME)
+          .filter(name => name !== CACHE_NAME && name !== PRIVACY_CACHE)
           .map(name => caches.delete(name))
       );
       await self.clients.claim();
@@ -264,11 +267,23 @@
     // חלק P2P Wake-up – גם בהתרעות רגילות, מעירים את הקליינטים לסנכרון | HYPER CORE TECH
     event.waitUntil(
       Promise.all([
-        self.registration.showNotification(title, options),
+        isBlockedPeer(peerPubkey).then((blocked) => blocked ? null : self.registration.showNotification(title, options)),
         wakeUpClientsForSync(pushType, payload)
       ])
     );
   });
+
+  // מי שחסמתי ב-SO CALL לא מקפיץ התראה או צלצול (הרשימה נשמרת על ידי chat-consent.js)
+  const PRIVACY_CACHE = 'sos-chat-privacy';
+  async function isBlockedPeer(peer) {
+    if (!peer) return false;
+    try {
+      const res = await (await caches.open(PRIVACY_CACHE)).match('./__sos_blocked');
+      return !!res && (await res.json()).includes(String(peer).toLowerCase());
+    } catch (_e) {
+      return false;
+    }
+  }
 
   // חלק עדכון גרסה (service-worker.js) – טיפול בעדכון אפליקציה | HYPER CORE TECH
   async function handleAppUpdatePush(payload) {

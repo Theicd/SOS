@@ -779,6 +779,12 @@
         return { status: 'reject', reason: 'unwrap' };
       }
 
+      // מתקשרים רק אנשים שאישרו זה את זה
+      if (App.ChatConsent && unwrapped.sender !== String(App.publicKey).toLowerCase() && !(await App.ChatConsent.allowsAsync(unwrapped.sender))) {
+        ackSecureWrapHandledToNative(wrapId);
+        return { status: 'reject', reason: 'not_approved' };
+      }
+
       if (unwrapped.action === 'disconnect') {
         const sid = typeof unwrapped.sessionId === 'string' ? unwrapped.sessionId : '';
         const active = activeCallSessionId(unwrapped.media);
@@ -2360,6 +2366,7 @@
         { kinds: [25050], '#p': [App.publicKey], since },
       ], {
         onevent: (ev) => {
+          if (App.ChatConsent && !App.ChatConsent.allows(ev && ev.pubkey)) return;
           legacyListeners.forEach((l) => { try { l.onevent(ev); } catch (_e) {} });
         },
         oneose: () => {

@@ -172,7 +172,8 @@
 
   function sanitizeIncomingChatFileName(name) {
     let value = String(name == null ? '' : name);
-    value = value.replace(/[\u0000-\u001f\u007f]/g, '');
+    // תווי כיוון נסתרים יכולים להציג "exe.jpg" כשהקובץ הוא בעצם exe
+    value = value.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '');
     value = value.replace(/\\/g, '/');
     const parts = value.split('/').filter((part) => part && part !== '.' && part !== '..');
     value = parts.length ? parts[parts.length - 1] : 'file';
@@ -838,6 +839,19 @@
     if (selfAccount && String(peerPubkey || '').toLowerCase() === selfAccount) {
       return publishSelfChatMessage(plainText, options);
     }
+    // לפני שהצד השני אישר, ההודעה נשארת במכשיר ורק בקשה יוצאת (chat-consent.js)
+    const Consent = App.ChatConsent;
+    if (Consent) {
+      await Consent.ready();
+      const consent = Consent.status(peerPubkey);
+      if (consent === 'blocked') return { ok: false, error: 'blocked' };
+      if (consent === 'in') await Consent.accept(peerPubkey);
+      else if (consent !== 'ok') {
+        const text = typeof plainText === 'string' ? plainText.trim() : '';
+        if (!text || (typeof App.hasChatFileAttachment === 'function' && App.hasChatFileAttachment(peerPubkey))) return { ok: false, error: 'consent-required' };
+        return Consent.queue(peerPubkey, text, options.clientTempId);
+      }
+    }
     // חלק אבטחה (chat-service.js) – שער epoch חוסם שליחה פרטית לפני publish/Push | HYPER CORE TECH
     if (typeof App.ensureSecureChatEpochReady === 'function') {
       const stateNow = typeof App.getSecureChatGateState === 'function' ? App.getSecureChatGateState() : '';
@@ -1213,7 +1227,78 @@
     }
   }
 
+  // הטקסט מיועד לגרסאות ישנות שלא מכירות בקשות אישור; הגרסה הזו מזהה את הסוג לפי messageId המוצפן.
+  const CONTROL_TEXT = {
+    request: 'רוצה לשלוח לך הודעה. אפשר לענות לי כאן.',
+    accept: 'אישרתי. אפשר לכתוב לי.',
+    block: 'חסימה',
+    unblock: 'ביטול חסימה',
+  };
+
+  /** Request / approval between two people. Goes over the relays only and never opens a direct connection. */
+  async function publishChatControl(peerPubkey, action) {
+    const peer = String(peerPubkey || '').toLowerCase();
+    const me = String(App.publicKey || '').toLowerCase();
+    const text = CONTROL_TEXT[action];
+    const pool = ensurePoolReady();
+    if (!text || !pool || !/^[0-9a-f]{64}$/.test(peer) || !me || peer === me) return { ok: false, error: 'not-ready' };
+    if (typeof App.isSecureChatReady === 'function' && !App.isSecureChatReady()) return { ok: false, error: 'secure-update-required' };
+    const id = 'sos-consent-' + action + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const at = Math.floor(Date.now() / 1000);
+    const toPeer = action === 'request' || action === 'accept';
+    const linked = typeof App.getAccountSession === 'function' ? App.getAccountSession() : null;
+    if (linked && linked.role === 'LINKED_DEVICE' && linked.verified === true) {
+      const Session = window.SosAccountSession;
+      if (!Session || typeof Session.delegatedChatEncrypt !== 'function') return { ok: false, error: 'delegation-missing' };
+      let ok = !toPeer;
+      if (toPeer) {
+        const signed = await Session.delegatedChatEncrypt(peer, text, id, {});
+        if (!signed || !signed.event) return { ok: false, error: 'delegation-sign-failed' };
+        ok = (await awaitRelayAccepted(pool, App.relayUrls, signed.event)).ok;
+      }
+      const sibling = await Session.delegatedChatEncrypt(peer, text, id, { sibling: true });
+      if (sibling && sibling.event) await awaitRelayAccepted(pool, App.relayUrls, sibling.event);
+      if (toPeer) await publishDelegatedDeviceCopies(peer, text, id, null);
+      return { ok };
+    }
+    const signer = App.SosCryptoSigner;
+    if (!signer || !signer.hasIdentityKey() || typeof signer.nip44ChatEncrypt !== 'function') return { ok: false, error: 'e2ee-key-unavailable' };
+    let ok = !toPeer;
+    if (toPeer) {
+      const envelope = await signer.nip44ChatEncrypt({
+        senderPubkey: me,
+        recipientPubkey: peer,
+        payload: { messageId: id, sender: me, recipient: peer, createdAt: at, text, attachment: null },
+      });
+      if (!envelope || envelope.family !== 'sos-e2ee') return { ok: false, error: 'e2ee-encrypt-failed' };
+      const event = await signer.signChatEvent(buildChatDraft(peer, JSON.stringify(envelope)));
+      ok = (await awaitRelayAccepted(pool, App.relayUrls, event)).ok;
+      if (ok) {
+        if (typeof App.triggerOutgoingMessagePush === 'function') App.triggerOutgoingMessagePush(peer, { eventId: event.id });
+        publishAuthorizedDeviceCopies(peer, id, text, null, at).catch(() => {});
+      }
+    }
+    publishAuthorizedDeviceCopies(me, id, text, null, at, peer).catch(() => {});
+    return { ok };
+  }
+
+  /** After an approval: brings what this person already sent and was held back. */
+  async function pullChatFromPeer(peerPubkey, heldEvents) {
+    for (const event of heldEvents || []) await ingestIncomingChatRelayEvent(event);
+    const pool = ensurePoolReady();
+    const me = String(App.publicKey || '').toLowerCase();
+    if (!pool || !me) return;
+    const filter = { kinds: [CHAT_KIND], authors: [String(peerPubkey).toLowerCase()], '#p': [me], '#t': [CHAT_TAG], since: getChatRetentionFloorTs(), limit: 200 };
+    const evs = await Promise.resolve(pool.querySync(App.relayUrls, filter)).catch(() => []);
+    for (const event of (evs || []).sort((a, b) => a.created_at - b.created_at)) await ingestIncomingChatRelayEvent(event);
+  }
+
   async function deleteChatMessage(peerPubkey, messageId) {
+    // הודעה שמחכה לאישור מעולם לא יצאה מהמכשיר, אז אין מה למחוק ברשת.
+    if (peerPubkey && messageId && (App.getChatMessages?.(peerPubkey) || []).some((m) => m && m.id === messageId && m.status === 'waiting')) {
+      App.removeChatMessage(String(peerPubkey).toLowerCase(), messageId);
+      return { ok: true };
+    }
     // חלק צ'אט (chat-service.js) – שולח אירוע מחיקה kind 5 לכל הריליים ומסיר מקומית את ההודעה שנבחרה
     if (!peerPubkey || !messageId) {
       return { ok: false, error: 'missing-params' };
@@ -1300,7 +1385,7 @@
         const profile = await App.fetchProfile(pubkey);
         if (profile) {
           profile.profileFetchedAt = nowSec;
-          if (profile.picture) {
+          if (profile.picture && !App.ChatConsent?.hidesPicture(normalized)) {
             const cachedAvatar = await cacheAvatar(profile.picture);
             if (cachedAvatar) {
               profile.picture = cachedAvatar;
@@ -1766,6 +1851,31 @@
       return;
     }
 
+    let earlyE2ee = null;
+    if (App.ChatConsent && contactPubkey !== accountUser) {
+      await App.ChatConsent.ready();
+      const mine = isSelfMessage || senderAccount === accountUser;
+      // תג סנכרון בין מכשירים תקף רק כשהוא חתום בידי החשבון שלי.
+      if ((ownSyncEarly || inboundSyncEarly) && !mine) return;
+      if (!mine && App.ChatConsent.isBlocked(contactPubkey)) return;
+      if (isE2eeContent) {
+        earlyE2ee = await resolveIncomingE2eeChatPayload(event);
+        if (!earlyE2ee.ok) {
+          if (earlyE2ee.retryable) queuePendingE2eeEvent(event);
+          return;
+        }
+      }
+      const go = App.ChatConsent.onEvent({
+        peer: contactPubkey,
+        outgoing: mine && !inboundSyncEarly,
+        inboundSync: inboundSyncEarly,
+        messageId: earlyE2ee && earlyE2ee.payload.messageId,
+        createdAt: eventTs,
+        event,
+      });
+      if (!go) return;
+    }
+
     const profile = normalizeProfileData(await resolveProfile(contactPubkey), contactPubkey);
     // חלק תיקון cache (chat-service.js) — profileFetchedAt = זמן נוכחי (לא eventTs!) כדי שה-TTL cache יעבוד | HYPER CORE TECH
     App.ensureChatContact(contactPubkey, { ...profile, profileFetchedAt: Math.floor(Date.now() / 1000) });
@@ -1776,7 +1886,7 @@
 
     if (isE2eeContent) {
       // Recognized sos-e2ee → never legacy-fallback on failure.
-      const resolved = await resolveIncomingE2eeChatPayload(event);
+      const resolved = earlyE2ee || await resolveIncomingE2eeChatPayload(event);
       if (!resolved.ok) {
         if (resolved.retryable) {
           queuePendingE2eeEvent(event);
@@ -2944,6 +3054,7 @@
 
   async function sendReadReceipt(peerPubkey, lastReadTs, lastReadMessageId) {
     if (!peerPubkey || App.guestMode) return;
+    if (App.ChatConsent && !App.ChatConsent.allows(peerPubkey)) return;
     const receipt = buildReadReceipt(peerPubkey, lastReadTs, lastReadMessageId);
     if (inFlightReceiptIds.has(receipt.receiptId)) return;
     inFlightReceiptIds.add(receipt.receiptId);
@@ -3045,6 +3156,7 @@
       return;
     }
     if (!sender || sender === self) return;
+    if (App.ChatConsent && !(await App.ChatConsent.allowsAsync(sender))) return;
     if (recipient && recipient !== self) return;
     if (!lastReadAt && !lastReadMessageId) return;
     if (lastReadAt && (!Number.isFinite(lastReadAt) || lastReadAt <= 0 || lastReadAt > Math.floor(Date.now() / 1000) + 86400)) {
@@ -3254,6 +3366,8 @@
     bootstrapChatContacts: bootstrapContactsFromFeed,
     addChatContact,
     searchProfilesByName,
+    publishChatControl,
+    pullChatFromPeer,
     syncChatHistory,
     sendReadReceipt,
     handleIncomingReadReceipt,

@@ -1338,6 +1338,9 @@
 
   function buildChatMessageStatusHtml(status) {
     const st = String(status || 'sent');
+    if (st === 'waiting') {
+      return '<span class="chat-message__status chat-message__status--sending" title="ממתינה לאישור הצד השני"><i class="fa-regular fa-clock"></i></span>';
+    }
     if (st === 'sending' || st === 'queued') {
       return '<span class="chat-message__status chat-message__status--sending" title="שולח..."><i class="fa-solid fa-clock"></i></span>';
     }
@@ -2626,6 +2629,14 @@
         const fileName = mediaDownloadBtn.getAttribute('data-filename') || 'sos-file';
         if (url) App.downloadChatMedia(url, fileName);
       }
+      return;
+    }
+
+    const plainLink = event.target.closest('[data-chat-safe-link]');
+    if (plainLink && typeof App.downloadChatMedia === 'function') {
+      event.preventDefault();
+      event.stopPropagation();
+      App.downloadChatMedia(plainLink.getAttribute('href'), plainLink.getAttribute('download') || 'file');
       return;
     }
 
@@ -4090,6 +4101,12 @@
     }
   }
 
+  App.renderChatContacts = () => renderContacts(true);
+  App.notifyChatRequest = (peer, at) => {
+    playChatMessageSound();
+    showIncomingChatNotification(peer, 'רוצה לשלוח לך הודעה', 'request-' + peer + '-' + at);
+  };
+
   // חלק צ'אט (chat-ui.js) – פתיחת שיחה מתוך הודעת SW | HYPER CORE TECH
   function openConversationFromNotification(peerPubkey) {
     if (!peerPubkey) return;
@@ -4852,7 +4869,7 @@
   }
 
   function maybeFetchContactProfile(pubkey, contact) {
-    if (contact?.emergencyMesh) {
+    if (contact?.emergencyMesh || App.ChatConsent?.hidesPicture(pubkey)) {
       return;
     }
     if (!pubkey || typeof App.fetchProfile !== 'function') {
@@ -4932,7 +4949,8 @@
     const initialsValue = contact.initials || (typeof App.getInitials === 'function' ? App.getInitials(rawName) : 'מש');
     const safeInitials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
     const lastInfo = resolveContactLastMessageInfo(contact);
-    const previewSource = lastInfo.text
+    const consent = App.ChatConsent ? App.ChatConsent.status(contact.pubkey) : 'ok';
+    const previewSource = consent === 'in' ? 'רוצה לשלוח לך הודעה' : consent === 'blocked' ? 'חסום' : lastInfo.text
       ? lastInfo.text.replace(/\s+/g, ' ').trim().slice(0, 60)
       : 'אין הודעות עדיין';
     const safePreview = App.escapeHtml ? App.escapeHtml(previewSource) : previewSource;
@@ -4963,7 +4981,7 @@
       } else if (status === 'sent') {
         // וי כפול אפור - נשלח (אייקון FontAwesome כמו בשיחה)
         statusCheckHtml = '<span class="chat-contact__status chat-contact__status--sent"><i class="fa-solid fa-check-double"></i></span>';
-      } else if (status === 'sending') {
+      } else if (status === 'sending' || status === 'waiting') {
         // שעון - בשליחה (אייקון FontAwesome כמו בשיחה)
         statusCheckHtml = '<span class="chat-contact__status chat-contact__status--sending"><i class="fa-solid fa-clock"></i></span>';
       }
@@ -5924,7 +5942,7 @@
           mediaDebugLog('attachment-render', { messageId: message.id, kind: 'link', name: fileName, mime: a?.type || '', src: safeSrc || '' });
           attachmentHtml = hrefAttr
             ? `
-            <a class="chat-message__attachment" href="${hrefAttr}" ${extraAttrs} download="${safeFull}" title="${safeFull}">
+            <a class="chat-message__attachment" data-chat-safe-link href="${hrefAttr}" ${extraAttrs} download="${safeFull}" title="${safeFull}">
               <i class="fa-solid fa-paperclip"></i>
               <span data-full-name="${safeFull}">${safeDisplay}</span>
             </a>
@@ -6692,6 +6710,7 @@
     }
     updateActiveConversationHeader(peerPubkey);
     syncConversationArchiveMenuItems();
+    App.renderChatConsent?.();
     // חלק סטטוס P2P (chat-ui.js) – מציג מצב חיבור DC בכותרת שיחה כדי שהמשתמש ידע אם ההודעות עוברות P2P | HYPER CORE TECH
     if (elements.conversationStatus) {
       updateConversationDCStatus(peerPubkey);
@@ -6884,6 +6903,7 @@
       syncLocalPresenceViewing(null);
     }
     state.activeContact = null;
+    App.renderChatConsent?.();
     try { setConversationHistoryLoading(false); } catch (_) {}
     elements.panel.classList.remove('chat-panel--conversation');
     syncSelfChatCallActions(null);
@@ -6975,6 +6995,7 @@
     if (!trimmed && !hasAttachment) {
       return;
     }
+    if (trimmed.length > CHAT_TEXT_FILE_LIMIT && App.chatNeedsApproval?.(String(state.activeContact).toLowerCase(), 'הודעות ארוכות וקבצים')) return;
     if (!hasAttachment && trimmed.length > CHAT_TEXT_FILE_LIMIT && typeof App.sendChatSelectedFile === 'function') {
       clearComposerDraft();
       const file = new File([trimmed], longTextFileName(), { type: 'text/plain' });
@@ -7019,6 +7040,10 @@
     // 3. שלח ברקע – מחליף את ה-temp במקום ליצור הודעה שנייה | HYPER CORE TECH
     App.publishChatMessage(state.activeContact, messageText, { clientTempId: tempId })
       .then((result) => {
+        if (result?.waiting) {
+          updateMessageStatus(tempId, 'waiting');
+          return;
+        }
         if (!result?.ok) {
           console.warn('Failed to send chat message', result?.error);
           updateMessageStatus(tempId, 'failed');
@@ -7584,6 +7609,7 @@
   App.openChatList = function openChatList() {
     // תמיד רשימת שיחות — מונע הבזק של טאב התראות (לייקים/תגובות) | HYPER CORE TECH
     state.activeContact = null;
+    App.renderChatConsent?.();
     setFooterMode('contacts');
     elements.notificationsSection?.setAttribute('hidden', '');
     elements.conversationHeader?.setAttribute('hidden', '');

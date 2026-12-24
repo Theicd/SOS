@@ -229,7 +229,8 @@
         }
       }
     </style>
-  </head>
+      <link rel="stylesheet" href="./styles/chat-consent.css?v=1">
+</head>
 <body>
     <div id="connection-status" class="connection-toast">
         מתחבר לריליים...
@@ -622,23 +623,26 @@
     <script src="./nostr-event-integrity.js?pkg=889"></script>
     <script src="./keys.js?pkg=889&k=1"></script>
     <script src="./f5b6w-handoff-client.js?pkg=899i"></script>
-    <script src="./identity-lifecycle.js?pkg=899i&k=1"></script>
+    <script src="./identity-lifecycle.js?v=20261224c1"></script>
     <script src="./profile.js"></script>
     <script src="./account.js?pkg=889"></script>
     <script src="./key-viewer.js?pkg=899i&k=2"></script>
     <script src="./media.js"></script>
     <script src="./post-actions.js"></script>
     <!-- חלק צ'אט (index.html) – טוען את לוגיקת מצב, שירות וממשק המסנג'ר -->
-    <script src="./chat-state.js?v=20260920pres2"></script>
+    <script src="./chat-state.js?v=20261224c1"></script>
     <script src="./chat-e2ee.js?v=20260929cb1"></script>
     <script src="./chat-secure-epoch.js?v=20260916media1"></script>
-    <script src="./chat-service.js?v=20260929cb1"></script>
-    <script src="./chat-presence.js?v=20260920pres2"></script>
+    <script src="./chat-consent.js?v=1"></script>
+    <script src="./chat-consent-ui.js?v=1"></script>
+    <script src="./chat-file-safety.js?v=1"></script>
+    <script src="./chat-service.js?v=20261224c1"></script>
+    <script src="./chat-presence.js?v=20261224c1"></script>
     <!-- חלק צ'אט (index.html) – טוען מודולי לוגיקה להרחבת העברת קבצים בצ'אט -->
     <script src="./chat-file-transfer-state.js"></script>
     <script src="./chat-file-transfer-service.js?v=20260917chatrec1"></script>
-    <script src="./chat-file-transfer-ui.js?v=20260916inline1"></script>
-    <script src="./chat-send-preview.js?v=20260813desk1"></script>
+    <script src="./chat-file-transfer-ui.js?v=20261224c1"></script>
+    <script src="./chat-send-preview.js?v=20261224c1"></script>
     <!-- חלק קול (index.html) – טעינת לקוח Blossom ושכבות הקול לצ'אט לפני אתחול ממשק הצ'אט -->
     <script src="./blossom.js"></script>
     <!-- M2/M4 media E2EE — gate default OFF; encrypts Blossom fallback only when enabled -->
@@ -670,23 +674,23 @@
     <!-- חלק recheck (index.html) – בדיקה תקופתית של זמינות URLs ויצירת mirrors -->
     <script src="./media-recheck.js"></script>
     <!-- חלק P2P (index.html) – מערכת שיתוף וידאו P2P בין משתמשים -->
-    <script src="./p2p-video-sharing.js?pkg=899g4"></script>
-    <script src="./chat-voice-service.js?v=20260928vp2p1"></script>
+    <script src="./p2p-video-sharing.js?v=20261224c1"></script>
+    <script src="./chat-voice-service.js?v=20261224c1"></script>
     <script src="./chat-voice-ui.js"></script>
     <!-- חלק שיחות קול (index.html) – טעינת מודולי WebRTC לשיחות קוליות בזמן אמת -->
     <script src="./realtime-perf.js?v=20260929cr1"></script>
     <script src="./relay-health.js?v=20260929cr1"></script>
-    <script src="./call-signal-e2ee.js?v=20260929sc1"></script>
-    <script src="./chat-voice-call.js?v=20260929ac1"></script>
+    <script src="./call-signal-e2ee.js?v=20261224c1"></script>
+    <script src="./chat-voice-call.js?v=20261224c1"></script>
     <script src="./sw-register.js?pkg=889"></script>
     <script src="./chat-voice-call-ui.js?v=20260929bg1&x=1"></script>
     <!-- חלק שיחות וידאו (index.html) – טעינת מודולי וידאו לאחר הקול -->
-    <script src="./chat-video-call.js?v=20260929ac1"></script>
+    <script src="./chat-video-call.js?v=20261224c1"></script>
     <script src="./chat-video-call-ui.js?v=20260929bg1&x=1"></script>
     <!-- חלק שידור חי (index.html) – טעינת מודולי שידור חי -->
     <script src="./live-stream.js?v=20261104cam1&t=3"></script>
     <script src="./live-stream-ui.js?v=20261104card1&t=4"></script>
-    <script src="./chat-ui.js?v=20260920pres2&x=1"></script>
+    <script src="./chat-ui.js?v=20261224c1"></script>
     <!-- חלק PWA (index.html) – טעינת מודולי התקנה והתראות Push | HYPER CORE TECH -->
     <script src="./pwa-installer.js?v=20260918apk117&u=1"></script>
     <script src="./push-client.js"></script>

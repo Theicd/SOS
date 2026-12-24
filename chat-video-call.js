@@ -615,6 +615,10 @@
     } catch (sessionErr) {
       throw new Error('השיחה נחסמה: הסשן אינו תקף');
     }
+    if (App.ChatConsent && !App.ChatConsent.allows(peerPubkey)) {
+      App.chatNeedsApproval?.(String(peerPubkey || '').toLowerCase(), 'שיחות');
+      throw new Error('אפשר להתקשר רק אחרי שהצד השני מאשר');
+    }
     if (!isSupported()) throw new Error('הדפדפן לא תומך בוידאו');
     state.outboundStarting = true;
     state.answeredLocally = false;

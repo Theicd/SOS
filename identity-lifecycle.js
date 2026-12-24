@@ -159,6 +159,7 @@
     if (pk && /^[0-9a-f]{64}$/.test(pk)) {
       try { window.localStorage.removeItem('nostr_chat_' + pk); } catch (_e) {}
       try { window.localStorage.removeItem('sos_chat_presence_' + pk); } catch (_e2) {}
+      try { window.localStorage.removeItem('sos_chat_consent_v1_' + pk); } catch (_e6) {}
       try { window.localStorage.removeItem('nostr_profile_' + pk); } catch (_e3) {}
     }
     try {

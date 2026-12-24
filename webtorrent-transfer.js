@@ -204,6 +204,8 @@
 
   // חלק שליחה (webtorrent-transfer.js) – יצירת טורנט משליחת קובץ | HYPER CORE TECH
   async function seedFile(file, peerPubkey) {
+    if (App.ChatConsent && peerPubkey && !App.ChatConsent.allows(peerPubkey)) return { success: false, error: 'consent-required' };
+    if (App.FileSafety && !(await App.FileSafety.checkSend(file))) return { success: false, error: 'blocked-file' };
     const wt = initClient();
     if (!wt) {
       return { success: false, error: 'WebTorrent not available' };
@@ -397,6 +399,12 @@
     if (!extractInfoHashFromMagnet(request.magnetURI)) {
       console.warn('[SO-CALL SECURITY] rejected malformed torrent magnet');
       return false;
+    }
+
+    // קובץ שיכול להזיק לא יורד לבד. הכרטיס שלו מופיע בשיחה, וההורדה רק בלחיצה ואחרי אזהרה.
+    if (App.FileSafety && App.FileSafety.classify(request.fileName || '', '').level !== 'ok') {
+      console.log('[TORRENT] risky file type, waiting for a manual download');
+      return true;
     }
 
     if (shouldSkipIncomingMagnet(request.magnetURI, fromPeer)) {
@@ -1552,8 +1560,12 @@
   const DL_RETRY_DELAY_MS = 3000;    // השהייה בין ניסיונות (ms)
   const DL_CONNECT_TIMEOUT_MS = 30000; // timeout לחיבור ראשוני לפני retry (ms)
 
-  function downloadTorrentFile(magnetURI, fileName, _attempt) {
+  async function downloadTorrentFile(magnetURI, fileName, _attempt) {
     const attempt = _attempt || 1;
+    if (attempt === 1 && App.FileSafety && !(await App.FileSafety.confirmDownload(fileName || 'file', ''))) {
+      App.syncTorrentDownloadButtons?.();
+      return;
+    }
     if (!magnetURI) {
       console.error('[TORRENT] No magnet URI provided');
       return;
