@@ -37,6 +37,9 @@
   const MAX_CLAIMED_FILE_SIZE = 2 * 1024 * 1024 * 1024; // 2GB claim ceiling for DC offers
   const MAX_TOTAL_CHUNKS = 40000; // ~2.5GB at 64KB
   const resendAttemptCounts = new Map();
+  const relayCopyAsked = new Set();
+  const lastChunkMeta = new Map(); // peerKey -> { fileId, index } of the binary that follows
+  const relayCopySent = new Set();
 
   function countInboundReceives(peerKey) {
     let globalN = 0;
@@ -1165,6 +1168,8 @@
       keyStr,
       totalChunks: Math.ceil(file.size / CHUNK_SIZE),
       createdAt: Math.floor(Date.now() / 1000),
+      // which page of the other person holds the direct link; their other pages ask for a relay copy at once
+      page: !selfChat && !historyMeta && App.dataChannel?.remotePageId?.(peerKey) || undefined,
       caption: pendingCaption || undefined,
       sha256: (historyMeta && historyMeta.sha256) || fileSha256,
       selfConversation: selfChat === true,
@@ -1305,7 +1310,7 @@
     qaNote('complete', { fileId });
     console.log('[CHAT/P2P] ✅ שליחת קובץ הושלמה', fileId);
 
-    recentCompletedFiles.set(fileId, { file, keyStr: transfer.keyStr, peerPubkey: peerKey, completedAt: Date.now() });
+    recentCompletedFiles.set(fileId, { file, keyStr: transfer.keyStr, peerPubkey: peerKey, caption: transfer.caption || '', completedAt: Date.now() });
     setTimeout(() => {
       recentCompletedFiles.delete(fileId);
       sendCompletedFileIds.delete(fileId);
@@ -1754,6 +1759,7 @@
           console.log('[CHAT/P2P] file-offer via DC (no keyStr)', msg.fileId);
           handleP2PFileOffer(peerKey, msg);
         } else if (msg.type === 'chunk-meta') {
+          lastChunkMeta.set(peerKey, { fileId: msg.fileId, index: msg.index });
           const transfer = activeTransfers.get(msg.fileId);
           if (transfer) {
             transfer.expectedChunk = msg.index;
@@ -1858,7 +1864,8 @@
     }
   }
 
-  async function handleChunkData(peerPubkey, encryptedData, sourceChannel) {
+  /** `at` names the file and place of a piece that waited in the buffer; a live piece follows its chunk-meta. */
+  async function handleChunkData(peerPubkey, encryptedData, sourceChannel, at) {
     const peerKey = toPeerKey(peerPubkey);
     preferDataChannel(peerKey, sourceChannel);
     // חלק סינון (chat-p2p-file.js) — בינארי קצר מדי אינו צ'אנק AES-GCM שלנו (מונע רעש מפרוטוקולים אחרים על אותו DC) | HYPER CORE TECH
@@ -1871,6 +1878,7 @@
     const receiveEntries = [];
     for (const [fid, t] of activeTransfers.entries()) {
       if (t.peerPubkey === peerKey && t.direction === 'receive' && t.key && !t._initPending && !t.completed) {
+        if (at && fid !== at.fileId) continue;
         if (fid === preferredId) receiveEntries.unshift([fid, t]);
         else receiveEntries.push([fid, t]);
       }
@@ -1878,7 +1886,7 @@
     for (const [fileId, transfer] of receiveEntries) {
       {
         // חלק index-based chunks (chat-p2p-file.js) — שומר chunk לפי index ולא push עיוור, מונע blob שבור | HYPER CORE TECH
-        const chunkIndex = (typeof transfer.expectedChunk === 'number') ? transfer.expectedChunk : transfer.receivedChunks;
+        const chunkIndex = at ? at.index : (typeof transfer.expectedChunk === 'number') ? transfer.expectedChunk : transfer.receivedChunks;
         if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= transfer.totalChunks) {
           console.warn('[SECURITY/PARSE_REJECT] kind=dc type=chunk reason=bad_index fileId=' + String(fileId).slice(0, 12));
           return;
@@ -2024,13 +2032,33 @@
       console.warn('[SECURITY/RATE_DROP] type=file-chunk peer=' + peerKey.slice(0, 8) + ' reason=pending_overflow');
       return;
     }
-    buf.push(encryptedData);
+    buf.push({ data: encryptedData, at: at || lastChunkMeta.get(peerKey) || null });
     console.log('[CHAT/P2P] 📦 Chunk buffered (ממתין ל-file-offer)', peerKey.slice(0,8), 'buffered:', buf.length);
   }
 
   // חלק resend handler (chat-p2p-file.js) — שולח קובץ מחדש מ-cache כשהמקבל מבקש | HYPER CORE TECH
+  /** The person has our file on one page and also uses another one: after the direct transfer, one encrypted copy goes by relay. */
+  async function sendRelayCopy(requester, fileId) {
+    if (relayCopySent.has(fileId)) return;
+    relayCopySent.add(fileId);
+    const started = Date.now();
+    while (activeTransfers.has(fileId) && !recentCompletedFiles.has(fileId) && Date.now() - started < 10 * 60 * 1000) {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    const cached = recentCompletedFiles.get(fileId);
+    if (!cached || cached.peerPubkey !== requester) return; // not completed: the regular fallback already sends it by relay
+    await fallbackToBlossom({
+      fileId, file: cached.file, keyStr: cached.keyStr, peerPubkey: requester, conversationPeer: requester,
+      direction: 'send', isResend: true, startTime: started, caption: cached.caption || '', p2pFailure: 'OTHER_PAGE', extraCopy: true,
+    }, null);
+  }
+
   async function handleFileResendRequest(requesterPubkey, msg) {
     const fileId = msg.fileId;
+    if (msg.relayCopy === true) {
+      await sendRelayCopy(toPeerKey(requesterPubkey), fileId);
+      return;
+    }
     // בדיקה ראשונה: שליחה פעילה — rewind אם המקבל מאחורי ה-cursor (לא מתעלמים עיוורית)
     if (activeTransfers.has(fileId)) {
       const t = activeTransfers.get(fileId);
@@ -2194,6 +2222,14 @@
         qaNote('offer-ignored-completed', { fileId });
         return;
       }
+      const DC = App.dataChannel;
+      if (offerData.page && DC && offerData.page !== DC.pageId && typeof App.sendP2PSignal === 'function') {
+        if (relayCopyAsked.has(fileId)) return;
+        relayCopyAsked.add(fileId);
+        console.log('[CHAT/P2P] file goes to another page of this account, asking for a relay copy', fileId);
+        await App.sendP2PSignal(senderKey, { type: 'file-resend-request', fileId, fromChunk: 0, relayCopy: true });
+        return;
+      }
 
       const transfer = {
         fileId,
@@ -2342,7 +2378,7 @@
         const chunksToReplay = [...buffered];
         pendingChunks.delete(senderKey);
         for (const chunkData of chunksToReplay) {
-          await handleChunkData(senderKey, chunkData);
+          await handleChunkData(senderKey, chunkData.data, undefined, chunkData.at || undefined);
         }
       }
 
@@ -2725,6 +2761,7 @@
     }
     console.warn('[CHAT/P2P] ❌ encrypted fallback failed', JSON.stringify({ attemptId: transfer.attemptId || '', code, p2p: transfer.p2pFailure || null, detail: detail ? String(detail).slice(0, 80) : undefined }));
     qaNote('fallback-failed', { fileId: transfer.fileId, code });
+    if (transfer.extraCopy) return;
     const payload = {
       fileId: transfer.fileId,
       progress: 0,
@@ -2746,6 +2783,8 @@
 
   async function fallbackToBlossom(transfer, onProgress) {
     if (!transfer || transfer.completed) return;
+    // an extra copy for another page of the same person: the file was already delivered, so nothing changes on screen
+    const tell = transfer.extraCopy ? () => {} : notifyProgress;
     transfer.fallbackActive = true;
     transfer.fallbackStartedAt = Date.now();
     if (!transfer.p2pFailedAt) transfer.p2pFailedAt = transfer.fallbackStartedAt;
@@ -2753,7 +2792,7 @@
     clearAllPrep(transfer);
     if (transfer._ackTimeout) { clearTimeout(transfer._ackTimeout); transfer._ackTimeout = null; }
     try {
-      const tr = App.P2pConn && App.P2pConn.peer(transfer.peerPubkey);
+      const tr = !transfer.extraCopy && App.P2pConn && App.P2pConn.peer(transfer.peerPubkey);
       if (tr) tr.transition('FALLBACK_ACTIVE', { code: transfer.p2pFailure });
     } catch (_) {}
     const mime = transfer.file?.type || '';
@@ -2779,7 +2818,7 @@
       peerPubkey: transfer.peerPubkey,
     };
     if (onProgress) onProgress(uploadingPayload);
-    notifyProgress(uploadingPayload);
+    tell(uploadingPayload);
 
     // SERVER_E2EE_REQUIRED=true במסלול fallback: המדיניות נבדקת לרישום, אבל ההצפנה חובה תמיד (requireEncryption)
     let policyDecision = null;
@@ -2982,7 +3021,7 @@
       peerPubkey: transfer.peerPubkey,
     };
     if (onProgress) onProgress(awaitingPayload);
-    notifyProgress(awaitingPayload);
+    tell(awaitingPayload);
 
     let publishOk = false;
     let publishResult = null;
@@ -3090,7 +3129,7 @@
       p2pFailureCode: transfer.p2pFailure || undefined,
     };
     if (onProgress) onProgress(completePayload);
-    notifyProgress(completePayload);
+    tell(completePayload);
     if (typeof App.clearChatFileAttachment === 'function') {
       App.clearChatFileAttachment(transfer.peerPubkey);
     }

@@ -68,6 +68,28 @@
     return row.other <= SIG_RATE_MAX_OTHER;
   }
 
+  // One account can be open in several windows or devices, but a person holds one direct link to it.
+  // Every page has its own id, and the link follows the page that is really in use.
+  const PAGE_ID = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const PASSIVE_DELAY_MS = 1500; // a page in the background lets the page in use answer first
+  const TAKEOVER_MAX_AGE_SEC = 120;
+  const REOFFER_MIN_MS = 1500;
+  const MOVED_QUIET_MS = 180000;
+  const NEED_OFFER_RETRY_MS = 9000;
+  const NEED_OFFER_RETRIES = 3;
+  const PAGE_START_SEC = Math.floor(Date.now() / 1000);
+  const REPLAY_SLACK_SEC = 15;
+  let lastGestureAt = 0;
+
+  /** True when a person is using this page and the link was not moved to another page since they last touched it. */
+  function pageInUse(k) {
+    if (window.__sosP2pHeadless || document.visibilityState !== 'visible') return false;
+    const s = k ? peers.get(k) : null;
+    return !(s && s.movedAt) || lastGestureAt > s.movedAt;
+  }
+  function pageTag(k) { return { pid: PAGE_ID, use: pageInUse(k) ? 1 : 0 }; }
+  function cleanPid(d) { return d && typeof d.pid === 'string' && /^[0-9a-f]{12}$/.test(d.pid) ? d.pid : ''; }
+
   // חלק מצב (chat-p2p-datachannel.js) – per-peer connections | HYPER CORE TECH
   const peers = new Map();
   let sigSub = null, keepTimer = null, lastSigAt = 0;
@@ -97,7 +119,7 @@
   }
 
   // חלק מצב (chat-p2p-datachannel.js) – remoteCandsBuf: באפר ICE, gotAnswer: התקבלה תשובה, offerId/lastOfferId למניעת תשובות ישנות | HYPER CORE TECH
-  function newPS() { return { pc:null, dc:null, status:'idle', iceQ:[], iceT:null, reconnT:null, reconnN:0, init:false, seen:new Set(), offerRetryT:null, offerRetryN:0, remoteCandsBuf:[], gotAnswer:false, lastOfferAt:0, lastNeedOfferAt:0, offerId:null, lastOfferId:null, sigTransport:'', urgent:false, phaseT:null, graceT:null, lastCounterResetAt:0 }; }
+  function newPS() { return { pc:null, dc:null, status:'idle', iceQ:[], iceT:null, reconnT:null, reconnN:0, init:false, seen:new Set(), offerRetryT:null, offerRetryN:0, remoteCandsBuf:[], gotAnswer:false, lastOfferAt:0, lastNeedOfferAt:0, offerId:null, lastOfferId:null, sigTransport:'', remotePid:'', movedAt:0, needT:null, needN:0, passiveT:null, urgent:false, phaseT:null, graceT:null, lastCounterResetAt:0 }; }
 
   // חלק מכונת מצבים (chat-p2p-datachannel.js) – מעברים מפורשים + ראיות לסיווג כשל (ללא תוכן/SDP) | HYPER CORE TECH
   const COUNTER_RESET_MIN_MS = 30000;
@@ -225,6 +247,8 @@
   function cleanup(k) {
     k=k.toLowerCase(); const s=peers.get(k); if(!s) return;
     if(s.iceT) clearTimeout(s.iceT); if(s.reconnT) clearTimeout(s.reconnT); if(s.offerRetryT) clearTimeout(s.offerRetryT);
+    if(s.needT){clearTimeout(s.needT);s.needT=null;} if(s.passiveT){clearTimeout(s.passiveT);s.passiveT=null;}
+    s.remotePid='';
     clearPhaseTimer(s); clearGraceTimer(s);
     { const t=trk(k); if(t&&t.state!=='FAILED'&&t.state!=='PEER_OFFLINE') t.transition('CLOSED'); }
     // חלק keepalive cleanup (chat-p2p-datachannel.js) – עצירת ping timer בניקוי | HYPER CORE TECH
@@ -326,7 +350,8 @@
     k=k.toLowerCase(); const s=ensPS(k); s.dc=dc;
     try { dc.binaryType = 'arraybuffer'; } catch (_) {}
     dc.onopen=()=>{
-      if(s.dc!==dc) return; s.status='connected'; s.reconnN=0; s.offerRetryN=0;
+      if(s.dc!==dc) return; s.status='connected'; s.reconnN=0; s.offerRetryN=0; s.movedAt=0; s.needN=0; s.openAt=Date.now();
+      if(s.needT){clearTimeout(s.needT);s.needT=null;}
       if(s.offerRetryT){clearTimeout(s.offerRetryT);s.offerRetryT=null;}
       clearPhaseTimer(s);
       { const e=ev(k); e.dcState='open'; e.dcEverOpen=true; e.dcError=false; e.lastPeerRxAt=Date.now(); }
@@ -481,6 +506,62 @@
     if (typeof App.onDataChannelStateChange === 'function') App.onDataChannelStateChange(k, 'closed');
   }
 
+  /** Frees the link here because the same person moved to another page. The old page is told, so it does not fight back. */
+  function release(k, s) {
+    const { pc, dc } = s;
+    if (dc) {
+      try { dc.send(JSON.stringify({ type: 'dc-moved' })); } catch (_) {}
+      dc.onopen = null; dc.onclose = null; dc.onerror = null; dc.onmessage = null;
+    }
+    if (pc) { pc.onconnectionstatechange = null; pc.oniceconnectionstatechange = null; pc.ondatachannel = null; pc.onicecandidate = null; }
+    s.pc = null;
+    s.dc = null;
+    cleanup(k);
+    s.status = 'idle';
+    setTimeout(() => { try { if (pc) pc.close(); } catch (_) {} }, 1200);
+    try { if (typeof App.onDataChannelStateChange === 'function') App.onDataChannelStateChange(k, 'closed'); } catch (_) {}
+    try { if (typeof App.onChatDataChannelClosed === 'function') App.onChatDataChannelClosed(k); } catch (_) {}
+  }
+
+  /** The other person moved to another of their pages. */
+  function onMoved(k) {
+    const s = getPS(k);
+    if (!s) return;
+    cleanup(k);
+    s.movedAt = Date.now();
+    console.log(`[DC] link moved to another page of this account peer=${k.slice(0, 8)}`);
+    try { if (typeof App.onDataChannelStateChange === 'function') App.onDataChannelStateChange(k, 'closed'); } catch (_) {}
+    try { if (typeof App.onChatDataChannelClosed === 'function') App.onChatDataChannelClosed(k); } catch (_) {}
+  }
+
+  /** With an open link, may a request from this page of the same person replace it? */
+  function mayTakeOver(k, s, d) {
+    const pid = cleanPid(d);
+    if (!pid || (Number(d.age) || 0) > TAKEOVER_MAX_AGE_SEC) return false;
+    if (pid === s.remotePid) return true; // the same page asks again: it has already lost the link
+    if (d.use !== 1) return false;
+    // a running file transfer is not cut, unless its page is already gone
+    try { if (isHealthy(k) && typeof App.hasActiveChatFileTransfer === 'function' && App.hasActiveChatFileTransfer(k)) return false; } catch (_) {}
+    return true;
+  }
+
+  function movedAndQuiet(k) {
+    const s = getPS(k);
+    return !!(s && s.movedAt && lastGestureAt <= s.movedAt && Date.now() - s.movedAt < MOVED_QUIET_MS);
+  }
+
+  /** The person came back to this page: with a conversation open, the link comes back to it. */
+  function onGesture() {
+    lastGestureAt = Date.now();
+    if (!initDone || document.visibilityState !== 'visible') return;
+    const active = typeof App.getActiveChatPeer === 'function' ? String(App.getActiveChatPeer() || '').toLowerCase() : '';
+    const s = active && getPS(active);
+    if (!s || !s.movedAt || s.status === 'connecting' || s.status === 'connected') return;
+    s.movedAt = 0;
+    connect(active).catch(() => {});
+  }
+  ['pointerdown', 'keydown', 'focus'].forEach((type) => window.addEventListener(type, onGesture, { capture: true, passive: true }));
+
   function enqueueConnect(peer, urgent) {
     const k = String(peer || '').toLowerCase();
     if (!isValidPeerKey(k)) return;
@@ -505,24 +586,52 @@
     if (s.lastNeedOfferAt && (now - s.lastNeedOfferAt) < 8000) return;
     s.lastNeedOfferAt = now;
     console.log(`[DC] 📨 מבקש offer מ-initiator ${k.slice(0, 8)}`);
-    await sendSig(k, 'dc-need-offer', { ts: now });
+    await sendSig(k, 'dc-need-offer', { ts: now, ...pageTag(k) });
+    if (s.needT) clearTimeout(s.needT);
+    s.needT = setTimeout(() => {
+      s.needT = null;
+      if (s.status !== 'waiting' || !pageInUse(k) || ++s.needN > NEED_OFFER_RETRIES) return;
+      requestOfferFromInitiator(k);
+    }, NEED_OFFER_RETRY_MS);
   }
 
-  function nudgeInitiator(peer) {
+  function nudgeInitiator(peer, ask, late) {
     const k = String(peer || '').toLowerCase();
     if (!isValidPeerKey(k) || !amInitiator(k)) return;
     const s = ensPS(k);
     const now = Date.now();
+    const pid = cleanPid(ask);
+    if (!late && !pageInUse(k)) {
+      if (s.passiveT) clearTimeout(s.passiveT);
+      s.passiveT = setTimeout(() => { s.passiveT = null; nudgeInitiator(k, ask, true); }, PASSIVE_DELAY_MS);
+      return;
+    }
     // שער inbound — מונע סערת need-offer שמאפסת מונים ויוצרת offers | HYPER CORE TECH
-    if (s.lastInboundNeedOfferAt && (now - s.lastInboundNeedOfferAt) < NEED_OFFER_INBOUND_MS) {
+    if (s.lastInboundNeedOfferAt && (now - s.lastInboundNeedOfferAt) < NEED_OFFER_INBOUND_MS && (!pid || pid === s.lastNeedPid)) {
       console.warn('[SECURITY/RATE_DROP] type=dc-need-offer peer=' + k.slice(0, 8) + ' reason=inbound_throttle');
       return;
     }
     s.lastInboundNeedOfferAt = now;
-    if (s.status === 'connected' && s.dc && s.dc.readyState === 'open') return;
-    if (s.status === 'connecting') return;
+    s.lastNeedPid = pid;
+    if (s.status === 'connected' && s.dc && s.dc.readyState === 'open') {
+      // a request that crossed the answer on the way is not a lost link
+      if (!mayTakeOver(k, s, ask) || (pid === s.remotePid && now - (s.openAt || 0) < NEED_OFFER_INBOUND_MS)) return;
+      release(k, s);
+    }
+    s.offerTo = Math.abs(Number(ask && ask.age) || 0) <= 8 ? pid : ''; // only a page that asked just now is surely alive
+    if (s.status === 'connecting') {
+      // the other side is here now but did not get our offer: send it again instead of waiting for the timer
+      if (pid && !s.gotAnswer && now - s.lastSentOfferAt > REOFFER_MIN_MS) _sendOffer(k).catch(() => {});
+      return;
+    }
     // לא מאפסים offerRetryN/reconnN לפי בקשת peer — מונע עקיפת MAX_* | HYPER CORE TECH
-    if (s.offerRetryN >= MAX_OFFER_RETRY || s.reconnN >= MAX_RECONN) return;
+    if (s.offerRetryN >= MAX_OFFER_RETRY || s.reconnN >= MAX_RECONN) {
+      if (!pid) return;
+      s.offerRetryN = MAX_OFFER_RETRY - 1; // one attempt per request, and requests are limited
+      s.status = 'idle';
+      _sendOffer(k).catch(() => {});
+      return;
+    }
     s.status = 'idle';
     enqueueConnect(k, true);
   }
@@ -531,6 +640,8 @@
     if (!isValidPeerKey(peer)) return;
     const k = peer.toLowerCase();
     if (!App.publicKey || !canSignal(k)) return;
+    if (k === localEndpointPub()) return; // a page has no link to itself
+    if (movedAndQuiet(k)) return;
     if (!(await mayConnectAsync(k))) return;
     init();
     const ex = getPS(k);
@@ -542,6 +653,7 @@
       if (s.status !== 'waiting' && s.status !== 'connecting') { if (t) t.resetAttempt(); goState(k, 'SIGNALING'); }
       s.status = 'waiting';
       s.offerRetryN = 0;
+      s.needN = 0;
       console.log(`[DC] אני responder, ממתין ל-offer מ ${k.slice(0, 8)}`);
       await requestOfferFromInitiator(k);
       return;
@@ -583,6 +695,8 @@
     s.init = true;
     s.status = 'connecting';
     s.gotAnswer = false;
+    s.lastSentOfferAt = Date.now();
+    s.offerId = 'pending'; // an answer to the previous offer must not reach the new connection
     clearPhaseTimer(s);
     clearGraceTimer(s);
     { const t = trk(k); if (t) t.resetAttempt(); }
@@ -614,7 +728,8 @@
     s.offerId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     // חלק offerId (chat-p2p-datachannel.js) – מזהה ייחודי לשיוך answer/offer | HYPER CORE TECH
     sigTrace('DC_OFFER_SENT', 'peer=' + k.slice(0, 8) + ' local=' + localEndpointPub().slice(0, 8));
-    await sendSig(k, 'dc-offer', { type: offer.type, sdp: offer.sdp, oid: s.offerId });
+    if (s.pc !== pc) return;
+    await sendSig(k, 'dc-offer', { type: offer.type, sdp: offer.sdp, oid: s.offerId, to: s.offerTo || undefined, ...pageTag(k) });
     console.log(`[DC] 🔄 connecting ${k.slice(0, 8)} (attempt ${s.offerRetryN + 1})...`);
     // כמו גיבוי: מרווח קבוע; אחרי MAX retries — עצירה (חיבור מחדש בפתיחת שיחה/שליחה) | HYPER CORE TECH
     s.offerRetryT = setTimeout(() => {
@@ -628,15 +743,24 @@
         return;
       }
       console.log(`[DC] 🔁 retry offer ${k.slice(0, 8)} (#${s.offerRetryN})`);
+      s.offerTo = '';
       _sendOffer(k);
     }, OFFER_RETRY_MS);
   }
 
   // חלק offer נכנס (chat-p2p-datachannel.js) – רק responder מטפל ב-offers (אין עוד glare) | HYPER CORE TECH
-  async function onOffer(peer,offer) {
+  async function onOffer(peer,offer,late) {
     const k=peer.toLowerCase(), s=ensPS(k);
     if(!mayConnect(k)) return;
-    if(s.status==='connected'&&s.dc&&s.dc.readyState==='open') return;
+    const pid=cleanPid(offer);
+    if(typeof offer.to==='string'&&offer.to&&offer.to!==PAGE_ID) return; // meant for another page of this account
+    if(!amInitiator(k)&&!late&&!offer.to&&!pageInUse(k)) {
+      if(s.passiveT) clearTimeout(s.passiveT);
+      s.passiveT=setTimeout(()=>{ s.passiveT=null; onOffer(k,offer,true).catch(()=>{}); },PASSIVE_DELAY_MS);
+      return;
+    }
+    const open=s.status==='connected'&&s.dc&&s.dc.readyState==='open';
+    if(open&&(amInitiator(k)||(offer.oid&&offer.oid===s.lastOfferId)||!mayTakeOver(k,s,offer))) return;
     if(amInitiator(k)) {
       // APK ישן / פיד שלח offer כ-responder — לא לענות, לבקש שה-initiator ישלח | HYPER CORE TECH
       console.log(`[DC] ↩️ ignore offer (I am initiator) ${k.slice(0,8)} — nudge`);
@@ -644,10 +768,13 @@
       return;
     }
     const now=Date.now();
-    if(s.status==='connecting'&&s.lastOfferAt&&(now-s.lastOfferAt)<8000) return;
-    s.lastOfferAt=now;
+    const newer=pid&&(pid===s.remotePid||offer.use===1);
+    if(s.status==='connecting'&&s.lastOfferAt&&(now-s.lastOfferAt)<8000&&!newer) return;
     const oid=offer?.oid||offer?._oid||null;
     if(oid&&s.lastOfferId===oid) return;
+    if(open) release(k,s);
+    s.lastOfferAt=now;
+    s.remotePid=pid;
     s.lastOfferId=oid||s.lastOfferId;
     if(s.dc){s.dc.onopen=null;s.dc.onclose=null;s.dc.onerror=null;s.dc.onmessage=null;}
     if(s.pc){s.pc.onconnectionstatechange=null;s.pc.oniceconnectionstatechange=null;try{s.pc.close();}catch{}}
@@ -655,11 +782,13 @@
     { const t=trk(k); if(t) t.resetAttempt(); }
     const pc=createPC(k);
     await pc.setRemoteDescription({type:offer.type,sdp:offer.sdp});
+    if(s.pc!==pc) return;
     { const e=ev(k); e.negotiationStarted=true; e.peerSignalSeen=true; }
     await flushRemoteCands(k);
     const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
+    if(s.pc!==pc) return;
     sigTrace('DC_ANSWER_SENT', 'peer=' + k.slice(0, 8) + ' local=' + localEndpointPub().slice(0, 8));
-    await sendSig(k,'dc-answer',{type:ans.type,sdp:ans.sdp,oid:oid});
+    await sendSig(k,'dc-answer',{type:ans.type,sdp:ans.sdp,oid:oid,...pageTag(k)});
     goState(k,'ICE_CONNECTING');
     armIceDeadline(k,pc);
     console.log(`[DC] 📨 answered offer from ${k.slice(0,8)}`);
@@ -680,6 +809,8 @@
     const s=getPS(peer.toLowerCase()); if(!s||!s.pc) return;
     const oid=ans?.oid||ans?._oid||null;
     if(s.offerId&&oid&&oid!==s.offerId){ console.log(`[DC] ↩️ ignore stale answer ${peer.slice(0,8)}`); return; }
+    if(s.gotAnswer) return; // two pages answered the same offer: the first one has the link
+    s.remotePid=cleanPid(ans); s.offerTo='';
     s.gotAnswer=true; if(s.offerRetryT){clearTimeout(s.offerRetryT);s.offerRetryT=null;}
     console.log(`[DC] 📬 got answer from ${peer.slice(0,8)}`);
     const pc=s.pc;
@@ -752,6 +883,8 @@
     const pTag = tags.find((t) => Array.isArray(t) && t[0] === 'p' && t[1]);
     if (!pTag || hex64(pTag[1]) !== local) { sigTrace('SIG_DROPPED', 'reason=TARGET_MISMATCH id=' + eventId); return; }
     sigTrace('SIG_TARGET_MATCH', 'local=' + local.slice(0, 8) + ' id=' + eventId);
+    // some relays replay the last hour; signals from before this page opened belong to links that are gone
+    if (!subReady && (Number(event.created_at) || 0) < PAGE_START_SEC - REPLAY_SLACK_SEC) { sigTrace('SIG_DROPPED', 'reason=REPLAYED id=' + eventId); return; }
     const author = hex64(event.pubkey);
     if (!author || author === local) { sigTrace('SIG_DROPPED', 'reason=SELF_ENDPOINT id=' + eventId); return; }
     const Session = window.SosAccountSession;
@@ -821,6 +954,7 @@
       // need-offer: תוכן אופציונלי; אין יצירת PC לפני throttle ב-nudgeInitiator | HYPER CORE TECH
       if (data != null && (typeof data !== 'object' || Array.isArray(data))) return;
     }
+    if (data && !Array.isArray(data)) data.age = evAge;
     const s = ensPS(peer);
     if (event.id && s.seen.has(event.id)) return;
     if (event.id) {
@@ -836,7 +970,7 @@
     sigTrace('SIG_DISPATCHED', 'type=' + type + ' peer=' + peer.slice(0, 8));
     if (type === 'dc-need-offer') {
       sigTrace('DC_NEED_OFFER_RX', 'peer=' + peer.slice(0, 8));
-      nudgeInitiator(peer);
+      nudgeInitiator(peer, data);
       return;
     }
     if (type === 'dc-offer') sigTrace('DC_OFFER_RX', 'peer=' + peer.slice(0, 8));
@@ -872,6 +1006,7 @@
       // חלק keepalive handler (chat-p2p-datachannel.js) – מגיב ל-ping ב-pong, מתעלם מ-pong | HYPER CORE TECH
       if(m.type==='ping'){ const s=getPS(peer.toLowerCase()); if(s&&s.dc&&s.dc.readyState==='open'){try{s.dc.send(JSON.stringify({type:'pong',ts:Date.now()}));}catch{}} return; }
       if(m.type==='pong') return;
+      if(m.type==='dc-moved'){ onMoved(peer.toLowerCase()); return; }
       if (m.type === 'p2p-secure-capability') {
         if (App.P2pSecureV2 && typeof App.P2pSecureV2.handleCapabilityMessage === 'function') {
           App.P2pSecureV2.handleCapabilityMessage(peer, m);
@@ -1322,7 +1457,7 @@
       ensPS(peer).sigTransport = 'MESH';
       { const e = ev(peer); e.lastPeerRxAt = Date.now(); e.peerSignalSeen = true; }
       console.log(`[P2P-SIG] RX type=${type} peer=${peer.slice(0,8)} transport=MESH`);
-      if (type === 'dc-need-offer') nudgeInitiator(peer);
+      if (type === 'dc-need-offer') nudgeInitiator(peer, data);
       else if (type === 'dc-offer' && data && data.type && data.sdp) onOffer(peer, data);
       else if (type === 'dc-answer' && data && data.type && data.sdp) onAnswer(peer, data);
       else if (type === 'dc-candidates' && Array.isArray(data)) onCands(peer, data);
@@ -1351,7 +1486,7 @@
     return { active: !!sigSub, local: String(localEndpointPub() || '').slice(0, 8) };
   }
 
-  App.dataChannel={ connect, forceConnect, drop, send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
+  App.dataChannel={ pageId: PAGE_ID, remotePageId: (p) => (getPS(String(p || '')) || {}).remotePid || '', connect, forceConnect, drop, send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
   hookMeshReceiver();
 
   // חלק lazy trigger (chat-p2p-datachannel.js) – אתחול כשפותחים צ'אט / headless | HYPER CORE TECH

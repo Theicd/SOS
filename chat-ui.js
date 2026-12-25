@@ -6826,12 +6826,11 @@
   function updateConversationDCStatus(peerPubkey) {
     if (_headerStatusTimer) { clearInterval(_headerStatusTimer); _headerStatusTimer = null; }
     const update = () => {
+      updateConversationP2PIndicator(peerPubkey || state.activeContact);
       if (elements.conversationHeader?.classList.contains('is-loading-history')) return;
       const el = elements.conversationStatus;
       if (el && el.classList.contains('chat-conversation__status--loading')) return;
-      const pk = peerPubkey || state.activeContact;
-      updateConversationPresence(pk);
-      updateConversationP2PIndicator(pk);
+      updateConversationPresence(peerPubkey || state.activeContact);
     };
     update();
     _headerStatusTimer = setInterval(() => {
@@ -6839,6 +6838,16 @@
       else { clearInterval(_headerStatusTimer); _headerStatusTimer = null; }
     }, 3000);
   }
+
+  /** The green light follows the link itself, not a timer. */
+  const onLinkChange = App.onDataChannelStateChange;
+  App.onDataChannelStateChange = function (peer, linkState) {
+    if (typeof onLinkChange === 'function') onLinkChange.apply(this, arguments);
+    setTimeout(() => {
+      if (state.activeContact) updateConversationP2PIndicator(state.activeContact);
+      else refreshContactsP2PIndicators();
+    }, 0);
+  };
 
   App.getActiveChatPeer = function getActiveChatPeer() {
     return state.activeContact || null;
