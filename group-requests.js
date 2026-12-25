@@ -24,6 +24,7 @@
     return HEX64.test(pk) ? pk : '';
   };
   const clean = (v, n) => String(v == null ? '' : v).replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+  let latest = null;
   const channel = () => App.GroupReports || window.SosGroupReports || null;
   const isSos010 = () =>
     !globalThis.SOS_GROUP && /^(www\.)?sos010\.com$|^localhost$|^127\.0\.0\.1$/.test(String(window.location.hostname || ''));
@@ -65,10 +66,13 @@
         });
       }
     });
-    items.forEach(({ from, body }) => {
+    items.forEach(({ from, createdAt, body }) => {
       const row = rows.get(body.requestId);
       if (!row) return;
-      if (body.type === 'DECISION' && from === admin && (body.status === 'APPROVED' || body.status === 'REJECTED')) row.status = body.status;
+      if (body.type === 'DECISION' && from === admin && (body.status === 'APPROVED' || body.status === 'REJECTED')) {
+        row.status = body.status;
+        row.decidedAt = createdAt;
+      }
     });
     items.forEach(({ from, body }) => {
       const row = rows.get(body.requestId);
@@ -81,6 +85,8 @@
     const list = Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
     // קבוצה שנפתחה נכנסת לבד לרשימת הקבוצות החתומה, וכך החברים שלה מופיעים בחיפוש של כולם.
     if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.publish(list.filter((r) => r.group).map((r) => r.group)).catch(() => {});
+    latest = list[0] || null;
+    syncMenu();
     return list;
   }
 
@@ -90,7 +96,9 @@
     if (!me()) return { ok: false, code: 'NO_IDENTITY' };
     if (!isApprovedMember()) return { ok: false, code: 'PENDING_APPROVAL' };
     if (!n) return { ok: false, code: 'NO_NAME' };
-    return send({ type: 'REQUEST', requestId: randomId(), name: n, description: clean(description, DESC_MAX) }, root());
+    const res = await send({ type: 'REQUEST', requestId: randomId(), name: n, description: clean(description, DESC_MAX) }, root());
+    if (res.ok) window.dispatchEvent(new CustomEvent('sos-group-request-sent'));
+    return res;
   }
 
   async function decide(row, approve) {
@@ -104,6 +112,30 @@
       localStorage.setItem(GRANT_KEY, JSON.stringify(grant));
     } catch (_e) {}
     window.location.assign(PAGE);
+  }
+
+  /**
+   * A group that was finished in another browser (a phone app cannot always sign in to GitHub, so the page may move to
+   * Chrome or Safari) is not known here. Its address is enough: the site itself says which group it is.
+   */
+  async function claimOpened(row, address) {
+    let url;
+    try {
+      url = new URL(/^https?:/i.test(address) ? address.trim() : 'https://' + address.trim());
+    } catch (_e) {
+      return { ok: false, code: 'BAD_ADDRESS' };
+    }
+    const base = 'https://' + url.host + url.pathname.replace(/[^/]*\.html$/, '').replace(/\/*$/, '/');
+    if (!safeUrl(base) || url.host === window.location.host) return { ok: false, code: 'BAD_ADDRESS' };
+    const text = await fetch(base + 'group-config.js', { cache: 'no-store', credentials: 'omit' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+    let g = null;
+    try {
+      g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    } catch (_e) {}
+    if (!g || !HEX64.test(String(g.adminPubkey)) || !/^sos-[a-z0-9-]{4,48}$/.test(String(g.networkTag))) return { ok: false, code: 'NOT_A_GROUP' };
+    const group = { name: clean(g.name, 40) || row.name, url: base, adminPubkey: g.adminPubkey, networkTag: g.networkTag };
+    const res = await send({ type: 'OPENED', requestId: row.requestId, group }, root());
+    return res.ok ? { ok: true, group } : res;
   }
 
   /** open-group.html runs without an identity; the finished group is reported to the main admin on the next visit here. */
@@ -139,6 +171,8 @@
     NO_IDENTITY: 'צריך להתחבר כדי לשלוח בקשה.',
     PENDING_APPROVAL: 'החשבון שלך עדיין ממתין לאישור מנהל. אחרי האישור אפשר לבקש קבוצה.',
     NO_NAME: 'כתבו שם לקבוצה.',
+    BAD_ADDRESS: 'הכתובת לא תקינה. העתיקו אותה מהאתר של הקבוצה.',
+    NOT_A_GROUP: 'לא מצאנו קבוצה בכתובת הזו. אם האתר רק הוקם, נסו שוב בעוד כמה דקות.',
   };
 
   function el(tag, props, children) {
@@ -147,67 +181,139 @@
     return n;
   }
 
-  function ensureStyles() {
-    if (document.getElementById('sosGroupRequestStyle')) return;
-    document.head.appendChild(el('style', { id: 'sosGroupRequestStyle', textContent:
-      '#sosGroupRequest{position:fixed;inset:0;z-index:12300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);direction:rtl}' +
-      '#sosGroupRequest .box{background:#161a23;color:#f2f2f2;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:18px;width:min(400px,92vw);max-height:90dvh;overflow:auto;box-sizing:border-box}' +
-      '#sosGroupRequest h3{margin:0 0 10px;font-size:1.1rem}' +
-      '#sosGroupRequest input,#sosGroupRequest textarea{width:100%;box-sizing:border-box;background:#1b1e27;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px;font:inherit;margin-top:8px}' +
-      '#sosGroupRequest button{border:0;border-radius:8px;padding:10px 16px;background:#2a3142;color:#fff;font:inherit;cursor:pointer;margin:12px 0 0 8px}' +
-      '#sosGroupRequest button.primary{background:#3d7eff}#sosGroupRequest button:disabled{opacity:.5}' +
-      '#sosGroupRequest .msg{min-height:1.3em;margin-top:8px;font-size:.9rem}#sosGroupRequest a{color:#8eb6ff;word-break:break-all}' }));
+  const CSS =
+    '#sosGroupRequest{position:fixed;inset:0;z-index:12300;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(3,6,14,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);direction:rtl;font-family:Assistant,Rubik,Heebo,system-ui,sans-serif}' +
+    '#sosGroupRequest .box{position:relative;background:linear-gradient(165deg,#111624,#0a0d16);color:#fff;border:1px solid rgba(35,116,225,.35);border-radius:20px;padding:22px 20px 18px;width:min(420px,100%);max-height:90vh;max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,.6)}' +
+    '#sosGroupRequest .box::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#0a3d6b,#1ee3ff,#0a3d6b)}' +
+    '#sosGroupRequest h3{margin:0 0 4px;font-size:1.25rem;font-weight:800}' +
+    '#sosGroupRequest p{margin:0 0 12px;line-height:1.55;color:#c3cad8}' +
+    '#sosGroupRequest input,#sosGroupRequest textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-top:8px}' +
+    '#sosGroupRequest button{display:block;width:100%;min-height:46px;border:0;border-radius:14px;padding:10px 16px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:10px 0 0}' +
+    '#sosGroupRequest button.primary{background:#2d88ff}#sosGroupRequest button:disabled{opacity:.5}' +
+    '#sosGroupRequest button.link{min-height:0;background:none;color:#8eb6ff;font-weight:600;font-size:.9rem;padding:6px}' +
+    '#sosGroupRequest .msg{min-height:1.3em;margin-top:8px;font-size:.92rem;color:#ffb4b4}#sosGroupRequest .msg.busy{color:#c3cad8}#sosGroupRequest a{color:#8eb6ff;word-break:break-all}' +
+    '#sosGroupRequest ol{list-style:none;margin:14px 0 6px;padding:0}' +
+    '#sosGroupRequest li{position:relative;padding:0 42px 16px 0;min-height:28px;color:#8b94a8}' +
+    '#sosGroupRequest li::before{content:attr(data-n);position:absolute;right:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;font-weight:800;background:#1a2030;border:1px solid rgba(255,255,255,.14);box-sizing:border-box}' +
+    '#sosGroupRequest li:not(:last-child)::after{content:"";position:absolute;right:13px;top:30px;bottom:2px;width:2px;background:rgba(255,255,255,.12)}' +
+    '#sosGroupRequest li b{display:block;line-height:28px;font-weight:700}#sosGroupRequest li span{display:block;font-size:.9rem;line-height:1.45}' +
+    '#sosGroupRequest li.done{color:#c3cad8}#sosGroupRequest li.done::before{content:"✓";background:#0f5fc4;border-color:#2d88ff;color:#fff}#sosGroupRequest li.done::after{background:#2d88ff!important}' +
+    '#sosGroupRequest li.now{color:#fff}#sosGroupRequest li.now::before{background:#2d88ff;border-color:#8cc4ff;color:#fff;box-shadow:0 0 0 5px rgba(45,136,255,.22)}';
+
+  const STAGES = [
+    ['שליחת בקשה', 'שם הקבוצה ועל מה היא'],
+    ['אישור של מנהל SOS', 'תקבלו הודעה בהתראות ברגע שיאושר'],
+    ['חיבור חשבון GitHub', 'שם נשמר האתר של הקבוצה, בחינם. אפשר להיכנס עם Google'],
+    ['שמירת מפתח המנהל', 'המפתח שאיתו מנהלים את הקבוצה'],
+    ['האתר עולה לאוויר', 'אוטומטי, לוקח כמה דקות'],
+  ];
+
+  /** Where the opening stands: everything before `at` is finished. */
+  function stages(at) {
+    return el('ol', {}, STAGES.map(([title, note], i) => {
+      const li = el('li', { className: i < at ? 'done' : i === at ? 'now' : '' }, [el('b', { textContent: title })]);
+      if (i >= at) li.append(el('span', { textContent: note }));
+      li.dataset.n = String(i + 1);
+      if (i === at) li.setAttribute('aria-current', 'step');
+      return li;
+    }));
   }
 
-  async function openDialog() {
+  function ensureStyles() {
+    if (document.getElementById('sosGroupRequestStyle')) return;
+    document.head.appendChild(el('style', { id: 'sosGroupRequestStyle', textContent: CSS }));
+  }
+
+  /** `go`: came from the approval notice, so an approved request moves straight to the next stage. */
+  async function openDialog(opts) {
     if (isMainAdmin()) return openPage({ root: true });
     ensureStyles();
     const old = document.getElementById('sosGroupRequest');
     if (old) old.remove();
-    const body = el('div', {}, ['טוען…']);
+    const body = el('div', {}, [el('p', { textContent: 'טוען…' })]);
     const msg = el('div', { className: 'msg' });
     msg.setAttribute('role', 'status');
     const wrap = el('div', { id: 'sosGroupRequest' });
     const close = () => wrap.remove();
     const cancel = el('button', { type: 'button', textContent: 'סגירה', onclick: close });
     wrap.append(el('div', { className: 'box' }, [el('h3', { textContent: 'פתיחת קבוצה משלך' }), body, msg, cancel]));
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', 'פתיחת קבוצה משלך');
     wrap.addEventListener('click', (ev) => { if (ev.target === wrap) close(); });
+    wrap.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
     document.body.append(wrap);
-
+    const say = (text, busy) => { msg.textContent = text || ''; msg.className = busy ? 'msg busy' : 'msg'; };
     const row = (await load().catch(() => []))[0] || null;
-    if (row && row.status === 'PENDING') {
-      body.replaceChildren('הבקשה לקבוצה "' + row.name + '" ממתינה לאישור של מנהל SOS. חזרו לכאן אחרי האישור.');
-      return;
+    if (!wrap.isConnected) return;
+
+    const goOn = (r) => openPage({ requestId: r.requestId, name: r.name });
+
+    function showWaiting(name) {
+      body.replaceChildren(el('p', { textContent: 'הבקשה לקבוצה "' + name + '" נשלחה ומחכה לאישור. אפשר לסגור את החלון ולהמשיך כרגיל.' }), stages(1));
+      const timer = setInterval(async () => {
+        if (!wrap.isConnected) return clearInterval(timer);
+        if (document.hidden) return;
+        const r = (await load().catch(() => []))[0];
+        if (!r || r.status === 'PENDING' || !wrap.isConnected) return;
+        clearInterval(timer);
+        openDialog();
+      }, 12000);
     }
+
+    if (row && row.status === 'PENDING') return showWaiting(row.name);
     if (row && row.status === 'APPROVED') {
+      if (opts && opts.go) {
+        body.replaceChildren(el('p', { textContent: 'הקבוצה "' + row.name + '" אושרה. עוברים לשלב הבא…' }), stages(2));
+        setTimeout(() => goOn(row), 1200);
+        return;
+      }
+      const claim = el('button', { type: 'button', className: 'link', textContent: 'כבר הקמתי את האתר בדפדפן אחר' });
+      claim.addEventListener('click', () => {
+        const input = el('input', { id: 'sosGroupRequestUrl', inputMode: 'url', dir: 'ltr', placeholder: 'https://name.github.io/', autocomplete: 'off' });
+        const check = el('button', { type: 'button', textContent: 'שמירת הכתובת' });
+        check.addEventListener('click', async () => {
+          check.disabled = true;
+          say('בודק…', true);
+          const res = await claimOpened(row, input.value).catch(() => ({ ok: false }));
+          check.disabled = false;
+          if (!res.ok) return say(ERRORS[res.code] || 'הבדיקה נכשלה. נסו שוב.');
+          say('');
+          showOpened(res.group);
+        });
+        claim.replaceWith(input, check);
+        input.focus();
+      });
       body.replaceChildren(
-        el('p', { textContent: 'הבקשה לקבוצה "' + row.name + '" אושרה. נשאר להקים אותה, וזה אוטומטי.' }),
-        el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestGo', textContent: 'הקמת הקבוצה', onclick: () => openPage({ requestId: row.requestId, name: row.name }) })
+        el('p', { textContent: 'הקבוצה "' + row.name + '" אושרה. נשארו שלושה שלבים קצרים.' }),
+        stages(2),
+        el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestGo', textContent: 'המשך להקמת הקבוצה', onclick: () => goOn(row) }),
+        claim
       );
       return;
     }
-    if (row && row.status === 'OPENED') {
-      body.replaceChildren('הקבוצה שלך: ', el('a', { href: row.group.url, target: '_blank', rel: 'noopener', textContent: row.group.name }));
-      return;
+    function showOpened(group) {
+      body.replaceChildren(el('p', {}, ['הקבוצה שלך באוויר: ', el('a', { href: group.url, target: '_blank', rel: 'noopener', textContent: group.name })]), stages(STAGES.length));
     }
+    if (row && row.status === 'OPENED') return showOpened(row.group);
+
     const name = el('input', { id: 'sosGroupRequestName', maxLength: 40, placeholder: 'שם הקבוצה', autocomplete: 'off' });
-    const desc = el('textarea', { id: 'sosGroupRequestDesc', rows: 3, maxLength: DESC_MAX, placeholder: 'על מה הקבוצה ולמי היא מיועדת? (לא חובה)' });
+    const desc = el('textarea', { id: 'sosGroupRequestDesc', rows: 2, maxLength: DESC_MAX, placeholder: 'על מה הקבוצה ולמי היא מיועדת? (לא חובה)' });
     const go = el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestSend', textContent: 'שליחת בקשה' });
     go.addEventListener('click', async () => {
       go.disabled = true;
-      msg.textContent = 'שולח…';
+      say('שולח…', true);
       const res = await submit(name.value, desc.value).catch(() => ({ ok: false }));
       if (res.ok) {
-        msg.textContent = '';
-        body.replaceChildren('הבקשה נשלחה למנהל SOS. חזרו לכאן אחרי האישור כדי להקים את הקבוצה.');
-        return;
+        say('');
+        return showWaiting(clean(name.value, 40));
       }
-      msg.textContent = ERRORS[res.code] || 'השליחה נכשלה. נסו שוב.';
+      say(ERRORS[res.code] || 'השליחה נכשלה. נסו שוב.');
       go.disabled = false;
     });
     body.replaceChildren(
-      el('p', { textContent: row ? 'הבקשה הקודמת ("' + row.name + '") לא אושרה. אפשר לשלוח בקשה חדשה.' : 'קבוצה משלך עם שם, לוגו וכתובת משלה. שולחים בקשה למנהל SOS, ואחרי האישור ההקמה אוטומטית.' }),
-      name, desc, go
+      el('p', { textContent: row ? 'הבקשה הקודמת ("' + row.name + '") לא אושרה. אפשר לשלוח בקשה חדשה.' : 'קבוצה עם שם, לוגו וכתובת משלך.' }),
+      name, desc, go, stages(0)
     );
   }
 
@@ -229,9 +335,19 @@
     }
     item.hidden = !(isSos010() && me());
     item.style.display = item.hidden ? 'none' : '';
+    const mark = !isMainAdmin() && latest && latest.from === me() ? { PENDING: 'ממתינה', APPROVED: 'אושרה' }[latest.status] || '' : '';
+    let chip = item.querySelector('.sos-group-state');
+    if (!mark) return chip && chip.remove();
+    if (!chip) {
+      chip = el('span', { className: 'sos-group-state' });
+      chip.style.cssText = 'margin-inline-start:auto;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:700;color:#fff';
+      item.append(chip);
+    }
+    chip.textContent = mark;
+    chip.style.background = latest.status === 'APPROVED' ? '#2d88ff' : 'rgba(255,255,255,.18)';
   }
 
-  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, load, submit, decide, openDialog, openPage, reportOpened });
+  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, available: isSos010, load, submit, decide, openDialog, openPage, reportOpened });
 
   function boot() {
     syncMenu();

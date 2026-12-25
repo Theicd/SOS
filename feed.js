@@ -1628,6 +1628,8 @@
           actorPubkey: notification.actorPubkey,
           createdAt: notification.createdAt,
           content: notification.content,
+          title: notification.title,
+          action: notification.action,
           read: notification.read,
           actorProfile: notification.actorProfile
             ? {
@@ -1727,7 +1729,9 @@
           return;
         }
         const typeValue =
-          item.type === 'comment'
+          item.type === 'system' || item.type === 'share'
+            ? item.type
+            : item.type === 'comment'
             ? 'comment'
             : item.type === 'dating-like'
             ? 'dating-like'
@@ -1741,6 +1745,8 @@
           actorPubkey: typeof item.actorPubkey === 'string' ? item.actorPubkey : '',
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
           content: typeof item.content === 'string' ? item.content : '',
+          title: typeof item.title === 'string' ? item.title : '',
+          action: typeof item.action === 'string' ? item.action : '',
           read: Boolean(item.read),
           actorProfile: item.actorProfile || null,
         };
@@ -1778,6 +1784,8 @@
         actorPubkey: notification.actorPubkey,
         createdAt: notification.createdAt,
         content: notification.content,
+        title: notification.title,
+        action: notification.action,
         read: notification.read,
         actorProfile: notification.actorProfile
           ? {
@@ -1910,8 +1918,46 @@
     }
   }
 
+  // Drawn here and not from the icon font, so a notice is never an empty circle.
+  const SYSTEM_ICONS = {
+    approved: 'M5 13l4 4L19 7',
+    group: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.8M15.5 4.2a3 3 0 0 1 0 5.6',
+    declined: 'M12 8v5M12 16.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+  };
+
+  /** A notice from the group itself (an approval, for example), not from another user. */
+  function systemNoticeIcon(notification) {
+    const kind = String(notification.action || '').split(':')[0];
+    return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SYSTEM_ICONS[kind] || SYSTEM_ICONS.declined}"></path></svg>`;
+  }
+
+  function addSystemNotice(record) {
+    if (!record || !record.id || !record.title) return false;
+    return registerNotificationRecord({
+      id: record.id, type: 'system', title: String(record.title), content: String(record.content || ''), action: String(record.action || ''),
+      postId: '', actorPubkey: '', createdAt: record.createdAt || Math.floor(Date.now() / 1000), read: false, actorProfile: null,
+    });
+  }
+
+  function runSystemNotice(notification) {
+    if (!notification || notification.type !== 'system') return false;
+    if (App.MemberNotices) App.MemberNotices.run(notification.action);
+    return true;
+  }
+
   function buildNotificationHtml(notification) {
     // חלק התרעות (feed.js) – בונה HTML לשורה אחת ברשימת ההתרעות
+    if (notification.type === 'system') {
+      return `
+      <li class="notifications-item${notification.read ? '' : ' notifications-item--unread'}" data-post-id="" data-notification-id="${App.escapeHtml(notification.id)}">
+        <div class="notifications-item__avatar" style="display:grid;place-items:center">${systemNoticeIcon(notification)}</div>
+        <div class="notifications-item__content">
+          <span class="notifications-item__actor">${App.escapeHtml(notification.title || '')}</span>
+          <span class="notifications-item__action">${App.escapeHtml(notification.content || '')}</span>
+          ${notification.createdAt ? `<time class="notifications-item__time">${formatTimestamp(notification.createdAt)}</time>` : ''}
+        </div>
+      </li>`;
+    }
     const profile = notification.actorProfile || {};
     const actorNameRaw = profile.name || notification.actorPubkey?.slice?.(0, 8) || 'משתמש';
     const actorName = App.escapeHtml(actorNameRaw);
@@ -1979,7 +2025,7 @@
 
   function ensureNotificationProfile(notification) {
     // חלק התרעות (feed.js) – מושך פרטי פרופיל לשורת התרעה אם טרם הושלמו
-    if (!notification) {
+    if (!notification || notification.type === 'system') {
       return;
     }
     const needsRefresh =
@@ -2050,6 +2096,11 @@
             refreshNotificationIndicators();
             saveNotificationsToStorage();
             renderNotificationList();
+          }
+          if (record && record.type === 'system') {
+            document.getElementById('notificationsPanel')?.setAttribute('hidden', '');
+            document.getElementById('notificationsToggle')?.classList.remove('is-active');
+            runSystemNotice(record);
           }
         }
       });
@@ -2439,6 +2490,9 @@
     App.markNotificationRead = markNotificationRead;
   }
   App.setupNotificationUI = setupNotificationUI;
+  App.addSystemNotice = addSystemNotice;
+  App.runSystemNotice = runSystemNotice;
+  App.systemNoticeIcon = systemNoticeIcon;
   App.restoreNotificationsFromStorage = restoreNotificationsFromStorage;
 
   function removePostElement(eventId) {

@@ -13,6 +13,8 @@
   const GRANT_KEY = 'sos_group_grant_v1';
   const OPENED_KEY = 'sos_group_opened_v1';
   const FLOW_KEY = 'sos_group_flow_v1';
+  const RESUME_KEY = 'sos_group_resume_v1';
+  const RESUME_DAYS = 7;
   const API = 'https://api.github.com';
   const REQUEST_BUILD_MS = 45000;
   const SOURCE = HOSTING.sourceOwner + '/' + HOSTING.sourceRepo;
@@ -32,10 +34,28 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const cleanName = (v) => String(v || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 40);
   const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
-  const say = (text) => { $('status').textContent = text || ''; };
-  const show = (id) => {
-    ['stepBlocked', 'stepName', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
+  const say = (text, busy) => {
+    $('status').textContent = text || '';
+    $('status').className = busy ? 'busy' : '';
   };
+  /** Which of the five opening stages each screen belongs to. */
+  const STAGE = { stepResume: 2, stepName: 1, stepKey: 3, stepRun: 4, stepDone: 5 };
+  const show = (id) => {
+    ['stepBlocked', 'stepResume', 'stepName', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
+    $('journey').hidden = !(id in STAGE);
+    if (id in STAGE) stage(STAGE[id]);
+    if (id !== 'stepName' && id !== 'stepUpdateStart' && id !== 'stepResume') $('inApp').hidden = true;
+    document.body.classList.toggle('update', id.indexOf('stepUpdat') === 0);
+    document.body.classList.toggle('busy', id === 'stepUpdating');
+    window.scrollTo(0, 0);
+  };
+  function stage(at) {
+    Array.from($('journey').children).forEach((li, i) => {
+      li.className = i < at ? 'done' : i === at ? 'now' : '';
+      if (i === at) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
+  }
   const store = {
     get(area, key) { try { return JSON.parse(window[area].getItem(key) || 'null'); } catch (_e) { return null; } },
     set(area, key, value) { try { window[area].setItem(key, JSON.stringify(value)); return true; } catch (_e) { return false; } },
@@ -43,6 +63,93 @@
   };
 
   class Stop extends Error {}
+
+  /** Keeps a phone screen on while the work runs; without it the page may be frozen in the middle. */
+  let lock = null;
+  let working = false;
+  async function keepAwake(on) {
+    working = on;
+    try {
+      if (on && navigator.wakeLock && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen');
+      else if (!on && lock) { await lock.release(); lock = null; }
+    } catch (_e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (working && document.visibilityState === 'visible') keepAwake(true); });
+
+  /** Moves a progress bar. `[from, to]` is the part of the current step; a long step creeps towards its end. */
+  function meter(prefix) {
+    let timer = null;
+    let shown = 0;
+    const draw = (v) => {
+      shown = Math.max(shown, v);
+      const p = Math.round(shown);
+      $(prefix + 'Meter').firstElementChild.style.width = p + '%';
+      $(prefix + 'Meter').setAttribute('aria-valuenow', String(p));
+      $(prefix + 'Pct').textContent = p + '%';
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    return {
+      step(from, to, text, seconds) {
+        stop();
+        $(prefix + 'Label').textContent = text;
+        draw(from);
+        const started = Date.now();
+        timer = setInterval(() => draw(from + (to - from) * (1 - Math.exp(-(Date.now() - started) / 1000 / seconds))), 1000);
+      },
+      done() { stop(); draw(100); },
+      stop(text) { stop(); $(prefix + 'Label').textContent = text || ''; },
+      reset() { stop(); shown = 0; draw(0); },
+    };
+  }
+  const runMeter = meter('run');
+  const upMeter = meter('up');
+
+  // ---------------------------------------------------------------- טלפון
+
+  /** Google refuses sign-in inside other apps (their built-in browser), and GitHub offers "Continue with Google". */
+  function insideApp() {
+    const ua = navigator.userAgent;
+    if (window.AndroidBridge || window.SosNativeShell || /; wv\)|FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|musical_ly|TikTok|Twitter/i.test(ua)) return true;
+    return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua) && navigator.standalone !== true;
+  }
+
+  /** The same stage in another browser: the approval travels in the address. */
+  function linkHere() {
+    const url = new URL(location.origin + location.pathname);
+    const grant = store.get('localStorage', GRANT_KEY);
+    const target = new URLSearchParams(location.search).get('update');
+    if (target) url.searchParams.set('update', target);
+    else if (grant && grant.root) url.searchParams.set('go', 'root');
+    else if (grant && grant.requestId) {
+      url.searchParams.set('go', grant.requestId);
+      url.searchParams.set('name', cleanName($('groupName').value) || grant.name || '');
+    }
+    return url;
+  }
+
+  function offerBrowser() {
+    if (testServer || !insideApp()) return;
+    $('inApp').hidden = false;
+    if (/Android/i.test(navigator.userAgent)) {
+      const u = linkHere();
+      $('openChrome').href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=com.android.chrome;end';
+      $('openChrome').hidden = false;
+      $('copyLink').className = '';
+    }
+  }
+  $('copyLink').addEventListener('click', () => {
+    $('browserLink').value = linkHere().href;
+    $('browserLink').hidden = false;
+    copy(linkHere().href, $('browserLink'), 'הקישור הועתק. הדבק אותו ב-Chrome או ב-Safari');
+  });
+
+  /** Arrived from linkHere(). */
+  function takeGrant(params) {
+    const go = params.get('go');
+    if (go === 'root') store.set('localStorage', GRANT_KEY, { root: true });
+    else if (/^[0-9a-f]{32}$/.test(go || '')) store.set('localStorage', GRANT_KEY, { requestId: go, name: cleanName(params.get('name')) });
+    history.replaceState(null, '', location.pathname);
+  }
 
   // ---------------------------------------------------------------- שלב 1: שם ולוגו
 
@@ -94,7 +201,8 @@
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     const challenge = btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const flow = Object.assign({ state: hex(16), verifier, at: Date.now() }, extra);
-    if (!store.set('sessionStorage', FLOW_KEY, flow)) {
+    // localStorage: on a phone the way back from GitHub can open in another tab
+    if (!store.set('localStorage', FLOW_KEY, flow)) {
       say('הדפדפן חוסם שמירה זמנית. פתח את הדף בחלון רגיל (לא פרטי) ונסה שוב');
       return false;
     }
@@ -115,7 +223,7 @@
   // ---------------------------------------------------------------- GitHub
 
   async function gh(method, path, body, okStatuses) {
-    const res = await fetch(API + path, {
+    const send = () => fetch(API + path, {
       method,
       cache: 'no-store',
       headers: Object.assign(
@@ -124,6 +232,12 @@
       ),
       body: body ? JSON.stringify(body) : undefined,
     }).catch(() => null);
+    let res = await send();
+    // A phone drops the network when the screen turns off; reading again is harmless.
+    for (let i = 0; !res && method === 'GET' && i < 6; i += 1) {
+      await sleep(POLL_MS);
+      res = await send();
+    }
     if (!res) throw new Stop('אין חיבור ל-GitHub. בדוק את האינטרנט ונסה שוב');
     const data = await res.json().catch(() => null);
     if (res.ok || (okStatuses && okStatuses.indexOf(res.status) !== -1)) return { status: res.status, data };
@@ -201,10 +315,16 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  async function copy(text, field) {
+  if (typeof navigator.share === 'function') {
+    $('shareKey').hidden = false;
+    $('shareKey').addEventListener('click', () => {
+      navigator.share({ title: 'מפתח המנהל', text: 'מפתח המנהל של הקבוצה ' + config.name + ' (סודי):\n' + secretText }).catch(() => {});
+    });
+  }
+  async function copy(text, field, done) {
     try {
       await navigator.clipboard.writeText(text);
-      say('הועתק');
+      say(done || 'הועתק', true);
     } catch (_e) {
       if (field) field.select();
       say('ההעתקה נחסמה. סמן את הטקסט והעתק ידנית');
@@ -280,7 +400,7 @@
   }
 
   function finish(url, ready) {
-    $('doneTitle').textContent = ready ? 'הקבוצה מוכנה 🎉' : 'הקבוצה הוקמה, והאתר יעלה בדקות הקרובות';
+    $('doneTitle').textContent = ready ? 'הקבוצה מוכנה' : 'הקבוצה הוקמה, והאתר יעלה בדקות הקרובות';
     $('siteUrl').textContent = url;
     $('siteUrl').href = url;
     $('siteOpen').href = url;
@@ -292,25 +412,35 @@
     show('stepRun');
     $('retry').hidden = true;
     say('');
+    runMeter.reset();
+    keepAwake(true);
+    // Without the key: enough to finish the same group if the page is closed in the middle.
+    store.set('localStorage', RESUME_KEY, { config, logo, at: Date.now() });
     ['runCopy', 'runConfig', 'runPages', 'runLive'].forEach((id) => mark(id, ''));
     let now = '';
     try {
-      now = 'runCopy'; mark(now, 'run'); await stepCopy(); mark(now, 'done');
-      now = 'runConfig'; mark(now, 'run'); await stepConfig(); mark(now, 'done');
-      now = 'runPages'; mark(now, 'run'); await stepPages(); mark(now, 'done');
-      now = 'runLive'; mark(now, 'run'); const ready = await stepLive(); mark(now, 'done');
+      now = 'runCopy'; mark(now, 'run'); runMeter.step(2, 35, 'שלב 1 מתוך 4', 20); await stepCopy(); mark(now, 'done');
+      now = 'runConfig'; mark(now, 'run'); runMeter.step(35, 45, 'שלב 2 מתוך 4', 4); await stepConfig(); mark(now, 'done');
+      store.set('localStorage', RESUME_KEY, { config, logo, at: Date.now() });
+      now = 'runPages'; mark(now, 'run'); runMeter.step(45, 50, 'שלב 3 מתוך 4', 3); await stepPages(); mark(now, 'done');
+      now = 'runLive'; mark(now, 'run'); runMeter.step(50, 97, 'שלב 4 מתוך 4', 60); const ready = await stepLive(); mark(now, 'done');
       const url = siteFor(repo);
       const grant = store.get('localStorage', GRANT_KEY) || {};
       store.set('localStorage', OPENED_KEY, {
         requestId: grant.requestId || '', name: config.name, networkTag: config.networkTag, adminPubkey: config.adminPubkey, url, at: Date.now(),
       });
       store.del('localStorage', GRANT_KEY);
+      store.del('localStorage', RESUME_KEY);
       revokeToken();
+      runMeter.done();
       finish(url, ready);
     } catch (e) {
       mark(now, 'fail');
+      runMeter.stop('נעצר');
       $('retry').hidden = false;
       say(e instanceof Stop ? e.message : 'משהו השתבש. לחץ "נסה שוב"');
+    } finally {
+      keepAwake(false);
     }
   }
 
@@ -340,6 +470,42 @@
 
   const UPDATE_TARGET = /^([\w-]{1,39})\/([\w.-]{1,100})$/;
 
+  /** The first letter, when a group has no logo of its own. */
+  function monogram(name) {
+    const letter = (Array.from(name)[0] || '•').toUpperCase().replace(/[&<>]/g, '');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#2d88ff"/><text x="64" y="68" fill="#fff" font-family="Rubik,Assistant,Arial,sans-serif" font-size="70" font-weight="700" text-anchor="middle" dominant-baseline="middle">' + letter + '</text></svg>');
+  }
+
+  /** The update belongs to the group, so its screens carry the group's name and logo, and say what is new. */
+  async function dressUpdate(owner, name) {
+    const file = async (path) => {
+      const res = await fetch(API + '/repos/' + owner + '/' + name + '/contents/' + path, { cache: 'no-store' }).catch(() => null);
+      const data = res && res.ok ? await res.json().catch(() => null) : null;
+      return data && data.content ? String(data.content).replace(/\s/g, '') : '';
+    };
+    const news = fetch('./app-version.json', { cache: 'no-store' }).then((x) => x.json()).catch(() => null).then((v) => {
+      const list = v && Array.isArray(v.whatsNew) ? v.whatsNew.slice(0, 6) : [];
+      const ul = $('updateNews').querySelector('ul');
+      ul.replaceChildren(...list.map((x) => Object.assign(document.createElement('li'), { textContent: String(x).slice(0, 120) })));
+      $('updateNews').hidden = !list.length;
+    });
+    const raw = await file(CONFIG_FILE);
+    if (raw) {
+      const text = new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)));
+      let g = null;
+      try { g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (_e) {}
+      const title = g ? cleanName(g.name) : '';
+      if (title) {
+        $('updateName').textContent = (/^[\u0590-\u05ff]/.test(title) ? '' : '-') + title;
+        $('updatingName').textContent = title;
+        $('brandLogo').src = monogram(title);
+      }
+      const pic = g && g.logo ? await file(LOGO_FILE) : '';
+      if (pic) $('brandLogo').src = 'data:image/png;base64,' + pic;
+    }
+    await news;
+  }
+
   function askUpdate(target) {
     const m = UPDATE_TARGET.exec(target || '');
     $('pageTitle').textContent = 'עדכון גרסה';
@@ -357,17 +523,21 @@
       if (!(await connectGitHub({ update: target }, m[1]))) $('updateStart').disabled = false;
     };
     show('stepUpdateStart');
+    offerBrowser();
+    dressUpdate(m[1], m[2]).catch(() => {});
   }
 
   async function runUpdate() {
     show('stepUpdating');
     $('updateRetry').hidden = true;
     say('');
+    upMeter.reset();
+    keepAwake(true);
     ['upCheck', 'upMerge', 'upLive'].forEach((id) => mark(id, ''));
     const base = '/repos/' + login + '/' + repo;
     let now = '';
     try {
-      now = 'upCheck'; mark(now, 'run');
+      now = 'upCheck'; mark(now, 'run'); upMeter.step(2, 12, 'שלב 1 מתוך 3', 3);
       const info = await gh('GET', base, null, [404]);
       if (info.status === 404 || !isFork(info.data)) throw new Stop('המאגר ' + login + '/' + repo + ' הוא לא עותק של SOS, ולכן אי אפשר לעדכן אותו מכאן');
       if (!/networkTag/.test(await readConfig(repo))) throw new Stop('לא מצאנו קבוצה במאגר ' + login + '/' + repo);
@@ -376,27 +546,32 @@
       const site = page.data && /^https:\/\/[^\s"'<>]+$/.test(page.data.html_url || '') ? page.data.html_url : siteFor(repo);
       mark(now, 'done');
 
-      now = 'upMerge'; mark(now, 'run');
+      now = 'upMerge'; mark(now, 'run'); upMeter.step(12, 30, 'שלב 2 מתוך 3', 5);
       const r = await gh('POST', base + '/merge-upstream', { branch }, [409, 422]);
       if (r.status !== 200) throw new Stop('באתר של הקבוצה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקבוצה ממשיכה לעבוד');
       const none = !!(r.data && r.data.merge_type === 'none');
       mark(now, 'done');
 
-      now = 'upLive'; mark(now, 'run');
+      now = 'upLive'; mark(now, 'run'); upMeter.step(30, 97, 'שלב 3 מתוך 3', 60);
       const live = await waitForBuild(base, (await gh('GET', base + '/git/ref/heads/' + branch)).data.object.sha);
       mark(now, 'done');
       revokeToken();
+      upMeter.done();
       const back = new URL(site);
       back.searchParams.set('updated', String(Date.now()));
       $('updatedBack').href = back.href;
-      $('updatedTitle').textContent = none ? 'הקבוצה כבר בגרסה האחרונה' : live ? 'הקבוצה עודכנה 🎉' : 'העדכון נשמר, והאתר יעלה בדקות הקרובות';
+      $('updatedTitle').textContent = none ? 'הקבוצה כבר בגרסה האחרונה' : live ? 'הקבוצה עודכנה' : 'העדכון נשמר, והאתר יעלה בדקות הקרובות';
       $('updatedText').textContent = live ? 'חוזרים לקבוצה…' : '';
       show('stepUpdated');
       if (live) setTimeout(() => location.assign(back.href), 3000);
     } catch (e) {
       mark(now, 'fail');
+      upMeter.stop('נעצר');
+      document.body.classList.remove('busy');
       $('updateRetry').hidden = !token;
       say(e instanceof Stop ? e.message : 'משהו השתבש. לחץ "נסה שוב"');
+    } finally {
+      keepAwake(false);
     }
   }
 
@@ -418,7 +593,10 @@
     return state === 'built';
   }
 
-  $('update').addEventListener('click', runUpdate);
+  $('update').addEventListener('click', () => {
+    dressUpdate(login, repo).catch(() => {});
+    runUpdate();
+  });
   $('updateRetry').addEventListener('click', runUpdate);
 
   // ---------------------------------------------------------------- כניסה לדף
@@ -429,7 +607,7 @@
     if (!m) return;
     if (!params.get('code')) return say('לא אישרת את החיבור ל-GitHub, ולכן העדכון לא התחיל');
     $('updateStart').disabled = true;
-    say('מתחבר ל-GitHub…');
+    say('מתחבר ל-GitHub…', true);
     try {
       await exchangeCode(params.get('code'), flow.verifier);
       const who = String((await gh('GET', '/user')).data.login || '');
@@ -447,14 +625,15 @@
   }
 
   async function backFromGitHub(params) {
-    const flow = store.get('sessionStorage', FLOW_KEY);
-    store.del('sessionStorage', FLOW_KEY);
+    const flow = store.get('localStorage', FLOW_KEY);
+    store.del('localStorage', FLOW_KEY);
     history.replaceState(null, '', location.pathname);
     if (!flow || !flow.state || params.get('state') !== flow.state || Date.now() - flow.at > 60 * 60000) {
       say('החיבור ל-GitHub לא הושלם. נסה שוב');
       return show('stepName');
     }
     if (flow.update) return backToUpdate(params, flow);
+    if (flow.resume) return backToResume(params, flow);
     $('groupName').value = flow.name;
     $('connect').disabled = false;
     logo = flow.logo || '';
@@ -463,7 +642,10 @@
       say('לא אישרת את החיבור ל-GitHub. בלי האישור אי אפשר להקים את האתר');
       return show('stepName');
     }
-    say('מתחבר ל-GitHub…');
+    show('stepName');
+    stage(2);
+    $('connect').disabled = true;
+    say('מתחבר ל-GitHub…', true);
     try {
       await exchangeCode(params.get('code'), flow.verifier);
       login = String((await gh('GET', '/user')).data.login || '');
@@ -480,8 +662,56 @@
       askKey(flow.name);
     } catch (e) {
       revokeToken();
-      say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
       show('stepName');
+      $('connect').disabled = false;
+      say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
+    }
+  }
+
+  // ---------------------------------------------------------------- המשך הקמה שנעצרה
+
+  function unfinished() {
+    const r = store.get('localStorage', RESUME_KEY);
+    const c = r && r.config;
+    if (!c || !/^[0-9a-f]{64}$/.test(c.adminPubkey) || !/^sos-[a-z0-9-]{4,48}$/.test(c.networkTag) || !cleanName(c.name) || Date.now() - r.at > RESUME_DAYS * 864e5) return null;
+    return r;
+  }
+
+  function askResume(r) {
+    $('resumeName').textContent = cleanName(r.config.name);
+    show('stepResume');
+  }
+
+  $('resume').addEventListener('click', async () => {
+    $('resume').disabled = true;
+    if (!(await connectGitHub({ resume: true }))) $('resume').disabled = false;
+  });
+  $('restart').addEventListener('click', () => {
+    store.del('localStorage', RESUME_KEY);
+    askName();
+  });
+
+  async function backToResume(params, flow) {
+    const r = unfinished();
+    if (!r) return askName();
+    askResume(r);
+    if (!params.get('code')) return say('לא אישרת את החיבור ל-GitHub. בלי האישור אי אפשר להמשיך');
+    $('resume').disabled = true;
+    say('מתחבר ל-GitHub…', true);
+    try {
+      await exchangeCode(params.get('code'), flow.verifier);
+      login = String((await gh('GET', '/user')).data.login || '');
+      if (r.config.repo && r.config.repo.split('/')[0].toLowerCase() !== login.toLowerCase()) {
+        throw new Stop('ההקמה התחילה בחשבון GitHub אחר: ' + r.config.repo.split('/')[0] + '. התחבר אליו ונסה שוב');
+      }
+      config = r.config;
+      logo = r.logo || '';
+      await run();
+    } catch (e) {
+      revokeToken();
+      say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
+    } finally {
+      $('resume').disabled = false;
     }
   }
 
@@ -489,6 +719,7 @@
     const params = new URLSearchParams(location.search);
     if (testServer) {
       $('githubIntro').hidden = true;
+      $('connect').textContent = 'המשך';
       return show('stepName');
     }
     if (!HOSTING.githubClientId || !/^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(HOSTING.connectUrl || '')) {
@@ -497,13 +728,26 @@
     }
     if (params.has('state')) return backFromGitHub(params);
     if (params.has('update')) return askUpdate(params.get('update'));
+    if (params.has('go')) takeGrant(params);
+    const open = unfinished();
+    if (open) {
+      askResume(open);
+      return offerBrowser();
+    }
     if (!store.get('localStorage', GRANT_KEY)) {
       $('blockedText').textContent = 'קודם שולחים בקשה: היכנס ל-SOS, לחץ על תמונת הפרופיל ובחר "פתיחת קבוצה משלך". אחרי שמנהל SOS יאשר, תוכל להמשיך לכאן.';
       return show('stepBlocked');
     }
-    $('connect').textContent = 'המשך עם GitHub';
-    const grant = store.get('localStorage', GRANT_KEY);
+    askName();
+    offerBrowser();
+  }
+
+  function askName() {
+    const grant = store.get('localStorage', GRANT_KEY) || {};
+    $('connect').textContent = 'המשך ל-GitHub';
+    $('pageSub').textContent = grant.requestId ? 'הבקשה אושרה. נשארו כמה שלבים קצרים.' : '';
     if (grant.name) { $('groupName').value = cleanName(grant.name); $('connect').disabled = false; }
+    say('');
     show('stepName');
   }
 

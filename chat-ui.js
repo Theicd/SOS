@@ -4761,7 +4761,18 @@
     if (notification.id && typeof App.markNotificationRead === 'function') {
       App.markNotificationRead(notification.id);
     }
+    if (notification.type === 'system') {
+      App.closeNotificationsPanel();
+      if (typeof App.runSystemNotice === 'function') App.runSystemNotice(notification);
+    }
   }
+
+  const NOTIFICATION_TEXT = {
+    comment: 'הגיב לפוסט שלך',
+    'dating-like': 'הראה עניין בך בדף ההכרויות',
+    follow: 'התחיל/ה לעקוב אחריך',
+    share: 'שיתף את הפוסט שלך',
+  };
 
   function createNotificationElement(notification) {
     const item = doc.createElement('li');
@@ -4775,15 +4786,16 @@
     if (notification?.postId) {
       item.dataset.postId = notification.postId;
     }
+    const system = notification?.type === 'system';
     const profile = notification?.actorProfile || {};
-    const actorNameRaw = profile.name || notification?.actorPubkey?.slice?.(0, 8) || 'משתמש';
+    const actorNameRaw = system ? notification.title : profile.name || notification?.actorPubkey?.slice?.(0, 8) || 'משתמש';
     const actorName = App.escapeHtml ? App.escapeHtml(actorNameRaw) : actorNameRaw;
     const initialsValue = profile.initials || (typeof App.getInitials === 'function' ? App.getInitials(actorNameRaw) : 'מש');
     const initials = App.escapeHtml ? App.escapeHtml(initialsValue) : initialsValue;
-    const avatarHtml = profile.picture
+    const avatarHtml = system && typeof App.systemNoticeIcon === 'function' ? App.systemNoticeIcon(notification) : profile.picture
       ? `<img src="${App.escapeHtml(String(profile.picture))}" alt="${actorName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement && (this.parentElement.innerHTML='<span>${initials}</span>');">`
       : `<span>${initials}</span>`;
-    const actionText = notification?.type === 'comment' ? 'הגיב לפוסט שלך' : 'אהב את הפוסט שלך';
+    const actionText = system ? notification.content || '' : NOTIFICATION_TEXT[notification?.type] || 'אהב את הפוסט שלך';
     const safeAction = App.escapeHtml ? App.escapeHtml(actionText) : actionText;
     const snippetSource = notification?.type === 'comment' && notification?.content ? notification.content : '';
     const safeSnippet = snippetSource && App.escapeHtml ? App.escapeHtml(snippetSource) : snippetSource;

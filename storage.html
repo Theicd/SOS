@@ -363,7 +363,7 @@
     <!-- חלק פיד (storage.html) – מודול ניהול התראות ופוסטים, נדרש לתצוגת התראות בחלונית | HYPER CORE TECH -->
     <script src="./admin-2fa-protocol.js?g=1" defer></script>
     <script src="./approval-gate.js?v=3" defer></script>
-    <script src="./feed.js?g=1&t=4" defer></script>
+    <script src="./feed.js?v=20261225b1" defer></script>
 <!-- חלק צ'אט (storage.html) – טעינת מודולי הצ'אט כמו בפיד כדי שכפתורי ההתראות/הודעות יעבדו זהה | HYPER CORE TECH -->
     <script src="./chat-state.js?v=20261225a1" defer></script>
     <script src="./chat-e2ee.js?v=20260929cb1" defer></script>
@@ -384,7 +384,7 @@
     <script src="./chat-voice-call-ui.js?x=1" defer></script>
     <script src="./chat-video-call.js?v=20261224c1" defer></script>
     <script src="./chat-video-call-ui.js?x=1" defer></script>
-    <script src="./chat-ui.js?v=20261225a1" defer></script>
+    <script src="./chat-ui.js?v=20261225b1" defer></script>
     <!-- לבסוף כמו בפיד: אתחול האפליקציה לאחר שכל המודולים קיימים -->
     <script src="./app.js?pkg=889&k=1" defer></script>
     <script src="./sos-crypto-signer.js?pkg=889" defer></script>
@@ -508,6 +508,10 @@
           }
           notifEmpty.setAttribute('hidden','');
           var html = items.map(function(n){
+            if (n?.type === 'system' && window.NostrApp?.escapeHtml){
+              var esc = NostrApp.escapeHtml;
+              return '<li class="notifications-item'+(n.read ? '' : ' notifications-item--unread')+'" data-notification-id="'+esc(n.id)+'" data-system="1"><div class="notifications-item__avatar"><span>✓</span></div><div class="notifications-item__content"><span class="notifications-item__actor">'+esc(n.title||'')+'</span><span class="notifications-item__action">'+esc(n.content||'')+'</span></div></li>';
+            }
             var name = (n?.actorProfile?.name) || (n?.actorPubkey?.slice?.(0,8)) || 'משתמש';
             var initials = (n?.actorProfile?.initials) || (window.NostrApp?.getInitials ? NostrApp.getInitials(name) : 'מש');
             var avatarHtml = n?.actorProfile?.picture
@@ -525,6 +529,7 @@
           // קישור לחיצות על פריטים
           Array.from(notifList.querySelectorAll('li')).forEach(function(li){
             li.addEventListener('click', function(){
+              if (li.getAttribute('data-system')){ window.location.href = './videos.html'; return; }
               var postId = li.getAttribute('data-post-id');
               var notifId = li.getAttribute('data-notification-id');
               if (postId){
