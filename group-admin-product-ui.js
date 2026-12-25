@@ -29,7 +29,7 @@
   const PRIMARY_CAPS = Object.freeze(['MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST']);
   const CAP_HELP = Object.freeze({
     MODERATE_CONTENT: 'מאפשר להסיר פוסטים ותגובות של משתמשים אחרים.',
-    MANAGE_MEMBERS: 'מאפשר לאשר משתמשים חדשים ולהסיר משתמשים מהקבוצה. לא מאפשר לשנות הרשאות.',
+    MANAGE_MEMBERS: 'מאפשר לאשר משתמשים ולבטל אישור. לא מאפשר לשנות הרשאות.',
     MANAGE_BLOCKLIST: 'מאפשר לחסום ולשחרר חסימה של משתמשים בקבוצה.',
     MANAGE_ADMINS: 'מינוי והסרה של מנהלים.',
     MANAGE_PERMISSIONS: 'שינוי הרשאות של משתמשים.',
@@ -44,11 +44,11 @@
   const LABELS = Object.freeze({
     ADD_ADMIN: 'הוספת מנהל',
     REMOVE_ADMIN: 'הסרת מנהל',
-    REMOVE_MEMBER: 'הסרת משתמש',
+    REMOVE_MEMBER: 'ביטול האישור',
     SAVE_PERMISSIONS: 'שמירת הרשאות',
     SAVE_DETAILS: 'שמירת פרטים',
-    CONFIRM: 'אישור',
-    CANCEL: 'ביטול',
+    CONFIRM: 'כן',
+    CANCEL: 'לא',
   });
 
   const STATUS_LABELS = Object.freeze({
@@ -98,11 +98,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  function shortPk(pk) {
-    const s = String(pk || '');
-    return s ? s.slice(0, 8) + '…' + s.slice(-4) : '—';
   }
 
   function safeLogoSrc(ref) {
@@ -256,7 +251,7 @@
     if (document.querySelector('link[href*="group-admin.css"]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = './styles/group-admin.css?v=1';
+    link.href = './styles/group-admin.css?v=2';
     document.head.appendChild(link);
   }
 
@@ -312,7 +307,7 @@
     NOTHING_TO_RECONCILE: 'אין משתמשים שמחכים לאישור',
     RECONCILE_PARTIAL: 'חלק מהמשתמשים אושרו. נסו שוב כדי להשלים',
     NOT_KNOWN_SOS_ACCOUNT: 'המשתמש לא נרשם לקבוצה',
-    TARGET_REMOVED: 'המשתמש הוסר מהקבוצה',
+    TARGET_REMOVED: 'האישור של המשתמש בוטל',
     MEMBERSHIP_PENDING_READBACK: 'האישור נשלח. נסו לשמור את ההרשאות שוב בעוד רגע.',
     RELAY_QUERY_FAILED: 'אין חיבור לשרתי הרשת. נסו שוב בעוד רגע.',
     NO_MEMBER_OPS: 'ניהול המשתמשים לא נטען. רעננו את הדף.',
@@ -501,7 +496,7 @@
     ROOT: 'בעלים של הקבוצה',
     ACTIVE: 'מאושר',
     LEGACY: 'ממתין לאישור',
-    REMOVED: 'הוסר',
+    REMOVED: 'האישור בוטל',
     BLOCKED: 'חסום',
     CONFLICT: 'בבדיקה',
   });
@@ -510,7 +505,7 @@
     { id: 'LEGACY', label: 'ממתינים לאישור' },
     { id: 'ACTIVE', label: 'מאושרים' },
     { id: 'BLOCKED', label: 'חסומים' },
-    { id: 'REMOVED', label: 'הוסרו' },
+    { id: 'REMOVED', label: 'אישור בוטל' },
     { id: 'ALL', label: 'הכול' },
   ]);
   const DIR_MAX_ROWS = 300;
@@ -531,7 +526,7 @@
     SET_GROUP_METADATA: 'עריכת פרטי הקבוצה',
     BLOCKLIST_CHANGED: 'שינוי רשימת חסימה',
     MEMBER_ACTIVE: 'משתמש אושר',
-    MEMBER_REMOVED: 'משתמש הוסר',
+    MEMBER_REMOVED: 'אישור בוטל',
     MEMBER_BLOCKED: 'משתמש נחסם',
     MEMBER_UNBLOCKED: 'חסימה הוסרה',
     CONTENT_REMOVED: 'הסרת תוכן של משתמש אחר',
@@ -599,7 +594,8 @@
   }
 
   function displayName(pk, prof) {
-    if (prof && prof.name) return prof.name;
+    // "משתמש 5cc47531" is an automatic name made of the key, not a name someone chose.
+    if (prof && prof.name && prof.name !== 'משתמש ' + String(pk).slice(0, 8)) return prof.name;
     return pk && pk === configuredRoot() ? 'המנהל הראשי' : 'משתמש ללא שם';
   }
 
@@ -689,11 +685,10 @@
       ' data-act="select-member" data-pk="' + escapeHtml(u.pubkey) + '" role="button" tabindex="0">' +
       avatarHtml(u.pubkey, u.profile) +
       '<div class="gap-user-main"><div class="gap-user-name" data-name-pk="' + escapeHtml(u.pubkey) + '">' +
-      escapeHtml(displayName(u.pubkey, u.profile)) + '</div>' +
-      '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div></div>' +
+      escapeHtml(displayName(u.pubkey, u.profile)) + '</div></div>' +
       chip +
       (o.extra || '') +
-      '<button type="button" class="gap-btn" tabindex="-1">ניהול</button></div>'
+      '<button type="button" class="gap-btn sm" tabindex="-1">ניהול</button></div>'
     );
   }
 
@@ -790,7 +785,7 @@
   function formatActivity(ts) {
     if (!ts) return '';
     try {
-      return 'פעילות אחרונה: ' + new Date(ts * 1000).toLocaleDateString('he-IL');
+      return 'פעיל ב-' + new Date(ts * 1000).toLocaleDateString('he-IL');
     } catch (_e) {
       return '';
     }
@@ -798,8 +793,14 @@
 
   function dirRowHtml(u) {
     ensureProfile(u.pubkey);
-    const badge = '<span class="gap-chip' + (u.isRoot ? ' root' : '') + '" data-status="' + escapeHtml(u.status) + '">' + escapeHtml(u.statusLabel) + '</span>';
-    const roleChip = u.member && !u.isRoot && u.role !== 'MEMBER' ? '<span class="gap-chip">' + escapeHtml(u.roleLabel) + '</span>' : '';
+    const canApprove = !u.isRoot && u.pubkey !== actor() && sections().removeMembers;
+    const rowBtn = (act, label, cls) => '<button type="button" class="gap-btn sm' + cls + '" data-act="' + act + '" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + label + '</button>';
+    const approval = !canApprove ? ''
+      : u.status === 'LEGACY' ? rowBtn('confirm-member', 'אישור', ' primary')
+      : u.status === 'REMOVED' ? rowBtn('add-member', 'אישור', ' primary')
+      : u.status === 'ACTIVE' ? rowBtn('remove-member', 'ביטול אישור', ' quiet')
+      : '';
+    const roleText = u.member && !u.isRoot && u.role !== 'MEMBER' ? ' · ' + escapeHtml(u.roleLabel) : '';
     const act = formatActivity(u.lastActiveAt);
     return (
       '<div class="gap-item gap-user' + (u.pubkey === selectedMember ? ' sel' : '') + '"' +
@@ -809,13 +810,10 @@
       avatarHtml(u.pubkey, u.profile) +
       '<div class="gap-user-main"><div class="gap-user-name" data-name-pk="' + escapeHtml(u.pubkey) + '">' +
       escapeHtml(displayName(u.pubkey, u.profile)) + '</div>' +
-      '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div>' +
-      (act ? '<div class="gap-sub gap-dir-activity">' + escapeHtml(act) + '</div>' : '') +
-      '</div>' + badge + roleChip +
-      (u.status === 'LEGACY' && sections().removeMembers
-        ? '<button type="button" class="gap-btn primary" data-act="confirm-member" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">אישור</button>'
-        : '') +
-      '<button type="button" class="gap-btn" tabindex="-1">ניהול</button></div>'
+      '<div class="gap-meta"><span class="gap-state" data-status="' + escapeHtml(u.status) + '">' + escapeHtml(u.statusLabel) + roleText + '</span>' +
+      (act ? '<span class="gap-dir-activity">' + escapeHtml(act) + '</span>' : '') + '</div>' +
+      '</div>' + approval +
+      '<button type="button" class="gap-btn sm" tabindex="-1">ניהול</button></div>'
     );
   }
 
@@ -868,7 +866,7 @@
     if (bulk) {
       bulk.innerHTML =
         pendingShown.length > 1 && sections().removeMembers
-          ? '<button type="button" class="gap-btn" data-act="confirm-all" data-mutation="1">אישור כולם (' + pendingShown.length + ')</button>'
+          ? '<button type="button" class="gap-btn sm" data-act="confirm-all" data-mutation="1">אישור כולם (' + pendingShown.length + ')</button>'
           : '';
       bulk.dataset.pks = pendingShown.join(',');
     }
@@ -947,7 +945,7 @@
   function addMemberButtonHtml(u) {
     return (
       '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapAddMember" data-act="add-member" data-pk="' +
-      escapeHtml(u.pubkey) + '" data-mutation="1">אישור מחדש</button></div>'
+      escapeHtml(u.pubkey) + '" data-mutation="1">אישור המשתמש</button></div>'
     );
   }
 
@@ -1003,7 +1001,7 @@
       '<div class="gap-sub">סיבה: ' + escapeHtml(reasons || '—') + '</div>' +
       (r.notes.length ? '<div class="gap-sub">פרטים: ' + escapeHtml(r.notes.join(' | ')) + '</div>' : '') +
       '<div class="gap-sub">משתמש מדווח: <button type="button" class="gap-link" data-act="select-member" data-pk="' + escapeHtml(pk) + '" data-name-pk="' + escapeHtml(pk) + '">' +
-      escapeHtml(displayName(pk, prof)) + '</button> <span class="gap-mono">' + escapeHtml(shortPk(pk)) + '</span></div>' +
+      escapeHtml(displayName(pk, prof)) + '</button></div>' +
       '<div class="gap-report-summary">' +
       (summary.media
         ? '<span class="gap-report-media">' + escapeHtml(summary.label) + '</span>'
@@ -1031,7 +1029,7 @@
     const snap = R.snapshot();
     const head =
       '<div class="gap-listhead"><span class="gap-sub">דיווחים פתוחים: <b id="sosGapReportUnresolved">' + (snap.ok ? snap.unresolved : '—') + '</b></span>' +
-      '<button type="button" class="gap-btn" data-act="reports-refresh">רענון</button></div>';
+      '<button type="button" class="gap-btn sm" data-act="reports-refresh">רענון</button></div>';
     const rows = snap.ok ? snap.rows : [];
     body.innerHTML =
       head +
@@ -1367,7 +1365,7 @@
     const btn = (act, label, cls) =>
       '<button type="button" class="gap-btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-pk="' + pk + '"' + (cls === 'danger' || act === 'unblock-user' ? ' data-mutation="1"' : '') + '>' + label + '</button>';
     const btns = [];
-    if (s.removeMembers && (u.canonStatus === 'ACTIVE' || u.canonStatus === 'BLOCKED')) btns.push(btn('remove-member', 'הסר משתמש', 'danger'));
+    if (s.removeMembers && (u.canonStatus === 'ACTIVE' || u.canonStatus === 'BLOCKED')) btns.push(btn('remove-member', 'ביטול האישור', 'danger'));
     if (s.blockMembers && (blockState === 'NONE' || (blockState === 'LISTED' && u.status === 'ACTIVE'))) btns.push(btn('block-user', 'חסום משתמש', 'danger'));
     if (s.blockMembers && blockState !== 'NONE') btns.push(btn('unblock-user', 'הסר חסימה', ''));
     if (s.moderation || s.reports) btns.push(btn('user-content', 'תוכן המשתמש', ''));
@@ -1403,7 +1401,6 @@
     let body =
       '<div class="gap-who">' + avatarHtml(u.pubkey, u.profile, true) +
       '<div class="gap-user-main"><div class="gap-user-name" data-name-pk="' + escapeHtml(u.pubkey) + '">' + escapeHtml(displayName(u.pubkey, u.profile)) + '</div>' +
-      '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div>' +
       '<div class="gap-sub">' +
       (u.isRoot ? '<span class="gap-chip root">' + escapeHtml(u.roleLabel) + '</span>' : '<span class="gap-chip" data-status="' + escapeHtml(u.status) + '">' + escapeHtml(u.statusLabel) + '</span>' + (u.member && u.role !== 'MEMBER' ? ' <span class="gap-chip">' + escapeHtml(u.roleLabel) + '</span>' : '')) + '</div></div></div>';
     let foot = '';
@@ -1418,7 +1415,7 @@
         '<p class="gap-note" id="sosGapUserStateNote">' +
         (u.status === 'BLOCKED'
           ? 'המשתמש חסום. הוא לא יכול לפרסם, להגיב או לנהל, והתוכן שלו מוסתר ב-SOS.'
-          : 'המשתמש הוסר מהקבוצה ולא יכול לפרסם או להגיב.') +
+          : 'האישור בוטל. המשתמש לא יכול לפרסם פוסטים או להגיב.') +
         '</p>';
       if (u.status === 'REMOVED' && s.removeMembers) foot = addMemberButtonHtml(u);
     } else if (isV2() && u.status === 'UNKNOWN' && f.defaultMembershipApplies()) {
@@ -1513,7 +1510,7 @@
   }
 
   function groupRequestActions(r) {
-    const btn = (act, label, cls) => '<button type="button" class="gap-btn' + cls + '" data-act="' + act + '" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">' + label + '</button>';
+    const btn = (act, label, cls) => '<button type="button" class="gap-btn sm' + cls + '" data-act="' + act + '" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">' + label + '</button>';
     if (r.status === 'APPROVED') return btn('group-reject', 'ביטול האישור', '');
     if (r.status !== 'PENDING') return '';
     const taken = REQ().nameTaken(r.name, r.requestId);
@@ -1523,8 +1520,8 @@
   function renderGroups(body) {
     const rows = (groupRequests || []).slice().sort((a, b) => (b.status === 'PENDING' ? 1 : 0) - (a.status === 'PENDING' ? 1 : 0) || b.createdAt - a.createdAt);
     body.innerHTML =
-      '<div class="gap-listhead"><button type="button" class="gap-btn" data-act="groups-refresh">רענון</button>' +
-      '<button type="button" class="gap-btn primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קבוצה חדשה</button></div>' +
+      '<div class="gap-listhead"><button type="button" class="gap-btn sm" data-act="groups-refresh">רענון</button>' +
+      '<button type="button" class="gap-btn sm primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קבוצה חדשה</button></div>' +
       '<div class="gap-list" id="sosGapGroupRequests">' +
       (groupRequests ? rows.map(groupRequestHtml).join('') || '<p class="gap-empty">אין בקשות</p>' : '<p class="gap-empty">טוען…</p>') +
       '</div>';
@@ -1727,7 +1724,9 @@
     }
     if (act === 'remove-logo') return run('הסרת לוגו', () => f.updateMetadata({ logoRef: '' }), 'להסיר את לוגו הקבוצה?');
     if (act === 'remove-member') {
-      const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk), 'להסיר את המשתמש מהקבוצה? כל ההרשאות שלו יבוטלו.');
+      const u = userView(pk);
+      const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk),
+        'לבטל את האישור של "' + displayName(pk, u.profile) + '"? הוא לא יוכל לפרסם פוסטים ולהגיב.' + (u.assigned.length ? ' גם הרשאות הניהול שלו יבוטלו.' : ''));
       if (res && res.ok) closeDrawer();
       return res;
     }
@@ -1739,7 +1738,7 @@
       );
     }
     if (act === 'unblock-user') {
-      return run('הסרת חסימה', () => f.unblockMember(pk), 'להסיר את החסימה? משתמש שהוסר מהקבוצה לא יחזור אליה, והרשאות שבוטלו לא יחזרו.');
+      return run('הסרת חסימה', () => f.unblockMember(pk), 'להסיר את החסימה? אישור והרשאות שבוטלו לא יחזרו.');
     }
     if (act === 'user-content') return loadUserContent(pk);
     if (act === 'remove-content') {

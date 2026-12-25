@@ -30,7 +30,7 @@
     MODERATE_CONTENT: 'מחיקת פוסטים ותגובות',
     INVITE_USERS: 'הזמנת חברים',
     MANAGE_INVITES: 'ניהול כל ההזמנות',
-    MANAGE_MEMBERS: 'אישור והסרת משתמשים',
+    MANAGE_MEMBERS: 'אישור משתמשים וביטול אישור',
     MANAGE_BLOCKLIST: 'חסימת משתמשים',
     VIEW_AUDIT_LOG: 'צפייה בפעילות ניהולית',
   });

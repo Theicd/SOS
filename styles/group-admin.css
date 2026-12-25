@@ -13,7 +13,7 @@
   display: none;
   direction: rtl;
   color: #fff;
-  font: 400 15px/1.5 Assistant, Rubik, Heebo, system-ui, sans-serif;
+  font: 400 15px/1.5 'Segoe UI', Assistant, Rubik, Heebo, Tahoma, sans-serif;
   background: radial-gradient(90% 60% at 30% 0%, #0d1730 0%, #070a12 60%, #05070c 100%);
 }
 #sosGroupAdminShell.is-open { display: block; }
@@ -38,7 +38,7 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-side__logo .primary-nav__desktop-logo { width: 100%; }
 #sosGroupAdminShell .gap-side__logo img { max-width: 100%; }
 #sosGroupAdminShell .gap-side__title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px 10px; }
-#sosGroupAdminShell .gap-side__title h2 { margin: 0; font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
+#sosGroupAdminShell .gap-side__title h2 { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
 #sosGroupAdminShell .gap-role { font-size: 0.75rem; color: #9cc8ff; white-space: nowrap; }
 #sosGroupAdminShell .gap-nav-list { display: flex; flex-direction: column; }
 #sosGroupAdminShell .gap-nav {
@@ -75,7 +75,7 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-top,
 #sosGroupAdminShell .gap-msg { width: min(1040px, 100%); margin-inline: auto; padding-inline: 28px; }
 #sosGroupAdminShell .gap-head { display: flex; align-items: center; gap: 12px; padding-top: 26px; padding-bottom: 14px; }
-#sosGroupAdminShell .gap-head h1 { flex: 1; margin: 0; font-size: 1.6rem; line-height: 1.25; font-weight: 800; }
+#sosGroupAdminShell .gap-head h1 { flex: 1; margin: 0; font-size: 1.6rem; line-height: 1.25; font-weight: 700; }
 #sosGroupAdminShell .gap-icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
 #sosGroupAdminShell .gap-menu-btn { display: none; }
 #sosGroupAdminShell .gap-body { flex: 1; min-height: 0; overflow: auto; padding: 4px max(28px, calc((100% - 1040px) / 2 + 28px)) 32px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
@@ -93,6 +93,10 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-btn.danger { background: rgba(254, 44, 85, 0.16); color: #ff8fa5; }
 #sosGroupAdminShell .gap-btn.danger:hover { background: rgba(254, 44, 85, 0.28); color: #fff; }
 #sosGroupAdminShell .gap-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+#sosGroupAdminShell .gap-btn.sm { position: relative; min-height: 30px; padding: 3px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; }
+#sosGroupAdminShell .gap-btn.sm::after { content: ''; position: absolute; inset: -7px 0; }
+#sosGroupAdminShell .gap-btn.quiet { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); color: var(--gap-soft); }
+#sosGroupAdminShell .gap-btn.quiet:hover { box-shadow: inset 0 0 0 1px rgba(254, 44, 85, 0.5); color: #ff8fa5; }
 #sosGroupAdminShell .gap-link { padding: 0; border: 0; background: none; color: #8eb6ff; font: inherit; text-decoration: underline; cursor: pointer; }
 #sosGroupAdminShell a { color: #8eb6ff; }
 #sosGroupAdminShell :is(button, a, input, select, textarea, summary, .gap-user):focus-visible { outline: 2px solid #1ee3ff; outline-offset: 2px; }
@@ -127,20 +131,24 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-group a.gap-sub { display: block; overflow: hidden; text-align: right; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 #sosGroupAdminShell .gap-group select { width: 190px; padding-block: 7px; }
 #sosGroupAdminShell .gap-group.off :is(.gap-avatar, .gap-user-main) { opacity: 0.5; }
-#sosGroupAdminShell .gap-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #22304d; overflow: hidden; font-weight: 800; }
+#sosGroupAdminShell .gap-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #22304d; overflow: hidden; font-weight: 700; }
 #sosGroupAdminShell .gap-group .gap-avatar { border-radius: 13px; background: linear-gradient(135deg, #2d88ff, #7a4dff); }
 #sosGroupAdminShell .gap-avatar img { width: 100%; height: 100%; object-fit: cover; }
 #sosGroupAdminShell .gap-avatar.lg { width: 68px; height: 68px; font-size: 1.5rem; }
-#sosGroupAdminShell .gap-chip { padding: 2px 11px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: #dbe3f1; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+#sosGroupAdminShell .gap-chip { padding: 1px 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: #dbe3f1; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
 #sosGroupAdminShell .gap-chip[data-status="ACTIVE"] { background: rgba(45, 136, 255, 0.18); color: #9cc8ff; }
 #sosGroupAdminShell .gap-chip:is([data-status="LEGACY"], .warn, .root) { background: rgba(255, 190, 70, 0.16); color: #ffd58a; }
 #sosGroupAdminShell .gap-chip:is([data-status="BLOCKED"], [data-status="REMOVED"]) { background: rgba(254, 44, 85, 0.16); color: #ff8fa5; }
 #sosGroupAdminShell .gap-sub { min-width: 0; color: var(--gap-soft); font-size: 0.88rem; overflow-wrap: anywhere; }
+#sosGroupAdminShell .gap-meta { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--gap-soft); font-size: 0.82rem; white-space: nowrap; }
+#sosGroupAdminShell .gap-state[data-status="ACTIVE"] { color: #8ec2ff; }
+#sosGroupAdminShell .gap-state:is([data-status="LEGACY"], [data-status="ROOT"]) { color: #ffd08a; }
+#sosGroupAdminShell .gap-state:is([data-status="BLOCKED"], [data-status="REMOVED"]) { color: #ff8fa5; }
 #sosGroupAdminShell .gap-mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
 #sosGroupAdminShell .gap-note { margin: 10px 0; color: var(--gap-soft); font-size: 0.95rem; }
 #sosGroupAdminShell .gap-empty { margin: 0; padding: 36px 16px; color: var(--gap-soft); text-align: center; }
 #sosGroupAdminShell .gap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-#sosGroupAdminShell .gap-cat { display: flex; align-items: baseline; gap: 8px; margin: 22px 2px 8px; font-size: 1.05rem; font-weight: 800; }
+#sosGroupAdminShell .gap-cat { display: flex; align-items: baseline; gap: 8px; margin: 22px 2px 8px; font-size: 1.05rem; font-weight: 700; }
 #sosGroupAdminShell .gap-cat span { color: var(--gap-soft); font-size: 0.9rem; font-weight: 600; }
 #sosGroupAdminShell .gap-more-btn { display: block; margin: 18px auto 0; }
 
@@ -158,7 +166,7 @@ html.gap-open { overflow: hidden; }
 
 /* ---- settings ---- */
 #sosGroupAdminShell .gap-section { margin: 0 0 14px; padding: 18px 20px; border: 1px solid var(--gap-line); border-radius: 16px; background: var(--gap-card); }
-#sosGroupAdminShell .gap-section h3 { margin: 0 0 12px; font-size: 1.1rem; font-weight: 800; }
+#sosGroupAdminShell .gap-section h3 { margin: 0 0 12px; font-size: 1.1rem; font-weight: 700; }
 #sosGroupAdminShell details.gap-section h3 { margin-top: 18px; font-size: 1rem; }
 #sosGroupAdminShell .gap-section > summary { font-weight: 700; }
 #sosGroupAdminShell .gap-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 16px; margin: 12px 0; }
@@ -175,13 +183,13 @@ html.gap-open { overflow: hidden; }
 #sosGapMemberDetail { position: absolute; inset: 0; z-index: 3; display: flex; justify-content: flex-end; background: rgba(3, 6, 14, 0.66); }
 #sosGapMemberDetail .gap-drawer { display: flex; flex-direction: column; width: min(440px, 100%); height: 100%; background: #0d121e; border-right: 1px solid rgba(40, 170, 255, 0.22); }
 #sosGapMemberDetail .gap-head { padding: 16px 20px; border-bottom: 1px solid var(--gap-line); }
-#sosGapMemberDetail .gap-head h2 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 800; }
+#sosGapMemberDetail .gap-head h2 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; }
 #sosGapMemberDetail .gap-drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; }
 #sosGapMemberDetail .gap-drawer-foot { padding: 6px 20px calc(18px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--gap-line); }
 #sosGapMemberDetail .gap-drawer-foot .gap-btn { flex: 1; min-height: 46px; }
 #sosGapMemberDetail .gap-who { display: flex; align-items: center; gap: 14px; }
 #sosGapMemberDetail .gap-who .gap-sub { margin-top: 4px; }
-#sosGapMemberDetail h3 { margin: 22px 0 8px; font-size: 1rem; font-weight: 800; }
+#sosGapMemberDetail h3 { margin: 22px 0 8px; font-size: 1rem; font-weight: 700; }
 #sosGapMemberDetail .gap-item { flex-wrap: wrap; }
 #sosGapRoleOptions { display: flex; flex-wrap: wrap; gap: 8px; }
 #sosGapRoleOptions button { min-height: 38px; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 99px; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
@@ -222,10 +230,11 @@ html.gap-open { overflow: hidden; }
   #sosGroupAdminShell .gap-filter { flex: none; }
   #sosGroupAdminShell .gap-item { flex-wrap: wrap; padding: 12px; gap: 10px; }
   #sosGroupAdminShell .gap-user-main { flex: 1 1 calc(100% - 60px); }
-  #sosGroupAdminShell .gap-item > .gap-btn { flex: 1; }
+  #sosGroupAdminShell .gap-item > .gap-btn:not(.sm) { flex: 1; }
   /* the whole row opens the user, so the phone shows only the name, the status and what waits for a decision */
   #sosGroupAdminShell .gap-user > .gap-btn[tabindex="-1"] { display: none; }
   #sosGroupAdminShell .gap-user .gap-user-main { flex: 1 1 0; }
+  #sosGroupAdminShell .gap-meta { font-size: 0.78rem; }
   #sosGroupAdminShell .gap-group .gap-user-main { flex: 1 1 0; }
   #sosGroupAdminShell .gap-group select { order: 1; width: 100%; }
   #sosGapIndex .gap-toolbar { flex-direction: column; }
