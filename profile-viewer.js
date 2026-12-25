@@ -291,7 +291,8 @@
 
   function otherGroup() {
     const D = hostApp()?.GroupDirectory;
-    return (D && D.otherGroupOf(state.targetPubkey)) || null;
+    const g = D && D.otherGroupOf(state.targetPubkey);
+    return g && g.on !== false ? g : null;
   }
 
   function renderGroupNote(posts) {

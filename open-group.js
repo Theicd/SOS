@@ -191,6 +191,7 @@
     const name = cleanName($('groupName').value);
     if (!name) return;
     if (testServer) return askKey(name);
+    if (!$('groupName').readOnly && window.SosGroupNames.rememberedAsTaken(name)) return say('השם הזה כבר תפוס. בחר שם אחר');
     $('connect').disabled = true;
     if (!(await connectGitHub({ name, logo }))) $('connect').disabled = false;
   });
@@ -476,19 +477,13 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#2d88ff"/><text x="64" y="68" fill="#fff" font-family="Rubik,Assistant,Arial,sans-serif" font-size="70" font-weight="700" text-anchor="middle" dominant-baseline="middle">' + letter + '</text></svg>');
   }
 
-  /** The update belongs to the group, so its screens carry the group's name and logo, and say what is new. */
+  /** The update belongs to the group, so its screens carry the group's name and logo. */
   async function dressUpdate(owner, name) {
     const file = async (path) => {
       const res = await fetch(API + '/repos/' + owner + '/' + name + '/contents/' + path, { cache: 'no-store' }).catch(() => null);
       const data = res && res.ok ? await res.json().catch(() => null) : null;
       return data && data.content ? String(data.content).replace(/\s/g, '') : '';
     };
-    const news = fetch('./app-version.json', { cache: 'no-store' }).then((x) => x.json()).catch(() => null).then((v) => {
-      const list = v && Array.isArray(v.whatsNew) ? v.whatsNew.slice(0, 6) : [];
-      const ul = $('updateNews').querySelector('ul');
-      ul.replaceChildren(...list.map((x) => Object.assign(document.createElement('li'), { textContent: String(x).slice(0, 120) })));
-      $('updateNews').hidden = !list.length;
-    });
     const raw = await file(CONFIG_FILE);
     if (raw) {
       const text = new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)));
@@ -503,7 +498,6 @@
       const pic = g && g.logo ? await file(LOGO_FILE) : '';
       if (pic) $('brandLogo').src = 'data:image/png;base64,' + pic;
     }
-    await news;
   }
 
   function askUpdate(target) {
@@ -747,6 +741,8 @@
     $('connect').textContent = 'המשך ל-GitHub';
     $('pageSub').textContent = grant.requestId ? 'הבקשה אושרה. נשארו כמה שלבים קצרים.' : '';
     if (grant.name) { $('groupName').value = cleanName(grant.name); $('connect').disabled = false; }
+    // The name was approved and is kept for this request.
+    $('groupName').readOnly = !!(grant.requestId && grant.name);
     say('');
     show('stepName');
   }

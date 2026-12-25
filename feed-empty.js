@@ -22,7 +22,7 @@
   const VIEW = {
     guest: {
       title: 'כאן עוד שקט',
-      text: 'עדיין אין פוסטים בקבוצה. ההרשמה חופשית, והפוסט הראשון יכול להיות שלך.',
+      text: 'עדיין אין פוסטים בקבוצה.',
       actions: [['signup', 'הרשמה לקבוצה'], ['login', 'כבר יש לי חשבון']],
     },
     pending: {
@@ -83,8 +83,8 @@
   }
 
   function act(name, button) {
-    if (name === 'signup' && App.openAuthPrompt) App.openAuthPrompt('פתיחת חשבון חופשית לכולם.', { step: 'email' });
-    if (name === 'login' && App.openAuthPrompt) App.openAuthPrompt('התחברות לחשבון קיים.', { step: 'login' });
+    if (name === 'signup' && App.openAuthPrompt) App.openAuthPrompt('', { step: 'email' });
+    if (name === 'login' && App.openAuthPrompt) App.openAuthPrompt('', { step: 'login' });
     if (name === 'post' && window.openCompose) window.openCompose({});
     if (name === 'approval' && App.ApprovalGate) App.ApprovalGate.require('post_create').then(render);
     if (name === 'share') share(button);

@@ -2,7 +2,7 @@
  * Group Admin Product UI — Package 897 first-group control center (Hebrew).
  * Visibility follows signed effective authority from FirstGroupAdmin; it is never authority itself.
  * Every action goes through the FirstGroupAdmin gateway (session + context + signed state + typed signer).
- * New-group creation / multi-community is deferred in this phase (not exposed).
+ * Layout: styles/group-admin.css. The sections sit in a side menu that replaces the site's own menu while this is open.
  */
 (function initGroupAdminProductUi(window) {
   'use strict';
@@ -11,14 +11,16 @@
 
   /** User-centric management: search a user, open the user panel, edit role + permissions, save. */
   const TABS = Object.freeze([
-    { id: 'members', label: 'כל המשתמשים' },
-    { id: 'admins', label: 'מנהלים' },
-    { id: 'reports', label: 'דיווחים' },
-    { id: 'activity', label: 'פעילות ניהולית' },
-    { id: 'groups', label: 'קבוצות' },
+    { id: 'members', label: 'כל המשתמשים', icon: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.8M15.5 4.2a3 3 0 0 1 0 5.6' },
+    { id: 'admins', label: 'מנהלים', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4' },
+    { id: 'reports', label: 'דיווחים', icon: 'M5 21V4h11l-1.5 4L16 12H5' },
+    { id: 'activity', label: 'פעילות ניהולית', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
+    { id: 'groups', label: 'בקשות לקבוצות', icon: 'M4 5h16v14H4zM4 13h4l1.5 3h5l1.5-3h4', group: 'קבוצות' },
+    { id: 'index', label: 'אינדקס קבוצות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z' },
+    { id: 'settings', label: 'הגדרות', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', group: '' },
   ]);
-  // Older entry points (menu 'home', deep links) land on the matching new tab; group details live in advanced settings.
-  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'members', roles: 'members', settings: 'members', qr: 'members', invites: 'members', security: 'activity' });
+  // Older entry points (menu 'home', deep links) land on the matching section.
+  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'settings', roles: 'members', qr: 'members', invites: 'members', security: 'activity' });
   const EDITABLE_ROLES = Object.freeze(['MEMBER', 'MODERATOR', 'ADMIN', 'SENIOR_ADMIN']);
   /** User-facing grouping only; the canonical capability set and its rules are unchanged. */
   // ההזמנות בוטלו. ההרשאות נשארות בפורמט החתום של הקבוצה, ולא מוצגות ולא ניתנות להענקה מהממשק.
@@ -27,10 +29,10 @@
   const PRIMARY_CAPS = Object.freeze(['MODERATE_CONTENT', 'MANAGE_MEMBERS', 'MANAGE_BLOCKLIST']);
   const CAP_HELP = Object.freeze({
     MODERATE_CONTENT: 'מאפשר להסיר פוסטים ותגובות של משתמשים אחרים.',
-    MANAGE_MEMBERS: 'מאפשר לאשר משתמשים חדשים ולהסיר חברים מהקבוצה. לא מאפשר לשנות הרשאות.',
+    MANAGE_MEMBERS: 'מאפשר לאשר משתמשים חדשים ולהסיר משתמשים מהקבוצה. לא מאפשר לשנות הרשאות.',
     MANAGE_BLOCKLIST: 'מאפשר לחסום ולשחרר חסימה של משתמשים בקבוצה.',
     MANAGE_ADMINS: 'מינוי והסרה של מנהלים.',
-    MANAGE_PERMISSIONS: 'שינוי הרשאות של חברים.',
+    MANAGE_PERMISSIONS: 'שינוי הרשאות של משתמשים.',
     MANAGE_GROUP_SETTINGS: 'שינוי שם, תיאור ולוגו של הקבוצה.',
     VIEW_AUDIT_LOG: 'צפייה ביומן הפעולות הניהוליות.',
   });
@@ -42,7 +44,7 @@
   const LABELS = Object.freeze({
     ADD_ADMIN: 'הוספת מנהל',
     REMOVE_ADMIN: 'הסרת מנהל',
-    REMOVE_MEMBER: 'הסרת חבר',
+    REMOVE_MEMBER: 'הסרת משתמש',
     SAVE_PERMISSIONS: 'שמירת הרשאות',
     SAVE_DETAILS: 'שמירת פרטים',
     CONFIRM: 'אישור',
@@ -60,14 +62,14 @@
 
   let shellEl = null;
   let activeTab = 'members';
+  /** The section the admin chose; restored when a short permission re-check hid it for a moment. */
+  let wantedTab = '';
   let selectedMember = '';
   let draftCaps = null;
   let advancedCapsOpen = false;
   let busy = false;
-  let searchQuery = '';
   let searchSeq = 0;
   let searchTimer = null;
-  let advancedOpen = false;
   let controlProbe = null;
   let probeBusy = false;
   let userContent = [];
@@ -229,7 +231,7 @@
   /** V2 off: every tab is read-only navigation for the root. V2 on: tabs follow signed authority. */
   function tabAllowed(tabId, s) {
     const id = TAB_ALIASES[tabId] || tabId;
-    if (id === 'groups') return !reportsOnly && canOpenNewGroup();
+    if (id === 'groups' || id === 'index') return !reportsOnly && canOpenNewGroup();
     if (!isV2()) return id !== 'reports' && TABS.some((t) => t.id === id);
     const v = s || sections();
     const f = FGA();
@@ -238,6 +240,7 @@
     if (id === 'admins') return !!v.admins;
     if (id === 'reports') return !!v.reports;
     if (id === 'activity') return !!v.security;
+    if (id === 'settings') return !!(v.members || v.admins || v.security || v.editDetails) || needsBootstrap();
     return false;
   }
 
@@ -248,130 +251,13 @@
 
   // ---------------------------------------------------------------- styles
 
+  /** The style sheet is part of videos.html; this keeps the screen usable if the page is older than the script. */
   function ensureStyles() {
-    if (document.getElementById('sos-group-admin-product-style')) return;
-    const style = document.createElement('style');
-    style.id = 'sos-group-admin-product-style';
-    style.textContent =
-      /* Mobile / default: full-screen management (unchanged product behavior). */
-      '#sosGroupAdminShell{position:fixed;inset:0;z-index:12100;display:none;align-items:stretch;justify-content:center;background:rgba(0,0,0,.55);direction:rtl;}' +
-      '#sosGroupAdminShell.is-open{display:flex;}' +
-      '#sosGroupAdminShell .gap-panel{width:min(860px,96vw);max-height:92vh;margin:auto;background:#12141a;color:#f2f2f2;border-radius:14px;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;overflow:hidden;position:relative;min-width:0;}' +
-      '#sosGroupAdminShell .gap-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);}' +
-      '#sosGroupAdminShell .gap-head h2{margin:0;font-size:1.1rem;}' +
-      '#sosGroupAdminShell .gap-brand{display:flex;align-items:center;gap:10px;min-width:0;}' +
-      '#sosGroupAdminShell .gap-brand img{width:36px;height:36px;border-radius:8px;object-fit:cover;background:#222;}' +
-      '#sosGroupAdminShell .gap-role{font-size:.78rem;background:#243049;border-radius:999px;padding:3px 9px;white-space:nowrap;}' +
-      '#sosGroupAdminShell .gap-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}' +
-      /* Profile/games capsule sits at top-left z≈3000 and must not cover Close. */
-      'body:has(#sosGroupAdminShell.is-open) .top-bar__actions,' +
-      'body:has(#sosGroupAdminShell.is-open) .top-bar .top-bar__actions{' +
-      'opacity:0!important;visibility:hidden!important;pointer-events:none!important;}' +
-      '#sosGroupAdminShell .gap-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);}' +
-      '#sosGroupAdminShell .gap-tabs button{border:0;border-radius:999px;padding:7px 12px;background:#222836;color:#fff;cursor:pointer;font-size:.85rem;}' +
-      '#sosGroupAdminShell .gap-tabs button.active{background:#3d7eff;}' +
-      '#sosGroupAdminShell .gap-body{padding:14px 16px 18px;overflow:auto;flex:1;min-width:0;box-sizing:border-box;}' +
-      '#sosGroupAdminShell .gap-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}' +
-      '#sosGroupAdminShell .gap-actions--primary{align-items:center;}' +
-      '#sosGroupAdminShell button.gap-btn{border:0;border-radius:8px;padding:8px 12px;background:#2a3142;color:#fff;cursor:pointer;font-size:.9rem;}' +
-      '#sosGroupAdminShell button.gap-btn.primary{background:#3d7eff;font-weight:600;}' +
-      '#sosGroupAdminShell button.gap-btn.danger{background:#a83a3a;}' +
-      '#sosGroupAdminShell button.gap-btn[disabled]{opacity:.45;cursor:not-allowed;}' +
-      '#sosGroupAdminShell button.gap-link{border:0;background:none;color:#8eb6ff;padding:0;cursor:pointer;font:inherit;text-decoration:underline;}' +
-      '#sosGroupAdminShell .gap-row{display:flex;flex-direction:column;gap:6px;margin:8px 0;}' +
-      '#sosGroupAdminShell input,#sosGroupAdminShell textarea,#sosGroupAdminShell select{background:#1b1e27;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px 10px;font:inherit;}' +
-      '#sosGroupAdminShell .gap-list{display:flex;flex-direction:column;gap:6px;margin-top:10px;}' +
-      '#sosGroupAdminShell .gap-item{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#1a1e29;min-width:0;}' +
-      '#sosGroupAdminShell .gap-item.sel{outline:2px solid #3d7eff;}' +
-      '#sosGroupAdminShell .gap-report{align-items:stretch;flex-direction:column;}' +
-      '#sosGroupAdminShell .gap-report-preview,#sosGroupAdminShell .gap-report-summary{margin:6px 0;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}' +
-      '#sosGroupAdminShell .gap-report-media{display:inline-block;background:#243049;border-radius:8px;padding:6px 10px;font-size:.9rem;}' +
-      '#sosGroupAdminShell details.gap-more{margin-top:4px;}' +
-      '#sosGroupAdminShell details.gap-more summary{cursor:pointer;font-size:.82rem;opacity:.85;list-style:none;}' +
-      '#sosGroupAdminShell details.gap-more summary::-webkit-details-marker{display:none;}' +
-      '#sosGroupAdminShell .gap-sub{font-size:.8rem;opacity:.75;min-width:0;overflow-wrap:anywhere;}' +
-      '#sosGroupAdminShell .gap-mono{font-family:ui-monospace,monospace;font-size:.8rem;overflow-wrap:anywhere;word-break:break-word;}' +
-      '#sosGroupAdminShell .gap-caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:8px;}' +
-      '#sosGroupAdminShell .gap-caps label{display:flex;gap:8px;align-items:center;background:#1a1e29;border-radius:8px;padding:6px 8px;}' +
-      '#sosGroupAdminShell .gap-caps label.gap-cap{align-items:flex-start;}' +
-      '#sosGroupAdminShell .gap-cap-help{display:block;margin-top:2px;font-weight:normal;}' +
-      '#sosGroupAdminShell .gap-caps-advanced{grid-column:1/-1;display:grid;gap:6px;margin-top:6px;}' +
-      '#sosGroupAdminShell .gap-caps-advanced summary{cursor:pointer;padding:6px 2px;opacity:.85;}' +
-      '#sosGroupAdminShell .gap-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}' +
-      '#sosGroupAdminShell .gap-card{background:#1a1e29;border-radius:10px;padding:10px;}' +
-      '#sosGroupAdminShell .gap-card b{display:block;font-size:1.2rem;}' +
-      '#sosGroupAdminShell table{width:100%;border-collapse:collapse;font-size:.8rem;}' +
-      '#sosGroupAdminShell td,#sosGroupAdminShell th{border-bottom:1px solid rgba(255,255,255,.08);padding:5px;text-align:start;}' +
-      '#sosGroupAdminShell canvas{background:#fff;border-radius:8px;}' +
-      '#sosGroupAdminShell .gap-msg{min-height:1.2em;padding:6px 16px 10px;font-size:.85rem;}' +
-      '#sosGroupAdminShell .gap-msg.err{color:#ff8f8f;}' +
-      '#sosGroupAdminShell .gap-msg.ok{color:#8dffb0;}' +
-      '#sosGapConfirm{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:4;}' +
-      '#sosGapConfirm.is-open{display:flex;}' +
-      '#sosGapConfirm .gap-confirm-box{background:#1b1f2b;border-radius:12px;padding:16px;width:min(420px,90%);}' +
-      '#sosGroupAdminMenuEntry{display:none;}' +
-      '#sosGroupAdminMenuEntry.is-visible{display:block;}' +
-      '#sosGroupAdminShell .gap-top{padding:10px 16px 4px;display:flex;flex-direction:column;gap:8px;}' +
-      '#sosGroupAdminShell .gap-status{font-size:.86rem;line-height:1.4;background:#1d2332;border-radius:10px;padding:8px 10px;}' +
-      '#sosGroupAdminShell .gap-status.inactive{background:#2a2518;color:#ffe3a3;}' +
-      '#sosGroupAdminShell .gap-summary{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;opacity:.9;}' +
-      '#sosGroupAdminShell .gap-summary b{font-weight:600;}' +
-      '#sosGroupAdminShell .gap-search label{font-weight:600;font-size:.9rem;}' +
-      '#sosGroupAdminShell .gap-search input{width:100%;box-sizing:border-box;font-size:1rem;padding:11px 14px;border-radius:12px;margin-top:4px;}' +
-      '#sosGroupAdminShell .gap-results{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto;}' +
-      '#sosGroupAdminShell .gap-user{flex-wrap:nowrap;cursor:pointer;}' +
-      '#sosGroupAdminShell .gap-user:hover,#sosGroupAdminShell .gap-user:focus{background:#222a3a;outline:none;}' +
-      '#sosGroupAdminShell .gap-user-main{flex:1;min-width:0;}' +
-      '#sosGroupAdminShell .gap-user-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      '#sosGroupAdminShell .gap-avatar{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:#2d3550;display:inline-flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;}' +
-      '#sosGroupAdminShell .gap-avatar img{width:100%;height:100%;object-fit:cover;}' +
-      '#sosGroupAdminShell .gap-avatar.lg{width:64px;height:64px;font-size:1.4rem;}' +
-      '#sosGroupAdminShell .gap-chip{font-size:.75rem;background:#243049;border-radius:999px;padding:3px 9px;white-space:nowrap;}' +
-      '#sosGroupAdminShell .gap-chip.root{background:#5a4412;color:#ffe3a3;}' +
-      '#sosGroupAdminShell .gap-note{font-size:.84rem;opacity:.8;margin:8px 0;}' +
-      '#sosGroupAdminShell details.gap-adv{margin-top:18px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px;}' +
-      '#sosGroupAdminShell details.gap-adv summary{cursor:pointer;font-weight:600;}' +
-      '#sosGroupAdminShell .gap-ref{margin:6px 0;padding-inline-start:18px;font-size:.82rem;}' +
-      /* Member detail drawer lives inside .gap-panel (position:relative). */
-      '#sosGapMemberDetail{position:absolute;inset:0;z-index:3;display:flex;justify-content:flex-start;background:rgba(0,0,0,.45);}' +
-      '#sosGapMemberDetail .gap-drawer{width:min(440px,100%);height:100%;background:#161a23;display:flex;flex-direction:column;box-shadow:0 0 24px rgba(0,0,0,.5);min-width:0;}' +
-      '#sosGapMemberDetail .gap-drawer-body{padding:14px 16px;overflow:auto;flex:1;min-width:0;}' +
-      '#sosGapMemberDetail .gap-drawer-foot{padding:10px 16px 14px;border-top:1px solid rgba(255,255,255,.08);}' +
-      '#sosGapMemberDetail .gap-who{display:flex;gap:12px;align-items:center;margin-bottom:10px;}' +
-      '#sosGapMemberDetail h3{font-size:.95rem;margin:14px 0 6px;}' +
-      '#sosGapRoleOptions{display:flex;flex-wrap:wrap;gap:6px;}' +
-      '#sosGapRoleOptions button{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;background:#1b1e27;color:#fff;cursor:pointer;font-size:.85rem;}' +
-      '#sosGapRoleOptions button.active{background:#3d7eff;border-color:#3d7eff;}' +
-      '#sosGapRoleOptions button[disabled]{opacity:.45;cursor:not-allowed;}' +
-      '#sosGapMemberDetail .gap-caps{grid-template-columns:1fr;}' +
-      /* Desktop: fill main content area left of primary-nav; no full-app backdrop. */
-      '@media (min-width:769px){' +
-      'body:has(.videos-feed) #sosGroupAdminShell{inset:auto;top:var(--videos-desktop-top-offset,0px);right:var(--videos-desktop-nav-width,220px);bottom:0;left:0;z-index:2500;background:transparent;align-items:stretch;justify-content:stretch;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-panel{' +
-      'width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;border:none;' +
-      'border-inline-end:1px solid rgba(255,255,255,.1);' +
-      'display:grid;grid-template-columns:minmax(20px,1fr) minmax(0,min(1100px,100%)) minmax(20px,1fr);' +
-      'grid-template-rows:auto auto auto minmax(0,1fr) auto;align-content:stretch;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-head{grid-column:2;grid-row:1;width:auto;max-width:none;margin:0;padding:14px 4px 12px;box-sizing:border-box;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-top{grid-column:2;grid-row:2;width:auto;max-width:none;margin:0;padding:8px 4px 4px;box-sizing:border-box;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-tabs{grid-column:2;grid-row:3;width:auto;max-width:none;margin:0;padding:10px 4px;box-sizing:border-box;justify-content:flex-start;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-body{grid-column:2;grid-row:4;width:auto;max-width:none;margin:0;padding:12px 4px 18px;box-sizing:border-box;min-width:0;overflow:auto;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-msg{grid-column:2;grid-row:5;width:auto;max-width:none;margin:0;padding:6px 4px 12px;box-sizing:border-box;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-dir-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin:0 0 10px;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-search{width:100%;max-width:none;}' +
-      'body:has(.videos-feed) #sosGroupAdminShell .gap-list{width:100%;}' +
-      'body:has(.videos-feed) #sosGapConfirm,' +
-      'body:has(.videos-feed) #sosGapMemberDetail{grid-column:1/-1;grid-row:1/-1;}' +
-      'body:has(.videos-feed) #sosGapMemberDetail{background:rgba(0,0,0,.35);}' +
-      'body:has(.videos-feed) #sosGapMemberDetail .gap-drawer{width:min(420px,46%);max-width:100%;}' +
-      '}' +
-      '@media (max-width:640px){#sosGroupAdminShell .gap-panel{width:100vw;max-height:100vh;height:100vh;border-radius:0;}' +
-      '#sosGroupAdminShell .gap-tabs{flex-wrap:nowrap;overflow-x:auto;}' +
-      '#sosGroupAdminShell .gap-tabs button{flex:0 0 auto;}' +
-      '#sosGroupAdminShell .gap-item:not(.gap-user){flex-direction:column;align-items:stretch;}' +
-      '#sosGapMemberDetail .gap-drawer{width:100%;}' +
-      '#sosGroupAdminShell .gap-actions button{flex:1 1 auto;}}';
-    document.head.appendChild(style);
+    if (document.querySelector('link[href*="group-admin.css"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = './styles/group-admin.css?v=1';
+    document.head.appendChild(link);
   }
 
   function setMsg(text, cls) {
@@ -379,13 +265,15 @@
     if (!el) return;
     el.textContent = text || '';
     el.className = 'gap-msg' + (cls ? ' ' + cls : '');
+    clearTimeout(setMsg.timer);
+    if (text && cls === 'ok') setMsg.timer = setTimeout(() => setMsg('', ''), 6000);
   }
 
   const ERROR_TEXT = {
     UNAUTHORIZED: 'אין הרשאה לפעולה זו',
     ALREADY_BOOTSTRAPPED: 'מערכת הניהול כבר הופעלה',
-    DELEGATION_EXISTS: 'שירות קבלת החברים כבר הופעל',
-    DELEGATION_NOT_ACTIVE: 'שירות קבלת החברים אינו פעיל',
+    DELEGATION_EXISTS: 'השירות כבר הופעל',
+    DELEGATION_NOT_ACTIVE: 'השירות אינו פעיל',
     DELEGATE_HAS_OTHER_CAPABILITIES: 'למפתח השירות יש כבר הרשאות אחרות. הפעולה נעצרה.',
     ADMISSION_SERVICE_NOT_CONFIGURED: 'שירות הקבלה אינו מוגדר',
     ADMISSION_SERVICE_CONTROL_MISMATCH: 'שירות הקבלה עדיין לא רואה את מצב הניהול העדכני. נסו שוב בעוד דקה.',
@@ -399,17 +287,17 @@
     ROOT_IMMUTABLE: 'המנהל הראשי מוגן',
     ROOT_PROTECTED: 'המנהל הראשי מוגן',
     ROOT_TARGET_FORBIDDEN: 'המנהל הראשי מוגן',
-    TARGET_NOT_ACTIVE_MEMBER: 'המשתמש אינו חבר פעיל',
+    TARGET_NOT_ACTIVE_MEMBER: 'המשתמש עדיין לא אושר',
     TARGET_NOT_REMOVABLE: 'לא ניתן להסיר משתמש זה',
     FIRST_GROUP_CONTEXT_MISMATCH: 'הניהול זמין לקבוצה הראשית בלבד',
-    NO_VERIFIED_CONTROL: 'מצב הניהול החתום לא נטען',
+    NO_VERIFIED_CONTROL: 'הנתונים לא נטענו. נסו שוב.',
     CONTROL_CONFLICT: 'קיימת מחלוקת במצב הניהול',
     LOGO_TOO_LARGE: 'הלוגו גדול מדי',
     BAD_LOGO_REF: 'קובץ לוגו לא נתמך',
     NO_CHANGES: 'אין שינויים לשמירה',
     CONTROL_PLANE_NOT_ACTIVE: SAVE_AFTER_ACTIVATION_TEXT,
     V2_REQUIRED: SAVE_AFTER_ACTIVATION_TEXT,
-    TARGET_NOT_MEMBER: 'המשתמש עדיין לא חבר בקבוצה',
+    TARGET_NOT_MEMBER: 'המשתמש עדיין לא אושר',
     ADMIN_PIN_REQUIRED: 'נדרש קוד מנהל',
     ADMIN_2FA_SERVICE_UNAVAILABLE: 'שירות אימות המנהל אינו זמין כרגע',
     ADMIN_SESSION_EXPIRED: 'פג תוקף אימות המנהל. הזינו שוב את קוד המנהל',
@@ -417,17 +305,17 @@
     ADMIN_STEP_UP_REQUIRED: 'פעולה רגישה דורשת הזנה חוזרת של קוד המנהל',
     ADMIN_2FA_DENIED: 'שרת אימות המנהל לא אישר את הפעולה',
     ALREADY_BLOCKED: 'המשתמש כבר חסום',
-    ALREADY_MEMBER: 'המשתמש כבר חבר בקבוצה',
-    TARGET_BLOCKED: 'המשתמש חסום. הסירו את החסימה לפני הוספה',
-    TARGET_NOT_ADDABLE: 'אי אפשר להוסיף את המשתמש כרגע',
+    ALREADY_MEMBER: 'המשתמש כבר מאושר',
+    TARGET_BLOCKED: 'המשתמש חסום. הסירו קודם את החסימה',
+    TARGET_NOT_ADDABLE: 'אי אפשר לאשר את המשתמש כרגע',
     NOT_DEFAULT_COMMUNITY: 'פעולה זו זמינה בקבוצה הראשית בלבד',
-    NOTHING_TO_RECONCILE: 'אין משתמשים להשלמת חברות',
-    RECONCILE_PARTIAL: 'השלמת החברות הושלמה חלקית. נסו שוב כדי להשלים',
-    NOT_KNOWN_SOS_ACCOUNT: 'זה אינו חשבון SOS מוכר. המשתמש צריך קודם להירשם באתר הקבוצה.',
-    TARGET_REMOVED: 'המשתמש הוסר מהקבוצה ולא יצורף מחדש אוטומטית',
-    MEMBERSHIP_PENDING_READBACK: 'הצירוף נשלח וממתין לאישור הרשת. נסו לשמור את ההרשאות שוב בעוד רגע.',
+    NOTHING_TO_RECONCILE: 'אין משתמשים שמחכים לאישור',
+    RECONCILE_PARTIAL: 'חלק מהמשתמשים אושרו. נסו שוב כדי להשלים',
+    NOT_KNOWN_SOS_ACCOUNT: 'המשתמש לא נרשם לקבוצה',
+    TARGET_REMOVED: 'המשתמש הוסר מהקבוצה',
+    MEMBERSHIP_PENDING_READBACK: 'האישור נשלח. נסו לשמור את ההרשאות שוב בעוד רגע.',
     RELAY_QUERY_FAILED: 'אין חיבור לשרתי הרשת. נסו שוב בעוד רגע.',
-    NO_MEMBER_OPS: 'מודול ניהול החברים לא נטען',
+    NO_MEMBER_OPS: 'ניהול המשתמשים לא נטען. רעננו את הדף.',
     NOT_BLOCKED: 'המשתמש אינו חסום',
     TARGET_NOT_BLOCKED: 'המשתמש אינו חסום',
     SELF_TARGET_FORBIDDEN: 'אי אפשר לבצע פעולה זו על עצמכם',
@@ -437,6 +325,8 @@
     NO_MODERATORS: 'אין מנהלי תוכן זמינים',
     PIN_WRONG: 'קוד שגוי',
     PIN_LOCKED: 'יותר מדי ניסיונות. נסו שוב מאוחר יותר',
+    NAME_TAKEN: 'השם הזה כבר תפוס',
+    PUBLISH_FAILED: 'השמירה נכשלה. נסו שוב.',
   };
 
   /** Short status line when the panel itself is not open (e.g. the admin service is unavailable). */
@@ -575,32 +465,32 @@
   function refreshChrome() {
     if (!shellEl) return;
     const f = FGA();
-    const info = groupInfo();
-    const title = shellEl.querySelector('#sosGapTitle');
-    if (title) title.textContent = reportsOnly ? 'דיווחים' : 'ניהול קבוצה';
-    const logo = shellEl.querySelector('#sosGapLogo');
-    const src = safeLogoSrc(info.logoRef);
-    if (logo) {
-      logo.style.display = src ? '' : 'none';
-      if (src) logo.src = src;
-    }
+    const tab = TABS.find((t) => t.id === activeTab) || TABS[0];
+    shellEl.querySelector('#sosGapPageTitle').textContent = tab.label;
     const role = shellEl.querySelector('#sosGapRole');
-    if (role) {
-      if (!isV2()) role.textContent = f.roleLabel('ROOT');
-      else {
-        const a = f.myAuthority();
-        role.textContent = a.verified ? f.roleLabel(a.role) : 'לא מאומת';
-      }
+    if (!isV2()) role.textContent = f.roleLabel('ROOT');
+    else {
+      const a = f.myAuthority();
+      role.textContent = a.verified ? f.roleLabel(a.role) : 'לא מאומת';
     }
     const s = isV2() ? sections() : null;
-    const unresolved = unresolvedReports();
-    shellEl.querySelectorAll('#sosGapTabs button').forEach((b) => {
-      if (b.dataset.tab === 'reports') b.textContent = 'דיווחים' + (unresolved ? ' (' + unresolved + ')' : '');
-      const allowed = tabAllowed(b.dataset.tab, s);
+    const counts = {
+      reports: unresolvedReports(),
+      members: isV2() && knownUsers ? pendingUsers().length : 0,
+      groups: groupRequests ? groupRequests.filter((r) => r.status === 'PENDING').length : 0,
+    };
+    shellEl.querySelectorAll('#sosGapTabs [data-tab]').forEach((b) => {
+      const id = b.dataset.tab;
+      const allowed = tabAllowed(id, s);
       b.hidden = !allowed;
-      b.style.display = allowed ? '' : 'none';
-      b.classList.toggle('active', b.dataset.tab === activeTab);
-      b.setAttribute('aria-selected', b.dataset.tab === activeTab ? 'true' : 'false');
+      b.classList.toggle('active', id === activeTab);
+      b.setAttribute('aria-selected', id === activeTab ? 'true' : 'false');
+      const badge = b.querySelector('.gap-nav__badge');
+      badge.textContent = counts[id] ? String(counts[id]) : '';
+      badge.hidden = !counts[id];
+    });
+    shellEl.querySelectorAll('#sosGapTabs .gap-nav__section').forEach((n) => {
+      n.hidden = !tabAllowed(n.dataset.first, s);
     });
     if (App.GroupUpdate && !reportsOnly) App.GroupUpdate.decorate(shellEl.querySelector('#sosGapTop'));
   }
@@ -609,7 +499,7 @@
 
   const USER_STATUS = Object.freeze({
     ROOT: 'בעלים של הקבוצה',
-    ACTIVE: 'חבר פעיל',
+    ACTIVE: 'מאושר',
     LEGACY: 'ממתין לאישור',
     REMOVED: 'הוסר',
     BLOCKED: 'חסום',
@@ -617,11 +507,11 @@
   });
 
   const DIR_FILTERS = Object.freeze([
-    { id: 'ALL', label: 'הכל' },
     { id: 'LEGACY', label: 'ממתינים לאישור' },
-    { id: 'ACTIVE', label: 'חברים פעילים' },
+    { id: 'ACTIVE', label: 'מאושרים' },
     { id: 'BLOCKED', label: 'חסומים' },
     { id: 'REMOVED', label: 'הוסרו' },
+    { id: 'ALL', label: 'הכול' },
   ]);
   const DIR_MAX_ROWS = 300;
   let knownUsers = null;
@@ -640,9 +530,9 @@
     SET_INVITE_POLICY: 'שינוי מדיניות הזמנות',
     SET_GROUP_METADATA: 'עריכת פרטי הקבוצה',
     BLOCKLIST_CHANGED: 'שינוי רשימת חסימה',
-    MEMBER_ACTIVE: 'חבר צורף',
-    MEMBER_REMOVED: 'חבר הוסר',
-    MEMBER_BLOCKED: 'חבר נחסם',
+    MEMBER_ACTIVE: 'משתמש אושר',
+    MEMBER_REMOVED: 'משתמש הוסר',
+    MEMBER_BLOCKED: 'משתמש נחסם',
     MEMBER_UNBLOCKED: 'חסימה הוסרה',
     CONTENT_REMOVED: 'הסרת תוכן של משתמש אחר',
     REPORT_RESOLVED: 'דיווח טופל',
@@ -775,7 +665,7 @@
       assigned: isRoot ? [] : liveCaps(a.assigned),
       status,
       canonStatus,
-      statusLabel: USER_STATUS[status] || (isV2() ? 'לא חבר בקבוצה' : 'עדיין אין נתוני חברות'),
+      statusLabel: USER_STATUS[status] || (isV2() ? 'לא נרשם לקבוצה' : NO_DATA_TEXT),
       member: isRoot || status === 'ACTIVE',
       profile: profileOf(pk, row),
       lastActiveAt: (known && known.lastActiveAt) || 0,
@@ -807,100 +697,55 @@
     );
   }
 
-  // ---------------------------------------------------------------- top: status, summary, search
-
-  function summaryCounts() {
-    const f = FGA();
-    if (!isV2()) return { members: null, admins: configuredRoot() ? 1 : null, pending: null };
-    const dir = f.directory('');
-    const active = dir.filter((r) => r.status === 'ACTIVE').length;
-    const pending = knownUsers ? pendingUsers().length : null;
-    return { members: active || null, admins: f.admins().length || null, pending };
-  }
+  // ---------------------------------------------------------------- top: only what needs an action
 
   function renderTop() {
     const top = document.getElementById('sosGapTop');
     if (!top) return;
-    if (!document.getElementById('sosGapUserSearch')) {
-      top.innerHTML =
-        '<div class="gap-status" id="sosGapControlStatus" role="status"></div>' +
-        '<div class="gap-summary" id="sosGapSummary"></div>' +
-        '<div class="gap-search"><label for="sosGapUserSearch">חיפוש משתמש</label>' +
-        '<input id="sosGapUserSearch" type="search" autocomplete="off" maxlength="120" placeholder="חפש לפי שם או מזהה משתמש"></div>' +
-        '<div class="gap-results" id="sosGapSearchResults" aria-live="polite"></div>';
-      const input = document.getElementById('sosGapUserSearch');
-      input.addEventListener('input', () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => doSearch(input.value), 300);
-      });
+    let st = document.getElementById('sosGapControlStatus');
+    if (!st) {
+      st = document.createElement('div');
+      st.id = 'sosGapControlStatus';
+      st.setAttribute('role', 'status');
+      top.appendChild(st);
     }
-    const st = document.getElementById('sosGapControlStatus');
     const activeWritesOff = controlActiveWritesOff();
+    const boot = needsBootstrap();
     st.setAttribute('data-status', activeWritesOff ? 'CONTROL_ACTIVE_WRITES_OFF' : controlStatus());
-    st.className = 'gap-status' + (isV2() || activeWritesOff ? '' : ' inactive');
+    st.className = 'gap-status';
+    st.hidden = isV2() && !boot;
     if (!isV2()) st.textContent = activeWritesOff ? ACTIVE_WRITES_OFF_TEXT : INACTIVE_STATUS_TEXT;
-    else if (needsBootstrap()) {
+    else if (boot) {
       st.innerHTML =
-        'ניהול הקבוצה עדיין לא הופעל. אתם המנהל הראשי המוגדר. ' +
+        '<span>ניהול הקבוצה עדיין לא הופעל.</span>' +
         '<button type="button" class="gap-btn primary" data-act="bootstrap" data-mutation="1">הפעלת ניהול הקבוצה</button>';
-    } else st.textContent = 'מערכת הניהול פעילה. כל שינוי נשמר בחתימה ומאושר בקוד מנהל.';
-    const c = summaryCounts();
-    const metric = (label, id, v) => '<span>' + label + ': <b id="' + id + '">' + escapeHtml(v == null ? NO_DATA_TEXT : String(v)) + '</b></span>';
-    document.getElementById('sosGapSummary').innerHTML =
-      metric('חברים', 'sosGapMemberCount', c.members) + metric('מנהלים', 'sosGapAdminCount', c.admins) + metric('ממתינים לאישור', 'sosGapPendingCount', c.pending);
+    } else st.textContent = '';
     if (App.GroupUpdate && !reportsOnly) App.GroupUpdate.decorate(top);
   }
 
-  function localMatches(q) {
-    const f = FGA();
-    const out = [];
-    const seen = new Set();
-    const push = (u) => {
-      if (!u || !u.pubkey || seen.has(u.pubkey)) return;
-      seen.add(u.pubkey);
-      out.push(u);
-    };
-    const direct = queryPubkey(q);
-    if (direct) push(userView(direct));
-    const lq = q.toLowerCase();
-    const root = configuredRoot();
-    if (root) {
-      const ru = userView(root);
-      if (root.indexOf(lq) !== -1 || displayName(root, ru.profile).toLowerCase().indexOf(lq) !== -1) push(ru);
-    }
-    if (isV2()) f.directory(q).forEach((r) => push(userView(r.pubkey, r)));
-    return { out, push };
-  }
-
-  /** Same discovery as the chat "new conversation" search (profile cache + relay profile search). */
-  async function doSearch(raw) {
+  /** People who match the search but are not in the list: a pasted key, or a profile that never registered here. */
+  async function searchBeyondList(listed) {
     const seq = ++searchSeq;
-    searchQuery = String(raw || '').trim().slice(0, 120);
     const box0 = document.getElementById('sosGapSearchResults');
     if (!box0) return;
-    if (!searchQuery) {
-      box0.innerHTML = '';
-      return;
-    }
-    const m = localMatches(searchQuery);
-    box0.innerHTML = m.out.map((u) => userRowHtml(u)).join('') + '<div class="gap-sub">מחפש…</div>';
-    let remote = [];
-    if (searchQuery.length >= 2 && typeof App.searchProfilesByName === 'function') {
-      try {
-        remote = (await App.searchProfilesByName(searchQuery, { limit: 20 })) || [];
-      } catch (_e) {
-        remote = [];
-      }
+    box0.innerHTML = '';
+    const q = dirQuery;
+    if (q.length < 2) return;
+    const found = new Map();
+    const direct = queryPubkey(q);
+    if (direct && !listed.has(direct)) found.set(direct, userView(direct));
+    if (!direct && typeof App.searchProfilesByName === 'function') {
+      const remote = (await App.searchProfilesByName(q, { limit: 20 }).catch(() => [])) || [];
+      remote.forEach((p) => {
+        const pk = String((p && p.pubkey) || '').toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(pk) || listed.has(pk)) return;
+        if (!(profiles.get(pk) || {}).name) profiles.set(pk, { name: String(p.name || ''), picture: String(p.picture || '') });
+        found.set(pk, userView(pk));
+      });
     }
     const box = document.getElementById('sosGapSearchResults');
     if (seq !== searchSeq || !box) return;
-    remote.forEach((p) => {
-      const pk = String((p && p.pubkey) || '').toLowerCase();
-      if (!/^[0-9a-f]{64}$/.test(pk)) return;
-      if (!(profiles.get(pk) || {}).name) profiles.set(pk, { name: String(p.name || ''), picture: String(p.picture || '') });
-      m.push(userView(pk));
-    });
-    box.innerHTML = m.out.map((u) => userRowHtml(u)).join('') || '<div class="gap-sub">לא נמצאו משתמשים</div>';
+    box.innerHTML = Array.from(found.values()).map((u) => userRowHtml(u)).join('');
   }
 
   // ---------------------------------------------------------------- tabs
@@ -911,29 +756,30 @@
     if (!isV2()) {
       body.innerHTML =
         '<div class="gap-list" id="sosGapMemberList">' + (root ? userRowHtml(userView(root), { rootCard: true }) : '') + '</div>' +
-        '<p class="gap-note">רשימת החברים המלאה תוצג לאחר הפעלת מערכת הניהול. בינתיים אפשר לחפש כל משתמש בשדה החיפוש ולפתוח את כרטיס הניהול שלו.</p>';
+        '<p class="gap-note">רשימת המשתמשים תוצג אחרי הפעלת מערכת הניהול.</p>';
       return;
     }
-    const s = sections();
-    if (!knownUsers && !knownUsersLoading && !knownUsersError) loadKnownUsers();
-    let html =
-      '<div class="gap-dir-filters" id="sosGapDirFilters" role="group" aria-label="סינון משתמשים">' +
+    if (!knownUsers && !knownUsersLoading) loadKnownUsers();
+    body.innerHTML =
+      '<div class="gap-toolbar"><div class="gap-search">' + iconSvg('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4') +
+      '<input id="sosGapUserSearch" type="search" autocomplete="off" maxlength="120" placeholder="חיפוש משתמש" aria-label="חיפוש משתמש"></div>' +
+      '<button type="button" class="gap-btn" id="sosGapDirRefresh" data-act="dir-refresh">רענון</button></div>' +
+      '<div class="gap-filters" id="sosGapDirFilters" role="group" aria-label="סינון משתמשים">' +
       DIR_FILTERS.map((x) =>
-        '<button type="button" class="gap-btn' + (x.id === dirFilter ? ' primary' : '') + '" data-act="dir-filter" data-filter="' + x.id + '" aria-pressed="' + (x.id === dirFilter) + '">' + escapeHtml(x.label) + '</button>'
+        '<button type="button" class="gap-filter' + (x.id === dirFilter ? ' on' : '') + '" data-act="dir-filter" data-filter="' + x.id + '" aria-pressed="' + (x.id === dirFilter) + '">' + escapeHtml(x.label) + ' <b data-count="' + x.id + '"></b></button>'
       ).join('') +
-      '<button type="button" class="gap-btn" id="sosGapDirRefresh" data-act="dir-refresh">רענון</button>' +
       '</div>' +
-      '<div class="gap-search"><label for="sosGapDirSearch">חיפוש ברשימה</label>' +
-      '<input id="sosGapDirSearch" type="search" autocomplete="off" maxlength="120" placeholder="שם או מזהה משתמש"></div>' +
-      '<div class="gap-sub" id="sosGapDirCount" aria-live="polite"></div>' +
-      '<div class="gap-actions" id="sosGapBulk"></div>' +
-      '<div class="gap-list" id="sosGapMemberList"></div>';
-    body.innerHTML = html;
-    const input = document.getElementById('sosGapDirSearch');
+      '<div class="gap-listhead"><span class="gap-sub" id="sosGapDirCount" aria-live="polite"></span><span id="sosGapBulk"></span></div>' +
+      '<div class="gap-list" id="sosGapMemberList"></div>' +
+      '<div class="gap-list" id="sosGapSearchResults"></div>';
+    const input = document.getElementById('sosGapUserSearch');
     input.value = dirQuery;
     input.addEventListener('input', () => {
-      dirQuery = String(input.value || '').trim().slice(0, 120);
-      renderDirList();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        dirQuery = String(input.value || '').trim().slice(0, 120);
+        renderDirList();
+      }, 200);
     });
     renderDirList();
   }
@@ -973,10 +819,10 @@
     );
   }
 
-  function dirFilterMatch(u) {
-    if (dirFilter === 'ALL') return true;
-    if (dirFilter === 'ACTIVE') return u.member;
-    return u.status === dirFilter;
+  function dirFilterMatch(u, filter) {
+    if (filter === 'ALL') return true;
+    if (filter === 'ACTIVE') return u.member;
+    return u.status === filter;
   }
 
   function dirQueryMatch(u) {
@@ -1008,23 +854,27 @@
     if (root) pks.add(root);
     const all = Array.from(pks).map((pk) => userView(pk, canon.get(pk) || null));
     const shown = all
-      .filter((u) => dirFilterMatch(u) && dirQueryMatch(u))
+      // a search looks at everyone, whatever filter is chosen
+      .filter((u) => (dirQuery ? dirQueryMatch(u) : dirFilterMatch(u, dirFilter)))
       .sort((a, b) => (b.isRoot ? 1 : 0) - (a.isRoot ? 1 : 0) || (b.lastActiveAt || 0) - (a.lastActiveAt || 0) || byName(a, b));
-    list.innerHTML = shown.slice(0, DIR_MAX_ROWS).map(dirRowHtml).join('') || '<div class="gap-sub">לא נמצאו משתמשים</div>';
+    list.innerHTML = shown.slice(0, DIR_MAX_ROWS).map(dirRowHtml).join('') || '<p class="gap-empty">' + (knownUsersLoading ? 'טוען…' : dirQuery ? 'לא נמצאו משתמשים' : 'אין משתמשים ברשימה הזו') + '</p>';
+    DIR_FILTERS.forEach((x) => {
+      const n = document.querySelector('#sosGapDirFilters [data-count="' + x.id + '"]');
+      if (n) n.textContent = knownUsers ? String(all.filter((u) => dirFilterMatch(u, x.id)).length) : '';
+    });
+    searchBeyondList(new Set(all.map((u) => u.pubkey)));
     const pendingShown = shown.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
     const bulk = document.getElementById('sosGapBulk');
     if (bulk) {
       bulk.innerHTML =
         pendingShown.length > 1 && sections().removeMembers
-          ? '<button type="button" class="gap-btn" data-act="confirm-all" data-mutation="1">אישור כל הממתינים ברשימה (' + pendingShown.length + ')</button>'
+          ? '<button type="button" class="gap-btn" data-act="confirm-all" data-mutation="1">אישור כולם (' + pendingShown.length + ')</button>'
           : '';
       bulk.dataset.pks = pendingShown.join(',');
     }
-    const pendingMetric = document.getElementById('sosGapPendingCount');
-    if (pendingMetric && knownUsers) pendingMetric.textContent = String(all.filter((u) => u.status === 'LEGACY').length);
     if (count) {
-      let txt = shown.length + ' מתוך ' + all.length + ' משתמשים';
-      if (shown.length > DIR_MAX_ROWS) txt += ' (מוצגים ' + DIR_MAX_ROWS + ' ראשונים – אפשר לחפש)';
+      let txt = shown.length === 1 ? 'משתמש אחד' : shown.length + ' משתמשים';
+      if (shown.length > DIR_MAX_ROWS) txt += ', מוצגים ' + DIR_MAX_ROWS + ' הראשונים';
       if (knownUsersLoading) txt += ' · טוען משתמשים…';
       else if (knownUsersError) txt += ' · ' + errText({ code: knownUsersError });
       count.textContent = txt;
@@ -1055,6 +905,7 @@
       });
     } else knownUsersError = (res && res.code) || 'RELAY_QUERY_FAILED';
     if (activeTab === 'members') renderDirList();
+    refreshChrome();
     if (selectedMember) renderDrawer();
     return res;
   }
@@ -1081,7 +932,7 @@
         )
         .join('') +
       '</div>' +
-      '<p class="gap-note">כדי למנות מנהל חדש: חפשו את המשתמש, פתחו את כרטיס הניהול שלו ובחרו תפקיד.</p>';
+      '<p class="gap-note">כדי למנות מנהל, פתחו את המשתמש ב"כל המשתמשים" ובחרו תפקיד.</p>';
   }
 
   function GR() {
@@ -1096,7 +947,7 @@
   function addMemberButtonHtml(u) {
     return (
       '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapAddMember" data-act="add-member" data-pk="' +
-      escapeHtml(u.pubkey) + '" data-mutation="1">הוסף לקבוצה</button></div>'
+      escapeHtml(u.pubkey) + '" data-mutation="1">אישור מחדש</button></div>'
     );
   }
 
@@ -1179,13 +1030,13 @@
     }
     const snap = R.snapshot();
     const head =
-      '<div class="gap-summary"><span>דיווחים פתוחים: <b id="sosGapReportUnresolved">' + (snap.ok ? snap.unresolved : '—') + '</b></span></div>' +
-      '<div class="gap-actions"><button type="button" class="gap-btn" data-act="reports-refresh">רענון</button></div>';
+      '<div class="gap-listhead"><span class="gap-sub">דיווחים פתוחים: <b id="sosGapReportUnresolved">' + (snap.ok ? snap.unresolved : '—') + '</b></span>' +
+      '<button type="button" class="gap-btn" data-act="reports-refresh">רענון</button></div>';
     const rows = snap.ok ? snap.rows : [];
     body.innerHTML =
       head +
       '<div class="gap-list" id="sosGapReportList">' +
-      (snap.ok ? rows.map((r) => reportRowHtml(r, s)).join('') || '<p class="gap-note">אין דיווחים.</p>' : '<div class="gap-sub">טוען…</div>') +
+      (snap.ok ? rows.map((r) => reportRowHtml(r, s)).join('') || '<p class="gap-empty">אין דיווחים</p>' : '<div class="gap-sub">טוען…</div>') +
       '</div>';
     if (!snap.ok || Date.now() - snap.loadedAt > 30000) {
       R.loadInbox()
@@ -1297,7 +1148,7 @@
       ? f.auditLog().concat(extra).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).reverse().slice(0, 200)
       : [];
     if (!rows.length) {
-      body.innerHTML = '<p class="gap-note">עדיין אין פעילות ניהולית.</p>';
+      body.innerHTML = '<p class="gap-empty">עדיין אין פעילות</p>';
       return;
     }
     const who = (pk) => (pk ? displayName(pk, profileOf(pk)) : '');
@@ -1317,53 +1168,56 @@
       '</div>';
   }
 
-  // ---------------------------------------------------------------- advanced (technical / reference, collapsed)
+  // ---------------------------------------------------------------- settings
 
-  function advancedHtml() {
+  /** The name of a group is approved by SOS010 and kept for it, so it is not edited in the group's own site. */
+  function nameIsFixed() {
+    return !!globalThis.SOS_GROUP;
+  }
+
+  function settingsHtml() {
     const f = FGA();
     const g = GCS();
     const info = groupInfo();
     const s = isV2() ? sections() : {};
     const src = safeLogoSrc(info.logoRef);
     const n = App.FirstGroupNetworkAuthority;
-    let html =
-      '<details class="gap-adv" id="sosGapAdvanced"' + (advancedOpen ? ' open' : '') + '><summary>הגדרות מתקדמות</summary>' +
-      '<h3>פרטי הקבוצה</h3>' +
-      '<div class="gap-row"><label>שם הקבוצה</label><div id="sosGapViewName">' + escapeHtml(info.displayName) + '</div></div>' +
-      '<div class="gap-row"><label>תיאור</label><div id="sosGapViewDesc">' + escapeHtml(info.description || 'אין תיאור') + '</div></div>' +
-      '<div class="gap-row"><label>לוגו הקבוצה</label><div>' +
-      (src ? '<img id="sosGapViewLogo" alt="לוגו הקבוצה" style="max-height:64px;border-radius:8px" src="' + escapeHtml(src) + '">' : 'אין לוגו') +
-      '</div></div>';
+    const card = (title, inner) => '<section class="gap-section"><h3>' + title + '</h3>' + inner + '</section>';
+    const shownLogo = src || (window.SosGroupBrand ? window.SosGroupBrand.logo() : '');
+    const logo = shownLogo ? '<img id="sosGapViewLogo" class="gap-logo" alt="לוגו הקבוצה" src="' + escapeHtml(shownLogo) + '">' : '<span class="gap-sub">אין לוגו</span>';
+    let html = '';
+    const fixedName = '<div class="gap-row"><span class="gap-label">שם הקבוצה</span><b id="sosGapViewName"><bdi>' + escapeHtml(window.SosGroupBrand && nameIsFixed() ? window.SosGroupBrand.name() : info.displayName) + '</bdi></b></div>';
+    if (!s.editDetails) {
+      html += card('פרטי הקבוצה', fixedName +
+        '<div class="gap-row"><span class="gap-label">תיאור</span><div id="sosGapViewDesc">' + escapeHtml(info.description || 'אין תיאור') + '</div></div>' +
+        '<div class="gap-row"><span class="gap-label">לוגו</span><div>' + logo + '</div></div>');
+    }
     if (s.editDetails) {
-      html +=
-        '<div class="gap-row"><label for="sosGapName">עריכת שם</label><input id="sosGapName" maxlength="80" value="' + escapeHtml(info.displayName) + '"></div>' +
-        '<div class="gap-row"><label for="sosGapDesc">עריכת תיאור</label><textarea id="sosGapDesc" rows="3" maxlength="280">' + escapeHtml(info.description) + '</textarea></div>' +
-        '<div class="gap-row"><label for="sosGapLogoFile">החלפת לוגו</label><input id="sosGapLogoFile" type="file" accept="image/png,image/jpeg,image/webp">' +
-        '<div id="sosGapLogoPreview"></div></div>' +
+      html += card('פרטי הקבוצה',
+        (nameIsFixed() ? fixedName : '<div class="gap-row"><label for="sosGapName">שם הקבוצה</label><input id="sosGapName" maxlength="80" value="' + escapeHtml(info.displayName) + '"></div>') +
+        '<div class="gap-row"><label for="sosGapDesc">תיאור</label><textarea id="sosGapDesc" rows="3" maxlength="280">' + escapeHtml(info.description) + '</textarea></div>' +
+        '<div class="gap-row"><label for="sosGapLogoFile">לוגו</label><div class="gap-logo-row"><span id="sosGapLogoPreview">' + logo + '</span>' +
+        '<input id="sosGapLogoFile" type="file" accept="image/png,image/jpeg,image/webp"></div></div>' +
         '<div class="gap-actions"><button type="button" class="gap-btn primary" data-act="save-details" data-mutation="1">' + LABELS.SAVE_DETAILS + '</button>' +
         (src ? '<button type="button" class="gap-btn" data-act="remove-logo" data-mutation="1">הסרת לוגו</button>' : '') +
-        '</div>';
+        '</div>');
     }
     if (canActivateControl()) {
-      html +=
-        '<h3>הפעלת מערכת הניהול</h3>' +
-        '<p class="gap-sub">פעולה חד־פעמית של המנהל הראשי: יוצרת את שרשרת הבקרה החתומה של הקבוצה, בלי מנהלים נוספים ובלי חברים. תתבקשו לאשר בקוד מנהל.</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapActivateControl" data-act="activate-control" data-gate15="1">הפעלת מערכת הניהול</button></div>';
+      html += card('הפעלת מערכת הניהול',
+        '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapActivateControl" data-act="activate-control" data-gate15="1">הפעלת מערכת הניהול</button></div>');
     }
     if (!isV2() && admissionServiceActive() && f.isConfiguredRoot(actor())) {
-      html +=
-        '<h3>שירות ישן שכבר לא בשימוש</h3>' +
-        '<p class="gap-sub" id="sosGapAdmissionActive">שירות צירוף אוטומטי מהתקופה שבה הצטרפו עם הזמנה. אפשר לבטל את ההרשאה שלו.</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapDeactivateAdmission" data-act="deactivate-admission" data-gate2="1">ביטול ההרשאה</button></div>';
+      html += card('שירות ישן שכבר לא בשימוש',
+        '<p class="gap-note" id="sosGapAdmissionActive">לשירות הצירוף מתקופת ההזמנות עדיין יש הרשאה.</p>' +
+        '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapDeactivateAdmission" data-act="deactivate-admission" data-gate2="1">ביטול ההרשאה</button></div>');
     }
     if (App.GroupUpdate && App.GroupUpdate.enabled() && f.isConfiguredRoot(actor())) {
-      html +=
-        '<h3>גרסת האתר</h3><p class="gap-sub" id="sosGapVersion">' + escapeHtml(App.GroupUpdate.statusText()) + '</p>' +
-        '<div class="gap-actions"><button type="button" class="gap-btn" data-act="check-update">בדיקת עדכון</button></div>';
+      html += card('גרסת האתר', '<p class="gap-note" id="sosGapVersion">' + escapeHtml(App.GroupUpdate.statusText()) + '</p>' +
+        '<div class="gap-actions"><button type="button" class="gap-btn" data-act="check-update">בדיקת עדכון</button></div>');
     }
     const signerPk = controlProbe && controlProbe.admin2faSignerPubkey;
     html +=
-      '<h3>מידע טכני</h3><ul class="gap-ref">' +
+      '<details class="gap-section" id="sosGapAdvanced"><summary>מידע טכני</summary><ul class="gap-ref">' +
       (signerPk ? '<li>חותם אימות מנהל: <span class="gap-mono" id="sosGapAdmin2faSigner">' + escapeHtml(signerPk) + '</span></li>' : '') +
       '<li>מזהה קבוצה: <span class="gap-mono">' + escapeHtml(f.FIRST_GROUP_ID) + '</span></li>' +
       '<li>מצב מערכת הניהול: <span class="gap-mono" id="sosGapControlCode">' + escapeHtml(controlStatus()) + '</span></li>' +
@@ -1375,7 +1229,7 @@
       f.ROLES.filter((r) => r.id !== 'INVITER').map(
         (r) =>
           '<tr><td>' + escapeHtml(r.label) + '</td><td>' +
-          escapeHtml(r.id === 'ROOT' ? 'כל ההרשאות (לא ניתן להעברה)' : r.preset ? liveCaps(r.preset).map((c) => f.CAP_LABELS[c]).join(', ') : r.id === 'MEMBER' ? 'חברות פעילה' : 'שילוב הרשאות') +
+          escapeHtml(r.id === 'ROOT' ? 'כל ההרשאות (לא ניתן להעברה)' : r.preset ? liveCaps(r.preset).map((c) => f.CAP_LABELS[c]).join(', ') : r.id === 'MEMBER' ? 'פרסום ותגובות' : 'שילוב הרשאות') +
           '</td></tr>'
       ).join('') +
       '</tbody></table>' +
@@ -1387,9 +1241,8 @@
     return html;
   }
 
-  function bindAdvanced() {
-    const d = document.getElementById('sosGapAdvanced');
-    if (d) d.addEventListener('toggle', () => (advancedOpen = d.open));
+  function renderSettings(body) {
+    body.innerHTML = settingsHtml();
     const file = document.getElementById('sosGapLogoFile');
     if (file) {
       file.addEventListener('change', async () => {
@@ -1403,7 +1256,7 @@
           return;
         }
         window.__SOS_GAP_LOGO_DATA__ = data;
-        if (prev) prev.innerHTML = '<img alt="תצוגה מקדימה" style="max-height:64px;border-radius:8px" src="' + escapeHtml(data) + '">';
+        if (prev) prev.innerHTML = '<img alt="תצוגה מקדימה" class="gap-logo" src="' + escapeHtml(data) + '">';
       });
     }
   }
@@ -1552,21 +1405,20 @@
       '<div class="gap-user-main"><div class="gap-user-name" data-name-pk="' + escapeHtml(u.pubkey) + '">' + escapeHtml(displayName(u.pubkey, u.profile)) + '</div>' +
       '<div class="gap-sub gap-mono">' + escapeHtml(shortPk(u.pubkey)) + '</div>' +
       '<div class="gap-sub">' +
-      (u.isRoot ? '<span class="gap-chip root">' + escapeHtml(u.roleLabel) + '</span>' : 'תפקיד נוכחי: ' + escapeHtml(u.member ? u.roleLabel : NO_DATA_TEXT)) +
-      ' · ' + escapeHtml(u.statusLabel) + '</div></div></div>';
+      (u.isRoot ? '<span class="gap-chip root">' + escapeHtml(u.roleLabel) + '</span>' : '<span class="gap-chip" data-status="' + escapeHtml(u.status) + '">' + escapeHtml(u.statusLabel) + '</span>' + (u.member && u.role !== 'MEMBER' ? ' <span class="gap-chip">' + escapeHtml(u.roleLabel) + '</span>' : '')) + '</div></div></div>';
     let foot = '';
     if (reportsOnly) {
       // moderation-only mode: no role/permission editor, no membership actions
     } else if (u.isRoot) {
       body +=
-        '<p class="gap-note" id="sosGapRootLocked">המנהל הראשי הוא הבעלים של הקבוצה. התפקיד וההרשאות שלו מוגנים ולא ניתן לשנות או להסיר אותם.</p>' +
+        '<p class="gap-note" id="sosGapRootLocked">אי אפשר לשנות או להסיר את המנהל הראשי.</p>' +
         '<h3>הרשאות</h3>' + capsEditorHtml(caps, () => true, () => false, false);
     } else if (isV2() && (u.status === 'BLOCKED' || u.status === 'REMOVED')) {
       body +=
         '<p class="gap-note" id="sosGapUserStateNote">' +
         (u.status === 'BLOCKED'
           ? 'המשתמש חסום. הוא לא יכול לפרסם, להגיב או לנהל, והתוכן שלו מוסתר ב-SOS.'
-          : 'המשתמש הוסר מהקבוצה. הוא לא יצורף מחדש אוטומטית. אפשר להוסיף אותו שוב ידנית, בלי הרשאות.') +
+          : 'המשתמש הוסר מהקבוצה ולא יכול לפרסם או להגיב.') +
         '</p>';
       if (u.status === 'REMOVED' && s.removeMembers) foot = addMemberButtonHtml(u);
     } else if (isV2() && u.status === 'UNKNOWN' && f.defaultMembershipApplies()) {
@@ -1583,26 +1435,20 @@
       }
       body +=
         '<p class="gap-note" id="sosGapLegacyNote" data-known="' + (checking ? 'checking' : '0') + '">' +
-        (checking ? 'בודק אם זה חשבון SOS…' : 'זה אינו חשבון SOS מוכר. המשתמש צריך קודם להירשם באתר הקבוצה.') +
+        (checking ? 'בודק…' : 'המשתמש לא נרשם לקבוצה.') +
         '</p>';
-    } else if (isV2() && !u.member && u.status !== 'LEGACY') {
-      body +=
-        '<h3>הוספה לקבוצה</h3>' +
-        '<p class="gap-note">המשתמש יצורף לקבוצה כחבר רגיל, בלי הרשאות. אחר כך תוכלו להעניק לו הרשאות.</p>';
-      foot = s.removeMembers ? addMemberButtonHtml(u) : '<p class="gap-note">רק מי שיש לו הרשאת ניהול חברים יכול להוסיף לקבוצה.</p>';
+    } else if (isV2() && u.status === 'LEGACY') {
+      body += '<p class="gap-note" id="sosGapLegacyNote" data-known="1">המשתמש מחכה לאישור. עד האישור הוא לא יכול לפרסם או להגיב.</p>';
+      if (s.removeMembers) {
+        foot = '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapConfirmMember" data-act="confirm-member" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">אישור המשתמש</button></div>';
+      }
+    } else if (isV2() && !u.member) {
+      body += '<p class="gap-note">אי אפשר לשנות את המשתמש כרגע.</p>';
     } else {
       const current = u.assigned;
       const draft = draftCaps || current;
       const grantable = grantableFor(u.pubkey);
       const draftRole = roleForCaps(draft);
-      const legacy = isV2() && u.status === 'LEGACY';
-      if (legacy) {
-        body +=
-          '<p class="gap-note" id="sosGapLegacyNote" data-known="1">המשתמש נרשם וממתין לאישור. עד האישור הוא לא יכול לפרסם ולהגיב. אפשר לאשר אותו כחבר רגיל, בלי הרשאות, ' +
-          'או לבחור הרשאות ולשמור – הצירוף לקבוצה ייעשה באותה פעולה. שום הרשאה לא ניתנת אוטומטית.</p>';
-      } else if (!u.member) {
-        body += '<p class="gap-note">המשתמש עדיין לא מופיע כחבר בקבוצה. לאחר הפעלת מערכת הניהול תוכלו להוסיף אותו ולהעניק לו תפקיד. כבר עכשיו אפשר להכין תפקיד והרשאות.</p>';
-      }
       body +=
         '<h3>תפקיד</h3><div id="sosGapRoleOptions" role="radiogroup" aria-label="תפקיד">' +
         EDITABLE_ROLES.map((id) => {
@@ -1615,15 +1461,11 @@
         '</div>' +
         '<h3>ניהול הרשאות</h3>' +
         capsEditorHtml(caps, (c) => draft.indexOf(c) !== -1, (c) => grantable.indexOf(c) !== -1, true);
-      const canSave = isV2() && (u.member || (legacy && !!s.removeMembers));
+      const canSave = isV2() && u.member;
       foot =
         (isV2() ? '' : '<p class="gap-note" id="sosGapSaveNote">' + SAVE_AFTER_ACTIVATION_TEXT + '</p>') +
         '<div class="gap-actions">' +
-        '<button type="button" class="gap-btn primary" id="sosGapSaveUser" data-act="save-user" data-mutation="1"' + (canSave ? '' : ' disabled') + '>שמור שינויים</button>' +
-        (legacy && s.removeMembers
-          ? '<button type="button" class="gap-btn" id="sosGapConfirmMember" data-act="confirm-member" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">אישור כחבר</button>'
-          : !u.member ? '<button type="button" class="gap-btn" data-mutation="1" disabled>הוסף לקבוצה</button>' : '') +
-        '</div>';
+        '<button type="button" class="gap-btn primary" id="sosGapSaveUser" data-act="save-user" data-mutation="1"' + (canSave ? '' : ' disabled') + '>שמור שינויים</button></div>';
     }
     body += userActionsHtml(u, s, me);
     el.innerHTML =
@@ -1661,33 +1503,46 @@
       '<div class="gap-item" data-request-id="' + escapeHtml(r.requestId) + '">' + avatarHtml(r.from, prof) +
       '<div class="gap-user-main"><div><b>' + escapeHtml(r.name) + '</b> <span class="gap-chip">' + escapeHtml(REQ().STATUS[r.status] || '') + '</span></div>' +
       '<div class="gap-sub">מבקש: <span data-name-pk="' + escapeHtml(r.from) + '">' + escapeHtml(displayName(r.from, prof)) + '</span> · ' +
-      escapeHtml(new Date(r.createdAt * 1000).toLocaleDateString('he-IL')) + '</div>' +
+      escapeHtml(new Date(r.createdAt * 1000).toLocaleDateString('he-IL')) + ' · ' + escapeHtml(window.SosGroupNames.categoryLabel(r.category)) + '</div>' +
       (r.description ? '<div class="gap-sub">' + escapeHtml(r.description) + '</div>' : '') +
-      (r.group ? '<a href="' + escapeHtml(r.group.url) + '" target="_blank" rel="noopener" style="color:#8eb6ff">' + escapeHtml(r.group.url) + '</a>' : '') +
+      (r.group ? '<a href="' + escapeHtml(r.group.url) + '" target="_blank" rel="noopener">' + escapeHtml(r.group.url) + '</a>' : '') +
       '</div>' +
-      (r.status === 'PENDING'
-        ? '<button type="button" class="gap-btn primary" data-act="group-approve" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">אישור</button>' +
-          '<button type="button" class="gap-btn danger" data-act="group-reject" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">דחייה</button>'
-        : '') +
+      groupRequestActions(r) +
       '</div>'
     );
   }
 
+  function groupRequestActions(r) {
+    const btn = (act, label, cls) => '<button type="button" class="gap-btn' + cls + '" data-act="' + act + '" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">' + label + '</button>';
+    if (r.status === 'APPROVED') return btn('group-reject', 'ביטול האישור', '');
+    if (r.status !== 'PENDING') return '';
+    const taken = REQ().nameTaken(r.name, r.requestId);
+    return (taken ? '<span class="gap-chip warn">השם תפוס</span>' : btn('group-approve', 'אישור', ' primary')) + btn('group-reject', 'דחייה', ' danger');
+  }
+
   function renderGroups(body) {
+    const rows = (groupRequests || []).slice().sort((a, b) => (b.status === 'PENDING' ? 1 : 0) - (a.status === 'PENDING' ? 1 : 0) || b.createdAt - a.createdAt);
     body.innerHTML =
-      '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapOpenGroup" data-act="open-group">➕ פתיחת קבוצה חדשה</button>' +
-      '<button type="button" class="gap-btn" data-act="groups-refresh">רענון</button></div>' +
-      '<h3>בקשות לפתיחת קבוצה</h3><div class="gap-list" id="sosGapGroupRequests">' +
-      (groupRequests ? groupRequests.map(groupRequestHtml).join('') || '<p class="gap-note">אין בקשות.</p>' : '<p class="gap-sub">טוען…</p>') +
+      '<div class="gap-listhead"><button type="button" class="gap-btn" data-act="groups-refresh">רענון</button>' +
+      '<button type="button" class="gap-btn primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קבוצה חדשה</button></div>' +
+      '<div class="gap-list" id="sosGapGroupRequests">' +
+      (groupRequests ? rows.map(groupRequestHtml).join('') || '<p class="gap-empty">אין בקשות</p>' : '<p class="gap-empty">טוען…</p>') +
       '</div>';
-    if (!groupRequests || Date.now() - groupRequestsAt > 30000) loadGroupRequests();
+    if (!groupRequests || Date.now() - groupRequestsAt > 5000) loadGroupRequests();
   }
 
   async function loadGroupRequests() {
     groupRequestsAt = Date.now();
-    const rows = await REQ().load().catch(() => []);
+    const rows = await REQ().load().catch(() => null);
+    showGroupRequests(rows || groupRequests || []);
+  }
+
+  /** Also called when the notifications find a new request, so an open list and its red number stay current. */
+  function showGroupRequests(rows) {
     if (!canOpenNewGroup()) return;
     groupRequests = rows;
+    groupRequestsAt = Date.now();
+    if (isOpen()) refreshChrome();
     if (isOpen() && activeTab === 'groups') renderGroups(document.getElementById('sosGapBodyMain'));
   }
 
@@ -1701,7 +1556,8 @@
     }
     const s = isV2() ? sections() : null;
     let tab = TAB_ALIASES[tabId] || tabId;
-    if (!tabAllowed(tab, s)) tab = firstAllowedTab(s);
+    if (tab !== activeTab || !wantedTab) wantedTab = tab;
+    tab = tabAllowed(wantedTab, s) ? wantedTab : firstAllowedTab(s);
     activeTab = tab;
     renderedFingerprint = stateFingerprint();
     refreshChrome();
@@ -1710,7 +1566,7 @@
       if (top) top.innerHTML = '';
       if (!body) return;
       if (!canSeeReportsEntry() || tab !== 'reports') {
-        body.innerHTML = '<p>אין לכם הרשאה לצפות בדיווחים.</p>';
+        body.innerHTML = '<p class="gap-empty">אין לכם הרשאה לצפות בדיווחים.</p>';
         closeDrawer();
         return;
       }
@@ -1721,20 +1577,20 @@
     renderTop();
     if (!body) return;
     if (isV2() && !canSeeGroupAdminMenu() && !needsBootstrap()) {
-      body.innerHTML = '<p>אין לכם הרשאות ניהול בקבוצה.</p>';
+      body.innerHTML = '<p class="gap-empty">אין לכם הרשאות ניהול בקבוצה.</p>';
       closeDrawer();
       return;
     }
     if (tab === 'groups') {
       body.innerHTML = '<div id="sosGapBodyMain"></div>';
       renderGroups(body.firstElementChild);
-    } else if (tab === 'admins') renderAdmins(body);
+    } else if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg });
+    else if (tab === 'settings') renderSettings(body);
+    else if (tab === 'admins') renderAdmins(body);
     else if (tab === 'reports') renderReports(body);
     else if (tab === 'activity') renderActivity(body);
     else if (tabAllowed('members', s)) renderMembers(body);
-    else body.innerHTML = '<p class="gap-note">חפשו משתמש כדי לראות את התוכן שלו.</p>';
-    body.insertAdjacentHTML('beforeend', advancedHtml());
-    bindAdvanced();
+    else body.innerHTML = '<p class="gap-empty">אין מה להציג כאן</p>';
     renderDrawer();
   }
 
@@ -1819,6 +1675,7 @@
       return { ok: true };
     }
     if (act === 'close-user') return closeDrawer();
+    if (act === 'close-panel') return close();
     if (act === 'pick-role') {
       const role = el.getAttribute('data-role');
       draftCaps = rolePreset(role);
@@ -1837,22 +1694,13 @@
       // הרשאות הזמנה ישנות אינן מוצגות, ולכן השמירה לא נוגעת בהן.
       const caps = draftCaps ? draftCaps.concat(before.filter((c) => RETIRED_CAPS.indexOf(c) !== -1)) : before.slice();
       const removing = before.some((c) => caps.indexOf(c) === -1);
-      const legacy = userView(target).status === 'LEGACY';
-      const res = legacy
-        ? await run(
-            'שמירת שינויים',
-            () => f.savePermissions(target, caps),
-            caps.length
-              ? 'לצרף את המשתמש לקבוצה ולהעניק לו את ההרשאות שנבחרו?'
-              : 'לצרף את המשתמש לקבוצה כחבר רגיל, בלי הרשאות?'
-          )
-        : await run('שמירת שינויים', () => f.setPermissions(target, caps), removing ? 'לשמור את השינויים? חלק מההרשאות יוסרו.' : null);
+      const res = await run('שמירת שינויים', () => f.setPermissions(target, caps), removing ? 'לשמור את השינויים? חלק מההרשאות יוסרו.' : null);
       if (res && res.ok) draftCaps = null;
       renderDrawer();
       return res;
     }
     if (act === 'add-member') {
-      const res = await run('הוספה לקבוצה', () => f.addMember(pk));
+      const res = await run('אישור המשתמש', () => f.addMember(pk));
       draftCaps = null;
       if (selectedMember) renderDrawer();
       return res;
@@ -1863,7 +1711,14 @@
       const logo = String(window.__SOS_GAP_LOGO_DATA__ || '');
       const info = groupInfo();
       const fields = {};
-      if (name != null && name.trim() !== info.displayName) fields.displayName = name;
+      if (name != null && name.trim() !== info.displayName) {
+        const D = App.GroupDirectory;
+        if (D && D.nameOwner(name, null) && D.nameOwner(name, null).networkTag !== App.NETWORK_TAG) {
+          setMsg(errText({ code: 'NAME_TAKEN' }), 'err');
+          return { ok: false, code: 'NAME_TAKEN' };
+        }
+        fields.displayName = name;
+      }
       if (desc != null && desc.trim() !== info.description) fields.description = desc;
       if (logo) fields.logoRef = logo;
       const res = await run(LABELS.SAVE_DETAILS, () => f.updateMetadata(fields));
@@ -1872,7 +1727,7 @@
     }
     if (act === 'remove-logo') return run('הסרת לוגו', () => f.updateMetadata({ logoRef: '' }), 'להסיר את לוגו הקבוצה?');
     if (act === 'remove-member') {
-      const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk), 'להסיר את החבר מהקבוצה? כל ההרשאות שלו יבוטלו.');
+      const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk), 'להסיר את המשתמש מהקבוצה? כל ההרשאות שלו יבוטלו.');
       if (res && res.ok) closeDrawer();
       return res;
     }
@@ -1935,9 +1790,12 @@
     if (act === 'dir-filter') {
       const want = String(el.getAttribute('data-filter') || 'ALL');
       dirFilter = DIR_FILTERS.some((x) => x.id === want) ? want : 'ALL';
+      dirQuery = '';
+      const field = document.getElementById('sosGapUserSearch');
+      if (field) field.value = '';
       document.querySelectorAll('#sosGapDirFilters [data-filter]').forEach((b) => {
         const on = b.getAttribute('data-filter') === dirFilter;
-        b.classList.toggle('primary', on);
+        b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', String(on));
       });
       renderDirList();
@@ -1951,9 +1809,9 @@
     }
     if (act === 'confirm-member') {
       const res = await run(
-        'אישור כחבר',
+        'אישור המשתמש',
         () => f.confirmLegacyMember(pk),
-        'לאשר את המשתמש כחבר בקבוצה? הוא יצורף כחבר רגיל, בלי הרשאות.'
+        'לאשר את ' + displayName(pk, profileOf(pk)) + '?'
       );
       draftCaps = null;
       if (selectedMember) renderDrawer();
@@ -1974,9 +1832,9 @@
       if (!row) return null;
       const yes = act === 'group-approve';
       const res = await run(
-        yes ? 'אישור הבקשה' : 'דחיית הבקשה',
+        yes ? 'אישור הבקשה' : row.status === 'APPROVED' ? 'ביטול האישור' : 'דחיית הבקשה',
         () => REQ().decide(row, yes),
-        yes ? 'לאשר לפתוח את הקבוצה "' + row.name + '"?' : 'לדחות את הבקשה לקבוצה "' + row.name + '"?'
+        yes ? 'לאשר לפתוח את הקבוצה "' + row.name + '"?' : row.status === 'APPROVED' ? 'לבטל את האישור לקבוצה "' + row.name + '"? השם יהיה פנוי שוב.' : 'לדחות את הבקשה לקבוצה "' + row.name + '"?'
       );
       if (res && res.ok) {
         row.status = yes ? 'APPROVED' : 'REJECTED';
@@ -1991,7 +1849,7 @@
       const res = await run(
         'אישור כל הממתינים',
         () => f.reconcileRegisteredMembers(pks, (n, total) => setMsg('מאשר משתמשים… ' + n + ' מתוך ' + total, '')),
-        'לאשר ' + pks.length + ' משתמשים? כולם יוכלו לפרסם ולהגיב, בלי הרשאות ניהול.'
+        'לאשר ' + pks.length + ' משתמשים? כולם יוכלו לפרסם ולהגיב, '
       );
       if (res && res.granted) setMsg('אושרו ' + res.granted + ' משתמשים' + (res.failed ? ', ' + res.failed + ' נכשלו – אפשר לנסות שוב' : ''), res.failed ? 'err' : 'ok');
       renderDirList();
@@ -2003,6 +1861,29 @@
     return null;
   }
 
+  function iconSvg(d) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  }
+
+  /** Phones: the same side menu slides in from the right. */
+  function toggleSide(on) {
+    shellEl.classList.toggle('side-open', on);
+    shellEl.querySelector('#sosGapMenu').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+
+  /** The logo of the site's own menu (SOS, or the group's). */
+  function refreshLogo() {
+    const own = document.querySelector('.primary-nav__desktop-logo');
+    const box = shellEl.querySelector('#sosGapLogo');
+    if (own) box.replaceChildren(own.cloneNode(true));
+  }
+
+  /** What the menu shows as numbers has to be known before the section is opened. */
+  function loadCounts() {
+    if (isV2() && !reportsOnly && tabAllowed('members') && !knownUsers && !knownUsersLoading) loadKnownUsers();
+    if (canOpenNewGroup() && Date.now() - groupRequestsAt > 30000) loadGroupRequests();
+  }
+
   function ensureShell() {
     if (shellEl) return;
     ensureStyles();
@@ -2010,29 +1891,50 @@
     shellEl.id = 'sosGroupAdminShell';
     shellEl.innerHTML =
       '<div class="gap-panel" role="dialog" aria-modal="true" aria-labelledby="sosGapTitle">' +
-      '<div class="gap-head"><div class="gap-brand"><img id="sosGapLogo" alt="" style="display:none">' +
-      '<h2 id="sosGapTitle" class="gap-sr-only">ניהול קבוצה</h2>' +
-      '<span class="gap-role" id="sosGapRole"></span></div>' +
-      '<button type="button" class="gap-btn" id="sosGapClose" aria-label="סגור ניהול קבוצה">סגור</button></div>' +
+      '<aside class="gap-side" id="sosGapSide">' +
+      '<div class="gap-side__logo" id="sosGapLogo"></div>' +
+      '<div class="gap-side__title"><h2 id="sosGapTitle">לוח הבקרה</h2><span class="gap-role" id="sosGapRole"></span></div>' +
+      '<div class="gap-nav-list" id="sosGapTabs" role="tablist" aria-orientation="vertical"></div>' +
+      '<button type="button" class="gap-nav gap-nav--exit" id="sosGapClose">' + iconSvg('M9 6l6 6-6 6') + '<span>חזרה לאתר</span></button>' +
+      '</aside>' +
+      '<button type="button" class="gap-side-shade" id="sosGapShade" aria-label="סגירת התפריט" tabindex="-1"></button>' +
+      '<div class="gap-main">' +
+      '<header class="gap-head"><button type="button" class="gap-icon-btn gap-menu-btn" id="sosGapMenu" aria-label="תפריט" aria-expanded="false">' + iconSvg('M4 7h16M4 12h16M4 17h16') + '</button>' +
+      '<h1 id="sosGapPageTitle"></h1>' +
+      '<button type="button" class="gap-icon-btn gap-menu-btn" data-act="close-panel" aria-label="סגירה">' + iconSvg('M6 6l12 12M18 6L6 18') + '</button></header>' +
       '<div class="gap-top" id="sosGapTop"></div>' +
-      '<div class="gap-tabs" id="sosGapTabs" role="tablist"></div>' +
-      '<div class="gap-body" id="sosGapBody"></div>' +
-      '<div class="gap-msg" id="sosGapMsg" role="status"></div>' +
-      '<div id="sosGapConfirm" role="alertdialog" aria-modal="true"><div class="gap-confirm-box"><p id="sosGapConfirmText"></p>' +
-      '<div class="gap-actions"><button type="button" class="gap-btn danger" id="sosGapConfirmOk">' + LABELS.CONFIRM + '</button>' +
+      '<div class="gap-body" id="sosGapBody" role="tabpanel"></div>' +
+      '<div class="gap-msg" id="sosGapMsg" role="status"></div></div>' +
+      '<div id="sosGapConfirm" role="alertdialog" aria-modal="true" aria-labelledby="sosGapConfirmText"><div class="gap-confirm-box"><p id="sosGapConfirmText"></p>' +
+      '<div class="gap-actions"><button type="button" class="gap-btn primary" id="sosGapConfirmOk">' + LABELS.CONFIRM + '</button>' +
       '<button type="button" class="gap-btn" id="sosGapConfirmCancel">' + LABELS.CANCEL + '</button></div></div></div>' +
       '</div>';
     document.body.appendChild(shellEl);
     const tabs = shellEl.querySelector('#sosGapTabs');
     TABS.forEach((t) => {
+      if ('group' in t) {
+        const h = document.createElement('div');
+        h.className = 'gap-nav__section';
+        h.dataset.first = t.id;
+        h.textContent = t.group;
+        tabs.appendChild(h);
+      }
       const b = document.createElement('button');
       b.type = 'button';
+      b.className = 'gap-nav';
       b.dataset.tab = t.id;
       b.setAttribute('role', 'tab');
-      b.textContent = t.label;
-      b.addEventListener('click', () => renderTab(t.id));
+      b.innerHTML = iconSvg(t.icon) + '<span>' + escapeHtml(t.label) + '</span><b class="gap-nav__badge" hidden></b>';
+      b.addEventListener('click', () => {
+        toggleSide(false);
+        setMsg('', '');
+        wantedTab = '';
+        renderTab(t.id);
+      });
       tabs.appendChild(b);
     });
+    shellEl.querySelector('#sosGapMenu').addEventListener('click', () => toggleSide(true));
+    shellEl.querySelector('#sosGapShade').addEventListener('click', () => toggleSide(false));
     shellEl.querySelector('#sosGapClose').addEventListener('click', close);
     shellEl.addEventListener('error', onAvatarError, true);
     shellEl.addEventListener('click', (ev) => {
@@ -2055,7 +1957,9 @@
       updateRoleHighlight();
     });
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && selectedMember && isOpen()) closeDrawer();
+      if (ev.key !== 'Escape' || !isOpen()) return;
+      if (selectedMember) closeDrawer();
+      else toggleSide(false);
     });
     shellEl.addEventListener('keydown', (ev) => {
       const t = ev.target;
@@ -2086,7 +1990,10 @@
     reportsOnly = false;
     ensureShell();
     shellEl.classList.add('is-open');
+    document.documentElement.classList.add('gap-open');
+    refreshLogo();
     renderTab(tab || 'home');
+    loadCounts();
     refreshControlProbe();
     return { ok: true, code: controlStatus() };
   }
@@ -2106,6 +2013,8 @@
     reportsOnly = true;
     ensureShell();
     shellEl.classList.add('is-open');
+    document.documentElement.classList.add('gap-open');
+    refreshLogo();
     renderTab('reports');
     return { ok: true, code: 'REPORTS_ONLY' };
   }
@@ -2122,6 +2031,8 @@
   function close() {
     if (!shellEl) return;
     shellEl.classList.remove('is-open');
+    document.documentElement.classList.remove('gap-open');
+    toggleSide(false);
     closeDrawer();
   }
 
@@ -2155,7 +2066,6 @@
       chromeOwner = actor();
       selectedMember = '';
       draftCaps = null;
-      searchQuery = '';
       controlProbe = null;
       knownUsers = null;
       knownUsersLoading = false;
@@ -2233,6 +2143,7 @@
       close();
     });
     window.addEventListener('sos-identity-ready', ensureMenuEntry);
+    window.addEventListener('sos-group-requests', (ev) => showGroupRequests(ev.detail));
     window.addEventListener('sos-access-control-v2-local', ensureMenuEntry);
     window.addEventListener('sos-first-group-state-changed', ensureMenuEntry);
     window.addEventListener('sos-group-update-state', () => { if (shellEl) refreshChrome(); });

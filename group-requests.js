@@ -25,6 +25,8 @@
   };
   const clean = (v, n) => String(v == null ? '' : v).replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   let latest = null;
+  let all = [];
+  const N = window.SosGroupNames;
   const channel = () => App.GroupReports || window.SosGroupReports || null;
   const isSos010 = () =>
     !globalThis.SOS_GROUP && /^(www\.)?sos010\.com$|^localhost$|^127\.0\.0\.1$/.test(String(window.location.hostname || ''));
@@ -62,7 +64,7 @@
       if (self !== admin && from !== self) return;
       if (!rows.has(body.requestId)) {
         rows.set(body.requestId, {
-          requestId: body.requestId, from, createdAt, name: clean(body.name, 40), description: clean(body.description, DESC_MAX), status: 'PENDING', group: null,
+          requestId: body.requestId, from, createdAt, name: clean(body.name, 40), description: clean(body.description, DESC_MAX), category: N.category(body.category), status: 'PENDING', group: null,
         });
       }
     });
@@ -83,20 +85,32 @@
       row.group = { name: clean(g.name, 40), url: safeUrl(g.url), adminPubkey: g.adminPubkey, networkTag: g.networkTag };
     });
     const list = Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
-    // קבוצה שנפתחה נכנסת לבד לרשימת הקבוצות החתומה, וכך החברים שלה מופיעים בחיפוש של כולם.
-    if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.publish(list.filter((r) => r.group).map((r) => r.group)).catch(() => {});
+    // שם שאושר נתפס, וקבוצה שהאתר שלה עלה נכנסת לאינדקס.
+    all = list;
+    if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.sync(list).catch(() => {});
     latest = list[0] || null;
     syncMenu();
+    window.dispatchEvent(new CustomEvent('sos-group-requests', { detail: list }));
     return list;
   }
 
-  async function submit(name, description) {
+  /** Someone else already uses this name, or it is kept for an approved request. */
+  function nameTaken(name, requestId) {
+    const D = App.GroupDirectory;
+    if (D && D.nameOwner(name, requestId ? ['req:' + requestId] : null)) return true;
+    return all.some((r) => r.requestId !== requestId && (r.status === 'APPROVED' || r.status === 'OPENED') && N.key(r.name) === N.key(name));
+  }
+
+  async function submit(name, description, category) {
     const n = clean(name, 40);
     if (!isSos010()) return { ok: false, code: 'NOT_SOS010' };
     if (!me()) return { ok: false, code: 'NO_IDENTITY' };
     if (!isApprovedMember()) return { ok: false, code: 'PENDING_APPROVAL' };
     if (!n) return { ok: false, code: 'NO_NAME' };
-    const res = await send({ type: 'REQUEST', requestId: randomId(), name: n, description: clean(description, DESC_MAX) }, root());
+    if (!N.key(n)) return { ok: false, code: 'NO_NAME' };
+    await App.GroupDirectory.load(true);
+    if (nameTaken(n)) return { ok: false, code: 'NAME_TAKEN' };
+    const res = await send({ type: 'REQUEST', requestId: randomId(), name: n, description: clean(description, DESC_MAX), category: N.category(category) }, root());
     if (res.ok) window.dispatchEvent(new CustomEvent('sos-group-request-sent'));
     return res;
   }
@@ -104,7 +118,13 @@
   async function decide(row, approve) {
     if (!isMainAdmin()) return { ok: false, code: 'UNAUTHORIZED' };
     if (!row || !REQUEST_ID.test(row.requestId) || !HEX64.test(row.from)) return { ok: false, code: 'BAD_TARGET' };
-    return send({ type: 'DECISION', requestId: row.requestId, status: approve ? 'APPROVED' : 'REJECTED' }, row.from);
+    if (approve) {
+      await App.GroupDirectory.load(true);
+      if (nameTaken(row.name, row.requestId)) return { ok: false, code: 'NAME_TAKEN' };
+    }
+    const res = await send({ type: 'DECISION', requestId: row.requestId, status: approve ? 'APPROVED' : 'REJECTED' }, row.from);
+    if (res.ok) await App.GroupDirectory.sync([Object.assign({}, row, { status: approve ? 'APPROVED' : 'REJECTED' })]).catch(() => {});
+    return res;
   }
 
   function openPage(grant) {
@@ -147,8 +167,8 @@
     } catch (_e) {}
     if (g && isMainAdmin() && App.GroupDirectory) {
       // קבוצה שהמנהל הראשי פתח בעצמו: אין בקשה, היא נכנסת ישר לרשימת הקבוצות.
-      const res = await App.GroupDirectory.publish([g]);
-      if (res.ok) localStorage.removeItem(OPENED_KEY);
+      const res = await App.GroupDirectory.add(g);
+      if (res.ok || res.code === 'NAME_TAKEN') localStorage.removeItem(OPENED_KEY);
       return;
     }
     if (!g || !REQUEST_ID.test(g.requestId)) return;
@@ -171,6 +191,7 @@
     NO_IDENTITY: 'צריך להתחבר כדי לשלוח בקשה.',
     PENDING_APPROVAL: 'החשבון שלך עדיין ממתין לאישור מנהל. אחרי האישור אפשר לבקש קבוצה.',
     NO_NAME: 'כתבו שם לקבוצה.',
+    NAME_TAKEN: 'השם הזה כבר תפוס. בחרו שם אחר.',
     BAD_ADDRESS: 'הכתובת לא תקינה. העתיקו אותה מהאתר של הקבוצה.',
     NOT_A_GROUP: 'לא מצאנו קבוצה בכתובת הזו. אם האתר רק הוקם, נסו שוב בעוד כמה דקות.',
   };
@@ -187,7 +208,8 @@
     '#sosGroupRequest .box::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#0a3d6b,#1ee3ff,#0a3d6b)}' +
     '#sosGroupRequest h3{margin:0 0 4px;font-size:1.25rem;font-weight:800}' +
     '#sosGroupRequest p{margin:0 0 12px;line-height:1.55;color:#c3cad8}' +
-    '#sosGroupRequest input,#sosGroupRequest textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-top:8px}' +
+    '#sosGroupRequest select option{background:#111624;color:#fff}#sosGroupRequest input,#sosGroupRequest select,#sosGroupRequest textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-top:8px}' +
+    '#sosGroupRequest select{appearance:none;padding-left:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2714%27 height=%2714%27 fill=%27none%27 stroke=%27%23b4bccb%27 stroke-width=%272%27%3E%3Cpath d=%27M3 5l4 4 4-4%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 14px center}' +
     '#sosGroupRequest button{display:block;width:100%;min-height:46px;border:0;border-radius:14px;padding:10px 16px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:10px 0 0}' +
     '#sosGroupRequest button.primary{background:#2d88ff}#sosGroupRequest button:disabled{opacity:.5}' +
     '#sosGroupRequest button.link{min-height:0;background:none;color:#8eb6ff;font-weight:600;font-size:.9rem;padding:6px}' +
@@ -298,12 +320,16 @@
     if (row && row.status === 'OPENED') return showOpened(row.group);
 
     const name = el('input', { id: 'sosGroupRequestName', maxLength: 40, placeholder: 'שם הקבוצה', autocomplete: 'off' });
+    const cat = el('select', { id: 'sosGroupRequestCategory' }, [el('option', { value: '', textContent: 'קטגוריה', disabled: true, selected: true })].concat(N.CATEGORIES.map((c) => el('option', { value: c.id, textContent: c.label }))));
+    cat.setAttribute('aria-label', 'קטגוריה');
+    name.addEventListener('input', () => say(nameTaken(name.value) ? ERRORS.NAME_TAKEN : ''));
     const desc = el('textarea', { id: 'sosGroupRequestDesc', rows: 2, maxLength: DESC_MAX, placeholder: 'על מה הקבוצה ולמי היא מיועדת? (לא חובה)' });
     const go = el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestSend', textContent: 'שליחת בקשה' });
     go.addEventListener('click', async () => {
+      if (!cat.value) return say('בחרו קטגוריה.');
       go.disabled = true;
       say('שולח…', true);
-      const res = await submit(name.value, desc.value).catch(() => ({ ok: false }));
+      const res = await submit(name.value, desc.value, cat.value).catch(() => ({ ok: false }));
       if (res.ok) {
         say('');
         return showWaiting(clean(name.value, 40));
@@ -313,7 +339,7 @@
     });
     body.replaceChildren(
       el('p', { textContent: row ? 'הבקשה הקודמת ("' + row.name + '") לא אושרה. אפשר לשלוח בקשה חדשה.' : 'קבוצה עם שם, לוגו וכתובת משלך.' }),
-      name, desc, go, stages(0)
+      name, cat, desc, msg, go, stages(0)
     );
   }
 
@@ -347,7 +373,7 @@
     chip.style.background = latest.status === 'APPROVED' ? '#2d88ff' : 'rgba(255,255,255,.18)';
   }
 
-  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, available: isSos010, load, submit, decide, openDialog, openPage, reportOpened });
+  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, nameTaken, available: isSos010, load, submit, decide, openDialog, openPage, reportOpened });
 
   function boot() {
     syncMenu();

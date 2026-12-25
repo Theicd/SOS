@@ -676,7 +676,7 @@
       try {
         if (!/[?&#]invite=/i.test(String(window.location.search || '') + String(window.location.hash || ''))) return;
         if (isAuthenticatedIdentity()) return;
-        App.openAuthPrompt('פתיחת חשבון חופשית לכולם.', { step: 'email', fromInviteLink: true });
+        App.openAuthPrompt('', { step: 'email', fromInviteLink: true });
       } catch (_) {}
     }
 

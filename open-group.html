@@ -45,6 +45,7 @@
     input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     input[type=file]{width:100%;color:var(--soft);font:inherit;font-size:.92rem}
     input[type=file]::file-selector-button{font:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:12px;padding:10px 14px;margin-inline-end:10px;cursor:pointer}
+    input[readonly]{opacity:.75}
     textarea{direction:ltr;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:none}
     button,a.btn{display:block;width:100%;min-height:48px;border:0;border-radius:14px;padding:12px 16px;margin:10px 0 0;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;text-align:center;cursor:pointer;text-decoration:none}
     button.primary,a.btn.primary{background:var(--blue)}
@@ -87,12 +88,9 @@
     body.update .brand__logo i{display:none}
     body.update .brand h1,body.update #pageSub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     body.update section{padding:52px 20px 20px;text-align:center;border-radius:24px}
-    body.update ol,body.update .news,body.update .meter-line{text-align:start}
+    body.update ol,body.update .meter-line{text-align:start}
     body.update button,body.update a.btn{border-radius:99px}
     body.update.busy .brand__logo::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid transparent;border-top-color:var(--cyan);border-left-color:var(--blue);animation:spin 1.1s linear infinite}
-    .news{margin:4px 0 12px;padding:12px 14px;border-radius:16px;background:rgba(45,136,255,.1);border:1px solid rgba(45,136,255,.25)}
-    .news b{display:block;margin-bottom:4px}
-    .news ul{margin:0;padding-inline-start:18px;color:var(--soft);font-size:.95rem}
     .site{direction:ltr;unicode-bidi:isolate;color:#8eb6ff}
     @media (prefers-reduced-motion:reduce){*{animation-duration:3s !important;transition:none !important}}
   </style>
@@ -142,7 +140,7 @@
     </section>
 
     <section id="stepName" hidden>
-      <h2>איך קוראים לקבוצה?</h2>
+      <h2>שם ולוגו</h2>
       <input type="text" id="groupName" maxlength="40" autocomplete="off" placeholder="לדוגמה: שכנים בצפון" aria-label="שם הקבוצה">
       <label class="field" for="logoFile">לוגו (לא חובה, אפשר גם אחר כך)</label>
       <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp">
@@ -173,7 +171,7 @@
 
     <section id="stepUpdate" hidden>
       <h2>כבר יש לך קבוצה בחשבון הזה</h2>
-      <p>בכל חשבון GitHub אפשר לפתוח קבוצה אחת. אפשר לעדכן אותה לגרסה האחרונה של SOS. השם, המפתח והמשתמשים לא משתנים.</p>
+      <p>בכל חשבון GitHub אפשר לפתוח קבוצה אחת.</p>
       <button type="button" id="update" class="primary">עדכון לגרסה האחרונה</button>
       <a class="btn" id="existingSite" target="_blank" rel="noopener">כניסה לקבוצה</a>
     </section>
@@ -181,15 +179,13 @@
     <section id="stepUpdateStart" hidden>
       <h2>גרסה חדשה ל<span id="updateName">קבוצה</span></h2>
       <p class="note"><span id="updateSite" class="site"></span></p>
-      <div class="news" id="updateNews" hidden><b>מה חדש</b><ul></ul></div>
-      <p class="note">השם, הלוגו, המפתח, החברים והפוסטים לא משתנים.</p>
       <button type="button" id="updateStart" class="primary">עדכן עכשיו</button>
       <p class="note" style="margin:12px 0 0">מתחברים עם חשבון GitHub של הקבוצה: <b id="updateOwner" dir="ltr" style="white-space:nowrap"></b>. אם GitHub מבקש אישור, לוחצים על <b dir="ltr">Authorize</b> וחוזרים לכאן לבד.</p>
     </section>
 
     <section id="stepUpdating" hidden>
       <h2>מעדכנים את <span id="updatingName">הקבוצה</span></h2>
-      <p class="note">הקבוצה ממשיכה לעבוד בזמן העדכון. השאר את הדף פתוח.</p>
+      <p class="note">השאר את הדף פתוח.</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות העדכון" id="upMeter"><span></span></div>
       <p class="meter-line"><span id="upLabel"></span><span id="upPct" dir="ltr"></span></p>
       <ol class="steps">
@@ -237,6 +233,7 @@
   </main>
   <script src="./group-hosting-config.js?v=2"></script>
   <script src="./vendor/nostr.bundle.min.js"></script>
-  <script src="./open-group.js?v=3"></script>
+  <script src="./group-names.js?v=1"></script>
+  <script src="./open-group.js?v=4"></script>
 </body>
 </html>

@@ -30,7 +30,7 @@
     MODERATE_CONTENT: 'מחיקת פוסטים ותגובות',
     INVITE_USERS: 'הזמנת חברים',
     MANAGE_INVITES: 'ניהול כל ההזמנות',
-    MANAGE_MEMBERS: 'ניהול חברים',
+    MANAGE_MEMBERS: 'אישור והסרת משתמשים',
     MANAGE_BLOCKLIST: 'חסימת משתמשים',
     VIEW_AUDIT_LOG: 'צפייה בפעילות ניהולית',
   });
@@ -42,7 +42,7 @@
     { id: 'MODERATOR', label: 'מפקח תוכן', preset: ['MODERATE_CONTENT'] },
     { id: 'INVITER', label: 'מזמין', preset: ['INVITE_USERS'] },
     { id: 'DELEGATE', label: 'בעל הרשאות', preset: null },
-    { id: 'MEMBER', label: 'חבר', preset: null },
+    { id: 'MEMBER', label: 'משתמש', preset: null },
   ]);
 
   const ADMIN_TIER_CAPS = Object.freeze([

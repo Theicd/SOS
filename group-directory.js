@@ -2,8 +2,8 @@
  * רשימת הקבוצות של SOS: מי הן, מה הכתובת שלהן ומה תג הרשת שלהן.
  * בזכותה SO CALL מחפש ומתכתב עם משתמשים מכל הקבוצות, בלי שרת ובלי שמישהו יעדכן קבצים.
  *
- * הרשימה חתומה במפתח הראשי של SOS010 ומתפרסמת לבד כשקבוצה שאושרה נפתחת. כל אתר מאמת את החתימה
- * לפני שימוש. ההרשאות, החברים והפיד של כל קבוצה נשארים שלה בלבד.
+ * הרשימה חתומה במפתח הראשי של SOS010. שם של קבוצה נתפס כשהבקשה מאושרת, והקבוצה נכנסת לרשימה כשהאתר עולה.
+ * קבוצה שהמנהל הראשי הוציא מהאינדקס לא מוצגת בקבוצות האחרות, והשם שלה נשאר תפוס. כל אתר מאמת את החתימה לפני שימוש. ההרשאות, החברים והפיד של כל קבוצה נשארים שלה בלבד.
  */
 (function initGroupDirectory(window) {
   'use strict';
@@ -12,15 +12,20 @@
   const ROOT = 'ede1e7fabb758aca75ae548680a206a234c6d6b257834b111d284c3692e67601';
   const KIND = 30078;
   const D_TAG = 'sos-groups-v1';
-  const CACHE_KEY = 'sos_groups_v1';
+  const D_PART = 'sos-groups-v2:';
+  const PARTS = '0123456789abcdef';
+  const CACHE_KEY = 'sos_groups_v2';
   const PEERS_KEY = 'sos_peer_groups_v1';
-  const MAX_GROUPS = 200;
+  const MAX_OLD_LIST = 200;
   const MAX_PEERS = 500;
   const FRESH_MS = 10 * 60 * 1000;
   const HEX64 = /^[0-9a-f]{64}$/;
   const GROUP_TAG = /^sos-[a-z0-9-]{4,48}$/;
+  const REQUEST_ID = /^[0-9a-f]{32}$/;
+  const N = window.SosGroupNames;
 
   const HOME = { networkTag: 'israel-network', name: 'SOS010', url: 'https://sos010.com/' };
+  const RESERVED = [HOME.name, 'SOS', 'SOS 010', 'SOCALL', 'SO CALL 010'];
   /** Groups that were opened before the signed list existed. */
   const SEED = [{ networkTag: 'sos-fc2da1f5cf81b481', name: 'The Loop', url: 'https://hypercoretech2019-lgtm.github.io/' }];
 
@@ -28,107 +33,224 @@
   const safeUrl = (u) => (/^https:\/\/[a-z0-9.-]+(\/[\w.%-]*)*\/?$/i.test(String(u || '')) ? String(u) : '');
   const ownTag = () => String(App.NETWORK_TAG || HOME.networkTag);
 
+  /**
+   * One row of the list: an open group, or a name that is kept for an approved request until its site is up.
+   * `on: false` means the main admin took the group out of the index: other groups stop showing it, the name stays taken.
+   */
   function validEntry(g) {
-    const e = { networkTag: String((g && g.networkTag) || ''), name: clean(g && g.name), url: safeUrl(g && g.url) };
-    return GROUP_TAG.test(e.networkTag) && e.name && e.url ? e : null;
+    if (!g || typeof g !== 'object') return null;
+    const requestId = REQUEST_ID.test(String(g.requestId || '')) ? String(g.requestId) : '';
+    const e = {
+      networkTag: GROUP_TAG.test(String(g.networkTag || '')) ? String(g.networkTag) : '',
+      name: clean(g.name),
+      url: safeUrl(g.url),
+      category: N.category(g.category),
+      on: g.on !== false,
+      requestId,
+    };
+    if (!e.name || (e.networkTag ? !e.url : !requestId)) return null;
+    e.id = e.networkTag || 'req:' + requestId;
+    return Object.freeze(e);
   }
 
-  const byTag = new Map();
-  let listAt = 0; // created_at of the signed list in use
+  /** The list is split into 16 signed parts, so thousands of groups fit and a change rewrites one small part. */
+  function partOf(id) {
+    let h = 0;
+    for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return PARTS[h % 16];
+  }
+
+  const rows = new Map(); // id -> entry
+  const signed = new Map(); // d tag -> { at, ev, entries }
   let loadedAt = 0;
   let loading = null;
 
-  function use(entries) {
-    entries.map(validEntry).filter(Boolean).slice(0, MAX_GROUPS).forEach((e) => byTag.set(e.networkTag, e));
-  }
-
-  function parse(ev) {
-    if (!ev || ev.kind !== KIND || ev.pubkey !== ROOT || !(ev.tags || []).some((t) => t[0] === 'd' && t[1] === D_TAG)) return null;
-    try {
-      if (!window.NostrTools.verifyEvent(ev)) return null;
-      const body = JSON.parse(ev.content);
-      return body && body.v === 1 && Array.isArray(body.groups) ? body.groups : null;
-    } catch (_e) {
-      return null;
-    }
+  function rebuild() {
+    rows.clear();
+    const old = signed.get(D_TAG);
+    SEED.map(validEntry).concat(old ? old.entries : []).forEach((e) => {
+      if (!signed.has(D_PART + partOf(e.id))) rows.set(e.id, e);
+    });
+    PARTS.split('').forEach((c) => {
+      const part = signed.get(D_PART + c);
+      if (part) part.entries.forEach((e) => { if (partOf(e.id) === c) rows.set(e.id, e); });
+    });
+    N.remember(RESERVED.concat(Array.from(rows.values(), (e) => e.name)));
   }
 
   function accept(ev) {
-    const groups = parse(ev);
-    if (!groups || ev.created_at < listAt) return false;
-    listAt = ev.created_at;
-    use(groups);
-    return true;
+    const d = ((ev && ev.tags) || []).find((t) => t[0] === 'd');
+    if (!d || ev.kind !== KIND || ev.pubkey !== ROOT) return false;
+    if (d[1] !== D_TAG && !(d[1].length === D_PART.length + 1 && d[1].startsWith(D_PART) && PARTS.includes(d[1].slice(-1)))) return false;
+    const have = signed.get(d[1]);
+    if (have && ev.created_at <= have.at) return false;
+    try {
+      if (!window.NostrTools.verifyEvent(ev)) return false;
+      const body = JSON.parse(ev.content);
+      if (!body || !Array.isArray(body.groups)) return false;
+      signed.set(d[1], { at: ev.created_at, ev, entries: body.groups.map(validEntry).filter(Boolean) });
+      return true;
+    } catch (_e) {
+      return false;
+    }
   }
 
-  use(SEED);
-  function readCache() {
+  function saveCache() {
     try {
-      const ev = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null');
-      if (ev) accept(ev);
+      window.localStorage.setItem(CACHE_KEY, JSON.stringify(Array.from(signed.values(), (x) => x.ev)));
     } catch (_e) {}
   }
-
-  /** Every group, this one first. */
-  function groups() {
-    const own = ownTag();
-    const rows = [HOME].concat(Array.from(byTag.values()));
-    const mine = rows.find((g) => g.networkTag === own) || {
-      networkTag: own, name: clean(window.SOS_GROUP && window.SOS_GROUP.name) || own, url: window.location.origin + '/',
-    };
-    return [mine].concat(rows.filter((g) => g.networkTag !== own));
+  function readCache() {
+    try {
+      JSON.parse(window.localStorage.getItem(CACHE_KEY) || '[]').forEach(accept);
+      window.localStorage.removeItem('sos_groups_v1');
+    } catch (_e) {}
+    rebuild();
   }
 
-  const find = (tag) => groups().find((g) => g.networkTag === tag) || null;
+  const open = () => Array.from(rows.values()).filter((e) => e.networkTag);
+
+  /** Every group in the index, this one first. A group that was taken out is not here. */
+  function groups() {
+    const own = ownTag();
+    const all = [HOME].concat(open().filter((g) => g.on));
+    const mine = all.find((g) => g.networkTag === own) || rows.get(own) || {
+      networkTag: own, name: clean(window.SOS_GROUP && window.SOS_GROUP.name) || own, url: window.location.origin + '/',
+    };
+    return [mine].concat(all.filter((g) => g.networkTag !== own));
+  }
+
+  const find = (tag) => (tag === HOME.networkTag ? HOME : rows.get(tag) || null);
+
+  /** Whether the name is used or kept. `except` is the id of the row that owns it. */
+  function nameOwner(name, except) {
+    const k = N.key(name);
+    if (!k) return null;
+    if (RESERVED.some((r) => N.key(r) === k)) return HOME;
+    return Array.from(rows.values()).find((e) => (!except || except.indexOf(e.id) === -1) && N.key(e.name) === k) || null;
+  }
 
   async function fetchLatest() {
     if (!App.pool || !Array.isArray(App.relayUrls) || !App.relayUrls.length) return false;
-    const filter = { kinds: [KIND], authors: [ROOT], '#d': [D_TAG], limit: 4 };
+    const filter = { kinds: [KIND], authors: [ROOT], '#d': [D_TAG].concat(PARTS.split('').map((c) => D_PART + c)), limit: 60 };
     const evs = await Promise.race([
-      Promise.resolve(App.pool.querySync(App.relayUrls, filter)).catch(() => []),
-      new Promise((r) => setTimeout(() => r([]), 6000)),
+      Promise.resolve(App.pool.querySync(App.relayUrls, filter)).catch(() => null),
+      new Promise((r) => setTimeout(() => r(null), 6000)),
     ]);
-    (evs || []).slice().sort((a, b) => a.created_at - b.created_at).forEach((ev) => {
-      if (!accept(ev)) return;
-      try {
-        window.localStorage.setItem(CACHE_KEY, JSON.stringify(ev));
-      } catch (_e) {}
-    });
-    return true;
+    if (!evs) return false;
+    if (evs.map(accept).some(Boolean)) {
+      rebuild();
+      saveCache();
+    }
+    if (evs.length) return true;
+    // An empty answer means "no list yet" only when the relays do know this key.
+    const alive = signed.size ? [] : await Promise.resolve(App.pool.querySync(App.relayUrls, { authors: [ROOT], limit: 1 })).catch(() => []);
+    return alive.length > 0;
   }
 
   function load(force) {
-    if (!force && Date.now() - loadedAt < FRESH_MS) return Promise.resolve();
+    if (!force && Date.now() - loadedAt < FRESH_MS) return Promise.resolve(true);
     if (!loading) {
       loading = fetchLatest()
-        .then((ok) => { if (ok) loadedAt = Date.now(); })
-        .catch(() => {})
-        .then(() => { loading = null; });
+        .then((ok) => { if (ok) loadedAt = Date.now(); return ok; })
+        .catch(() => false)
+        .then((ok) => { loading = null; return ok; });
     }
     return loading;
   }
 
-  /** Main admin only: adds newly opened groups to the signed list. Nothing is sent when nothing is new. */
-  async function publish(opened) {
-    const req = App.GroupRequests;
-    if (!req || !req.isMainAdmin() || App.publicKey !== ROOT) return { ok: false, code: 'UNAUTHORIZED' };
-    await load(true);
-    const rows = (opened || []).map(validEntry).filter(Boolean);
-    const known = listAt ? Array.from(byTag.values()) : [];
-    const fresh = rows.filter((e) => !known.some((k) => k.networkTag === e.networkTag && k.name === e.name && k.url === e.url));
-    if (!fresh.length) return { ok: true, code: 'NOTHING_NEW' };
-    use(fresh);
+  // ---------------------------------------------------------------- המנהל הראשי
+
+  const isRoot = () => !!(App.GroupRequests && App.GroupRequests.isMainAdmin() && App.publicKey === ROOT);
+  const wire = (e) => ({ networkTag: e.networkTag || undefined, name: e.name, url: e.url || undefined, category: e.category, on: e.on, requestId: e.requestId || undefined });
+
+  async function sign(d, groupsOut) {
+    const have = signed.get(d);
     const ev = await App.SosCryptoSigner.signP2pFile({
       kind: KIND,
       pubkey: ROOT,
-      created_at: Math.max(Math.floor(Date.now() / 1000), listAt + 1),
-      tags: [['d', D_TAG], ['t', 'sos-groups']],
-      content: JSON.stringify({ v: 1, groups: Array.from(byTag.values()) }),
+      created_at: Math.max(Math.floor(Date.now() / 1000), (have ? have.at : 0) + 1),
+      tags: [['d', d], ['t', 'sos-groups']],
+      content: JSON.stringify({ v: d === D_TAG ? 1 : 2, groups: groupsOut }),
     });
     const sent = await Promise.allSettled([].concat(App.pool.publish(App.relayUrls, ev)));
-    if (!sent.some((r) => r.status === 'fulfilled')) return { ok: false, code: 'PUBLISH_FAILED' };
-    accept(ev);
-    return { ok: true, code: 'PUBLISHED' };
+    return sent.some((r) => r.status === 'fulfilled') && accept(ev);
+  }
+
+  let queue = Promise.resolve();
+  /** `edit(next)` changes a copy of the rows; only the parts that changed are signed and sent. */
+  function change(edit) {
+    const job = queue.then(async () => {
+      if (!isRoot()) return { ok: false, code: 'UNAUTHORIZED' };
+      // Never write over a list that could not be read.
+      if (!(await load(true))) return { ok: false, code: 'RELAY_QUERY_FAILED' };
+      const next = new Map(rows);
+      const code = edit(next);
+      if (code) return { ok: false, code };
+      const parts = new Set();
+      new Set([...rows.keys(), ...next.keys()]).forEach((id) => {
+        if (JSON.stringify(rows.get(id)) !== JSON.stringify(next.get(id))) parts.add(partOf(id));
+      });
+      if (!parts.size) return { ok: true, code: 'NOTHING_NEW' };
+      for (const c of parts) {
+        const list = Array.from(next.values()).filter((e) => partOf(e.id) === c).map(wire);
+        if (!(await sign(D_PART + c, list))) {
+          rebuild();
+          saveCache();
+          return { ok: false, code: 'PUBLISH_FAILED' };
+        }
+      }
+      rebuild();
+      // Sites that were not updated yet read only the old single list.
+      await sign(D_TAG, open().filter((e) => e.on).slice(0, MAX_OLD_LIST).map(wire)).catch(() => false);
+      saveCache();
+      window.dispatchEvent(new CustomEvent('sos-group-index-changed'));
+      return { ok: true, code: 'PUBLISHED' };
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  /** Brings the list in line with the requests: approved names are kept, opened groups enter, cancelled names are freed. */
+  function sync(requests) {
+    return change((next) => {
+      (requests || []).forEach((r) => {
+        const held = 'req:' + r.requestId;
+        if (r.status === 'APPROVED') {
+          const e = validEntry({ requestId: r.requestId, name: r.name, category: r.category });
+          if (e && !next.has(held)) next.set(held, e);
+        } else if (r.status === 'REJECTED') next.delete(held);
+        if (r.status !== 'OPENED' || !r.group) return;
+        // The approved name is the one in the list, whatever the site calls itself.
+        const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: (next.get(held) || r).category, requestId: r.requestId });
+        next.delete(held);
+        const have = e && next.get(e.id);
+        // One request cannot take over the row of another group.
+        if (e && (!have || (have.requestId === e.requestId && have.url !== e.url))) next.set(e.id, have ? validEntry(Object.assign({}, have, { url: e.url })) : e);
+      });
+    });
+  }
+
+  /** A group that the main admin opened directly, without a request. */
+  function add(group) {
+    return change((next) => {
+      const e = validEntry(group);
+      if (!e || !e.networkTag) return 'BAD_TARGET';
+      if (next.has(e.id)) return '';
+      if (nameOwner(e.name)) return 'NAME_TAKEN';
+      next.set(e.id, e);
+      return '';
+    });
+  }
+
+  /** Category, or in / out of the index. */
+  function update(id, patch) {
+    return change((next) => {
+      const e = next.get(id);
+      if (!e) return 'BAD_TARGET';
+      next.set(id, validEntry(Object.assign({}, e, 'on' in patch ? { on: patch.on === true } : {}, 'category' in patch ? { category: patch.category } : {})));
+      return '';
+    });
   }
 
   // ---------------------------------------------------------------- לאיזו קבוצה שייך משתמש
@@ -181,12 +303,12 @@
     if (!ev || [1, 5, 6, 7].indexOf(ev.kind) === -1) return false;
     const tags = tTags(ev);
     if (tags.indexOf(ownTag()) !== -1) return false;
-    if (tags.some((t) => t === HOME.networkTag || /^sos-[0-9a-f]{16}$/.test(t) || byTag.has(t))) return true;
+    if (tags.some((t) => t === HOME.networkTag || /^sos-[0-9a-f]{16}$/.test(t) || rows.has(t))) return true;
     // A post with no group at all cannot be placed; comments and likes are placed by the post they answer.
     return ev.kind === 1 && !(ev.tags || []).some((t) => t[0] === 'e');
   }
 
-  App.GroupDirectory = Object.freeze({ groups, load, publish, noteProfile, otherGroupOf, chip, isForeignEvent });
+  App.GroupDirectory = Object.freeze({ groups, all: open, load, sync, add, update, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
 
   readCache();
   function boot(n) {

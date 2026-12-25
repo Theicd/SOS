@@ -16,7 +16,7 @@
   const LATER_KEY = 'sos_group_update_later_v1';
   const TOAST_ID = 'sosGroupUpdateToast';
 
-  let state = { status: 'unknown', behind: 0, at: 0, news: [] };
+  let state = { status: 'unknown', behind: 0, at: 0 };
   let checking = null;
 
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_e) { return null; } };
@@ -60,22 +60,15 @@
     if (checking) return checking;
     const saved = read(CACHE_KEY);
     if (!force && saved && saved.repo === repo && Date.now() - saved.at < CHECK_EVERY_MS && saved.at <= Date.now()) {
-      set({ status: saved.behind ? 'behind' : 'latest', behind: saved.behind, at: saved.at, news: saved.news || [] });
+      set({ status: saved.behind ? 'behind' : 'latest', behind: saved.behind, at: saved.at });
       return Promise.resolve(state);
     }
     checking = (async () => {
       const behind = await countBehind(repo.split('/')[0]);
       if (behind == null) set(Object.assign({}, state, { status: 'unknown', at: Date.now() }));
       else {
-        let news = [];
-        if (behind) {
-          const [mine, theirs] = await Promise.all([json('./app-version.json'), json('https://raw.githubusercontent.com/' + SOURCE + '/main/app-version.json')]);
-          // The list belongs to a version number; the same number means this group already has these news.
-          const fresh = theirs && Array.isArray(theirs.whatsNew) && (!mine || mine.version !== theirs.version);
-          news = (fresh ? theirs.whatsNew : []).map((x) => String(x).slice(0, 120)).slice(0, 6);
-        }
-        write(CACHE_KEY, { repo, behind, at: Date.now(), news });
-        set({ status: behind ? 'behind' : 'latest', behind, at: Date.now(), news });
+        write(CACHE_KEY, { repo, behind, at: Date.now() });
+        set({ status: behind ? 'behind' : 'latest', behind, at: Date.now() });
       }
       return state;
     })().finally(() => { checking = null; });
@@ -132,7 +125,7 @@
     logo.src = window.SosGroupBrand ? window.SosGroupBrand.logo() : './icons/sos-logo-mobile.png';
     logo.alt = '';
     const content = el('div', 'pwa-update-toast__content');
-    content.append(el('span', 'pwa-update-toast__title', 'גרסה חדשה של SOS'), el('span', 'pwa-update-toast__subtitle', 'אפשר לעדכן את ' + groupName() + '. זה אוטומטי ולוקח כמה דקות'));
+    content.append(el('span', 'pwa-update-toast__title', 'גרסה חדשה של SOS'), el('span', 'pwa-update-toast__subtitle', 'עדכון ל-' + groupName()));
     const actions = el('div', 'pwa-update-toast__actions');
     const no = el('button', 'pwa-update-toast__later', 'אח״כ');
     const yes = el('button', 'pwa-update-toast__now', 'עדכן את הקבוצה');
@@ -177,20 +170,12 @@
     if (box) return;
     box = el('div');
     box.id = 'sosGapUpdate';
-    box.style.cssText = 'background:#13233f;border:1px solid #2d5fa8;border-radius:12px;padding:12px 14px;margin:0 0 10px';
+    box.className = 'gap-update';
     box.appendChild(el('strong', '', 'יש גרסה חדשה של SOS'));
-    if (state.news.length) {
-      const list = el('ul');
-      list.style.cssText = 'margin:8px 0;padding-inline-start:18px;line-height:1.5';
-      state.news.forEach((x) => list.appendChild(el('li', '', x)));
-      box.appendChild(list);
-    }
-    const note = el('p', '', 'השם, הלוגו, החברים והפוסטים של הקבוצה לא משתנים.');
-    note.style.cssText = 'margin:6px 0 10px;opacity:.85';
     const go = el('button', 'gap-btn primary', 'עדכן את הקבוצה');
     go.type = 'button';
     go.addEventListener('click', start);
-    box.append(note, go);
+    box.append(go);
     host.prepend(box);
   }
 

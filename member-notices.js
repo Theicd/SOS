@@ -94,7 +94,9 @@
     if (!App.notificationsRestored) return false;
     App.addSystemNotice(n);
     write(key, seen.concat(n.id).slice(-SEEN_MAX));
-    if (n.button) {
+    // The requests screen itself is open, or one click away with its red number.
+    const inPanel = n.action === 'group:review' && App.GroupAdminProductUi && App.GroupAdminProductUi.isOpen && App.GroupAdminProductUi.isOpen();
+    if (n.button && !inPanel) {
       queue.push(n);
       nextToast();
     }
@@ -127,7 +129,7 @@
     const done = post({
       id: 'sos-approved:' + TAG + ':' + ((snap && snap.record && snap.record.createdAt) || now()),
       title: 'החשבון שלך אושר',
-      content: 'מנהל ' + groupName() + ' אישר אותך. מעכשיו אפשר לפרסם פוסטים ולהגיב.',
+      content: 'אפשר לפרסם פוסטים ולהגיב ב-' + groupName() + '.',
       action: 'approved',
       toastAction: 'approved:post',
       button: watching ? '' : 'פרסום פוסט',
@@ -161,7 +163,7 @@
           return;
         }
         if (r.status === 'APPROVED') {
-          post({ id: 'sos-group:' + r.requestId + ':yes', title: 'הקבוצה "' + r.name + '" אושרה', content: 'השלב הבא: חיבור חשבון GitHub והקמת האתר. לחצו כדי להמשיך.', action: 'group:continue', button: 'המשך להקמה', createdAt: r.decidedAt });
+          post({ id: 'sos-group:' + r.requestId + ':yes', title: 'הקבוצה "' + r.name + '" אושרה', content: 'לחצו כדי להמשיך להקמת הקבוצה.', action: 'group:continue', button: 'המשך להקמה', createdAt: r.decidedAt });
         }
         if (r.status === 'REJECTED' && now() - (r.decidedAt || 0) < DECLINED_SEC) {
           post({ id: 'sos-group:' + r.requestId + ':no', title: 'הבקשה לקבוצה "' + r.name + '" לא אושרה', content: 'אפשר לשלוח בקשה חדשה.', action: 'declined:group', button: 'פרטים', createdAt: r.decidedAt });

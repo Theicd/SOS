@@ -2744,6 +2744,7 @@
     const pushProfile = (profile) => {
       if (!profile?.pubkey || profile.pubkey === selfKey) return;
       if (!allGroups && isOther(profile.pubkey)) return;
+      if (GD && GD.otherGroupOf(profile.pubkey)?.on === false) return;
       if (!profileMatchesQuery(profile, q)) return;
       if (byPubkey.has(profile.pubkey)) return;
       byPubkey.set(profile.pubkey, {
