@@ -27,6 +27,8 @@
   const CONNECT_TIMEOUT_MS = 4000;
   /** New approvals arrive through the live subscription; this only repairs a subscription that died silently. */
   const POLL_INTERVAL_MS = 60000;
+  /** Until the first good answer, and after a failed one, it is tried again sooner. */
+  const RETRY_INTERVAL_MS = 15000;
   /** Re-asked on every answer / on the first answer of a visit: covers late events and devices with a wrong clock. */
   const OVERLAP_SEC = 3600;
   const FIRST_OVERLAP_SEC = 2 * 86400;
@@ -492,6 +494,7 @@
     return inflight;
   }
 
+  let lastPollAt = 0;
   const liveUnsaved = [];
   function onLiveEvent(ev) {
     if (!take(ev)) return;
@@ -503,6 +506,8 @@
       if (applied.ok) {
         state.status = 'SYNCED';
         state.lastOkAt = Date.now();
+        // The first record of a new group arrived here before any full answer: read the group properly right away.
+        if (!state.everSynced) reconcile('first-record');
         if (applied.changed) notify('network-live');
         pushControlToAdmission();
       }
@@ -595,8 +600,12 @@
         if (document.visibilityState === 'visible' && isV2()) reconcile('visible');
       });
       pollTimer = setInterval(() => {
-        if (isV2() && document.visibilityState !== 'hidden') reconcile('poll');
-      }, POLL_INTERVAL_MS);
+        const waiting = !state.everSynced || state.status === 'FAILED';
+        if (!waiting && Date.now() - lastPollAt < POLL_INTERVAL_MS) return;
+        if (!isV2() || document.visibilityState === 'hidden') return;
+        lastPollAt = Date.now();
+        reconcile('poll');
+      }, RETRY_INTERVAL_MS);
     }
     startLive();
     reconcile('start');

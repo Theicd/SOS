@@ -7,11 +7,12 @@
 
   const App = window.NostrApp || (window.NostrApp = {});
   const N = window.SosGroupNames;
-  const PAGE = 60;
-  const view = { q: '', category: '', state: 'on', limit: PAGE };
+  const view = { q: '', category: '', state: 'on' };
   let tools = null;
   let root = null;
   let loadedOnce = false;
+  let drawPage = null;
+  const order = new Map(N.CATEGORIES.map((c, i) => [c.id, i]));
 
   const STATES = [
     ['on', 'באינדקס', (g) => g.on],
@@ -45,7 +46,7 @@
     const found = all.filter(matches);
     const state = STATES.find((x) => x[0] === view.state);
     const inState = found.filter(state[2]);
-    const shown = inState.filter((g) => !view.category || g.category === view.category).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const shown = inState.filter((g) => !view.category || g.category === view.category).sort((a, b) => order.get(a.category) - order.get(b.category) || a.name.localeCompare(b.name, 'he'));
 
     root.querySelector('[data-role="states"]').innerHTML = STATES.map(
       ([id, label, test]) => '<button type="button" class="gap-filter' + (id === view.state ? ' on' : '') + '" data-state="' + id + '" aria-pressed="' + (id === view.state) + '">' + label + ' <b>' + found.filter(test).length + '</b></button>'
@@ -56,27 +57,14 @@
         .map(([c, n]) => '<option value="' + c.id + '">' + e(c.label) + ' (' + n + ')</option>').join('');
     pick.value = view.category;
 
-    let left = view.limit;
-    let html = '';
-    N.CATEGORIES.forEach((c) => {
-      const mine = shown.filter((g) => g.category === c.id);
-      if (!mine.length || left <= 0) return;
-      html += '<h3 class="gap-cat">' + e(c.label) + ' <span>' + mine.length + '</span></h3><div class="gap-list">' + mine.slice(0, left).map(rowHtml).join('') + '</div>';
-      left -= mine.length;
-    });
-    if (left < 0) html += '<button type="button" class="gap-btn gap-more-btn" data-role="more">הצגת עוד קבוצות</button>';
-    root.querySelector('[data-role="list"]').innerHTML = html || '<p class="gap-empty">' + (loadedOnce ? 'אין קבוצות להצגה' : 'טוען…') + '</p>';
+    drawPage(shown, '<p class="gap-empty">' + (loadedOnce ? 'אין קבוצות להצגה' : 'טוען…') + '</p>');
   }
 
   function onClick(ev) {
     const state = ev.target.closest('[data-state]');
     if (state) {
       view.state = state.dataset.state;
-      view.limit = PAGE;
-      return draw();
-    }
-    if (ev.target.closest('[data-role="more"]')) {
-      view.limit += PAGE;
+      tools.toFirstPage('index');
       return draw();
     }
     const toggle = ev.target.closest('[data-role="toggle"]');
@@ -94,7 +82,7 @@
     const t = ev.target;
     if (t.dataset.role === 'pick') {
       view.category = t.value;
-      view.limit = PAGE;
+      tools.toFirstPage('index');
       return draw();
     }
     if (t.dataset.role !== 'category') return undefined;
@@ -108,13 +96,15 @@
       '<input type="search" data-role="search" autocomplete="off" maxlength="60" placeholder="חיפוש קבוצה" aria-label="חיפוש קבוצה"></div>' +
       '<select data-role="pick" aria-label="קטגוריה"></select></div>' +
       '<div class="gap-filters" data-role="states" role="group" aria-label="סינון קבוצות"></div>' +
-      '<div data-role="list"></div></div>';
+      tools.pagedHtml('') + '</div>';
     root = body.firstElementChild;
+    // On a phone the category stands under the name, so a row is higher.
+    drawPage = tools.makePager({ root, key: 'index', row: rowHtml, rowMin: () => (window.innerWidth <= 600 ? 96 : 48) });
     const search = root.querySelector('[data-role="search"]');
     search.value = view.q;
     search.addEventListener('input', () => {
       view.q = search.value.trim();
-      view.limit = PAGE;
+      tools.toFirstPage('index');
       draw();
     });
     root.addEventListener('click', onClick);

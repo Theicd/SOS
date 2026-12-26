@@ -64,6 +64,8 @@
   let activeTab = 'members';
   /** The section the admin chose; restored when a short permission re-check hid it for a moment. */
   let wantedTab = '';
+  /** Sections that are one list and always fit the screen. */
+  const FIT_TABS = ['members', 'admins', 'activity', 'index'];
   let selectedMember = '';
   let draftCaps = null;
   let advancedCapsOpen = false;
@@ -251,7 +253,7 @@
     if (document.querySelector('link[href*="group-admin.css"]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = './styles/group-admin.css?v=3';
+    link.href = './styles/group-admin.css?v=4';
     document.head.appendChild(link);
   }
 
@@ -502,8 +504,70 @@
     { id: 'REMOVED', label: 'אישור בוטל' },
     { id: 'ALL', label: 'הכול' },
   ]);
-  const PAGE_ROWS = 50;
-  let dirPage = 0;
+  // ---------------------------------------------------------------- one screen at a time
+
+  /** A list never makes the screen scroll: up to 8 rows, fewer when the screen is too low for them, and pages for the rest. */
+  const PAGE_ROWS = 8;
+  const ROW_MIN = 46;
+  const ROW_MAX = 76;
+  /** First shown item of every list, so a redraw, another section or a resized window keeps the place. */
+  const pageStart = Object.create(null);
+
+  const pagedHtml = (listId) =>
+    '<div class="gap-page"><div class="gap-list"' + (listId ? ' id="' + listId + '"' : '') + '></div></div><nav class="gap-pager" aria-label="עמודים"></nav>';
+
+  /**
+   * o: { root: element holding pagedHtml, key, row(item) → html, rowMin?, after?(page, pages) }
+   * Returns draw(items, emptyHtml).
+   */
+  function makePager(o) {
+    const area = o.root.querySelector('.gap-page');
+    const list = area.querySelector('.gap-list');
+    const nav = o.root.querySelector('.gap-pager');
+    let items = [];
+    let empty = '';
+    let fit = '';
+    const min = () => (o.rowMin ? o.rowMin() : ROW_MIN);
+    const measure = () => {
+      const room = area.clientHeight - 2;
+      const n = Math.max(1, Math.min(PAGE_ROWS, Math.floor(room / min())));
+      return { n, height: Math.max(min(), Math.min(Math.max(ROW_MAX, min()), Math.floor(room / n))) };
+    };
+    function paint() {
+      const m = measure();
+      fit = m.n + ':' + m.height;
+      const pages = Math.max(1, Math.ceil(items.length / m.n));
+      const at = Math.min(Math.floor((pageStart[o.key] || 0) / m.n), pages - 1);
+      const page = items.slice(at * m.n, (at + 1) * m.n);
+      area.style.setProperty('--gap-row', m.height + 'px');
+      list.innerHTML = page.map(o.row).join('') || empty;
+      const btn = (to, label, off) => '<button type="button" class="gap-btn sm" data-page-start="' + to * m.n + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
+      nav.innerHTML =
+        pages < 2 ? '' : btn(at - 1, 'הקודם', at === 0) + '<span>עמוד ' + (at + 1) + ' מתוך ' + pages + '</span>' + btn(at + 1, 'הבא', at === pages - 1);
+      if (o.after) o.after(page, pages);
+      hydrateAvatars(list);
+    }
+    nav.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-page-start]');
+      if (!b || b.disabled) return;
+      pageStart[o.key] = Number(b.getAttribute('data-page-start')) || 0;
+      paint();
+    });
+    if (typeof ResizeObserver === 'function') {
+      const watch = new ResizeObserver(() => {
+        if (!area.isConnected) return watch.disconnect();
+        const m = measure();
+        if (area.clientHeight && fit && m.n + ':' + m.height !== fit) requestAnimationFrame(paint);
+      });
+      watch.observe(area);
+    }
+    return (next, emptyHtml) => {
+      items = next;
+      empty = emptyHtml || '';
+      paint();
+    };
+  }
+
   let knownUsers = null;
   let knownUsersLoading = false;
   let knownUsersError = '';
@@ -716,9 +780,7 @@
   function userRowHtml(u, opts) {
     const o = opts || {};
     ensureProfile(u.pubkey);
-    const chip = u.isRoot
-      ? '<span class="gap-chip root">' + escapeHtml(u.roleLabel) + '</span><span class="gap-sub">מוגן</span>'
-      : '<span class="gap-chip">' + escapeHtml(u.member ? u.roleLabel : u.statusLabel) + '</span>';
+    const role = u.isRoot || u.member ? u.roleLabel : u.statusLabel;
     return (
       '<div class="gap-item gap-user' + (u.pubkey === selectedMember ? ' sel' : '') + '"' +
       (o.rootCard ? ' id="sosGapRootCard" data-root="1"' : '') +
@@ -726,8 +788,8 @@
       ' data-act="select-member" data-pk="' + escapeHtml(u.pubkey) + '" role="button" tabindex="0">' +
       avatarHtml(u.pubkey, u.profile) +
       '<div class="gap-user-main"><div class="gap-user-name" data-name-pk="' + escapeHtml(u.pubkey) + '">' +
-      escapeHtml(displayName(u.pubkey, u.profile)) + '</div></div>' +
-      chip +
+      escapeHtml(displayName(u.pubkey, u.profile)) + '</div>' +
+      '<div class="gap-meta"><span class="gap-state" data-status="' + escapeHtml(u.status) + '">' + escapeHtml(role) + '</span></div></div>' +
       (o.extra || '') +
       '<button type="button" class="gap-btn sm" tabindex="-1">ניהול</button></div>'
     );
@@ -806,16 +868,19 @@
       ).join('') +
       '</div>' +
       '<div class="gap-listhead"><span class="gap-sub" id="sosGapDirCount" aria-live="polite"></span><span id="sosGapBulk"></span></div>' +
-      '<div class="gap-list" id="sosGapMemberList"></div>' +
-      '<nav class="gap-pager" id="sosGapPager" aria-label="עמודים" hidden></nav>' +
-      '<div class="gap-list" id="sosGapSearchResults"></div>';
+      pagedHtml('sosGapMemberList');
+    const results = document.createElement('div');
+    results.className = 'gap-list';
+    results.id = 'sosGapSearchResults';
+    body.querySelector('.gap-page').appendChild(results);
+    drawDirPage = makePager({ root: body, key: 'members', row: (u) => dirRowHtml(userView(u.pubkey)), after: afterDirPage });
     const input = document.getElementById('sosGapUserSearch');
     input.value = dirQuery;
     input.addEventListener('input', () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
         dirQuery = String(input.value || '').trim().slice(0, 120);
-        dirPage = 0;
+        pageStart.members = 0;
         renderDirList();
       }, 200);
     });
@@ -908,36 +973,30 @@
     return model;
   }
 
-  function pagerHtml(pages) {
-    const btn = (page, label, off) => '<button type="button" class="gap-btn sm" data-act="dir-page" data-page="' + page + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
-    return (
-      btn(dirPage - 1, 'הקודם', dirPage === 0) +
-      '<span>עמוד ' + (dirPage + 1) + ' מתוך ' + pages + '</span>' +
-      btn(dirPage + 1, 'הבא', dirPage >= pages - 1)
-    );
+  let drawDirPage = null;
+
+  /** What belongs to the page on screen: fresh names, and approving exactly the people that are seen. */
+  function afterDirPage(page, pages) {
+    refreshPage(page.map((u) => u.pubkey));
+    const pending = page.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
+    const bulk = document.getElementById('sosGapBulk');
+    if (!bulk) return;
+    bulk.innerHTML =
+      pending.length > 1 && sections().removeMembers
+        ? '<button type="button" class="gap-btn sm" data-act="confirm-all" data-mutation="1">' + (pages > 1 ? 'אישור כל העמוד' : 'אישור כולם') + ' (' + pending.length + ')</button>'
+        : '';
+    bulk.dataset.pks = pending.join(',');
   }
 
   /** One page of users. The rest stays a list of keys, so the size of the group does not matter to the screen. */
   function renderDirList() {
     const list = document.getElementById('sosGapMemberList');
     const count = document.getElementById('sosGapDirCount');
-    if (!list) return;
+    if (!list || !drawDirPage) return;
     const all = dirModel();
     // a search looks at everyone, whatever filter is chosen
     const shown = all.rows.filter((u) => (dirQuery ? dirQueryMatch({ pubkey: u.pubkey, profile: profileOf(u.pubkey) }) : dirFilterMatch(u, dirFilter)));
-    const pages = Math.max(1, Math.ceil(shown.length / PAGE_ROWS));
-    dirPage = Math.min(dirPage, pages - 1);
-    const page = shown.slice(dirPage * PAGE_ROWS, (dirPage + 1) * PAGE_ROWS);
-    list.innerHTML =
-      page.map((u) => dirRowHtml(userView(u.pubkey))).join('') ||
-      '<p class="gap-empty">' + (knownUsersLoading ? 'טוען…' : dirQuery ? 'לא נמצאו משתמשים' : 'אין משתמשים ברשימה הזו') + '</p>';
-    hydrateAvatars(list);
-    refreshPage(page.map((u) => u.pubkey));
-    const pager = document.getElementById('sosGapPager');
-    if (pager) {
-      pager.hidden = pages < 2;
-      pager.innerHTML = pages < 2 ? '' : pagerHtml(pages);
-    }
+    drawDirPage(shown, '<p class="gap-empty">' + (knownUsersLoading ? 'טוען…' : dirQuery ? 'לא נמצאו משתמשים' : 'אין משתמשים ברשימה הזו') + '</p>');
     DIR_FILTERS.forEach((x) => {
       const n = document.querySelector('#sosGapDirFilters [data-count="' + x.id + '"]');
       if (n) n.textContent = knownUsers ? String(all.counts[x.id]) : '';
@@ -947,15 +1006,6 @@
     else {
       searchSeq++;
       document.getElementById('sosGapSearchResults').innerHTML = '';
-    }
-    const pending = page.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
-    const bulk = document.getElementById('sosGapBulk');
-    if (bulk) {
-      bulk.innerHTML =
-        pending.length > 1 && sections().removeMembers
-          ? '<button type="button" class="gap-btn sm" data-act="confirm-all" data-mutation="1">' + (pages > 1 ? 'אישור כל העמוד' : 'אישור כולם') + ' (' + pending.length + ')</button>'
-          : '';
-      bulk.dataset.pks = pending.join(',');
     }
     if (count) {
       let txt = shown.length === 1 ? 'משתמש אחד' : shown.length.toLocaleString('he-IL') + ' משתמשים';
@@ -1038,21 +1088,19 @@
     const list = isV2() ? f.admins().map((r) => userView(r.pubkey, r)) : [];
     if (root && !list.some((u) => u.isRoot)) list.unshift(userView(root));
     list.sort((a, b) => (b.isRoot ? 1 : 0) - (a.isRoot ? 1 : 0) || byName(a, b));
-    body.innerHTML =
-      '<div class="gap-list" id="sosGapAdminList">' +
-      list
-        .map((u) =>
-          userRowHtml(u, {
-            admin: true,
-            extra:
-              s.manageAdmins && !u.isRoot && u.pubkey !== me
-                ? '<button type="button" class="gap-btn sm quiet" data-act="demote" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + LABELS.REMOVE_ADMIN + '</button>'
-                : '',
-          })
-        )
-        .join('') +
-      '</div>' +
-      '<p class="gap-note">כדי למנות מנהל, פתחו את המשתמש ב"כל המשתמשים" ובחרו תפקיד.</p>';
+    body.innerHTML = pagedHtml('sosGapAdminList') + '<p class="gap-note">כדי למנות מנהל, פתחו את המשתמש ב"כל המשתמשים" ובחרו תפקיד.</p>';
+    makePager({
+      root: body,
+      key: 'admins',
+      row: (u) =>
+        userRowHtml(u, {
+          admin: true,
+          extra:
+            s.manageAdmins && !u.isRoot && u.pubkey !== me
+              ? '<button type="button" class="gap-btn sm quiet" data-act="demote" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + LABELS.REMOVE_ADMIN + '</button>'
+              : '',
+        }),
+    })(list);
   }
 
   function GR() {
@@ -1265,27 +1313,27 @@
       if (R && typeof R.resolutionAudit === 'function') R.resolutionAudit().forEach((r) => extra.push(r));
     }
     const rows = isV2()
-      ? f.auditLog().concat(extra).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).reverse().slice(0, 200)
+      ? f.auditLog().concat(extra).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).reverse()
       : [];
     if (!rows.length) {
       body.innerHTML = '<p class="gap-empty">עדיין אין פעילות</p>';
       return;
     }
     const who = (pk) => (pk ? displayName(pk, profileOf(pk)) : '');
-    body.innerHTML =
-      '<div class="gap-list" id="sosGapAudit">' +
-      rows
-        .map((r) => {
+    body.innerHTML = pagedHtml('sosGapAudit');
+    makePager({
+      root: body,
+      key: 'activity',
+      row: (r) => {
           const detail = f.CAP_LABELS[r.detail] || BLOCKLIST_DETAIL[r.detail] || '';
           const action = r.action === 'MEMBER_ACTIVE' && /UNBLOCK/.test(String(r.detail || '')) ? 'MEMBER_UNBLOCKED' : r.action;
           return (
-            '<div class="gap-item" data-audit-action="' + escapeHtml(action) + '"><div><div>' + escapeHtml(ACTION_LABELS[action] || 'פעולת ניהול') + (detail ? ' · ' + escapeHtml(detail) : '') + '</div>' +
-            '<div class="gap-sub">' + escapeHtml(who(r.actor)) + (r.target ? ' ← ' + escapeHtml(who(r.target)) : '') + '</div></div>' +
-            '<div class="gap-sub">' + escapeHtml(r.createdAt ? new Date(r.createdAt * 1000).toLocaleString('he-IL') : '') + '</div></div>'
+            '<div class="gap-item" data-audit-action="' + escapeHtml(action) + '"><div class="gap-user-main"><div class="gap-line">' + escapeHtml(ACTION_LABELS[action] || 'פעולת ניהול') + (detail ? ' · ' + escapeHtml(detail) : '') + '</div>' +
+            '<div class="gap-sub gap-line">' + escapeHtml(who(r.actor)) + (r.target ? ' ← ' + escapeHtml(who(r.target)) : '') + '</div></div>' +
+            '<div class="gap-sub">' + escapeHtml(r.createdAt ? new Date(r.createdAt * 1000).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }) : '') + '</div></div>'
           );
-        })
-        .join('') +
-      '</div>';
+      },
+    })(rows);
   }
 
   // ---------------------------------------------------------------- settings
@@ -1680,6 +1728,7 @@
     tab = tabAllowed(wantedTab, s) ? wantedTab : firstAllowedTab(s);
     // After an action the same list is drawn again; the admin stays where they were in it.
     const scroll = body && tab === activeTab ? body.scrollTop : 0;
+    if (body) body.classList.toggle('fit', FIT_TABS.indexOf(tab) !== -1);
     activeTab = tab;
     renderedFingerprint = stateFingerprint();
     refreshChrome();
@@ -1706,7 +1755,7 @@
     if (tab === 'groups') {
       body.innerHTML = '<div id="sosGapBodyMain"></div>';
       renderGroups(body.firstElementChild);
-    } else if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg });
+    } else if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg, pagedHtml, makePager, toFirstPage: (key) => (pageStart[key] = 0) });
     else if (tab === 'settings') renderSettings(body);
     else if (tab === 'admins') renderAdmins(body);
     else if (tab === 'reports') renderReports(body);
@@ -1917,7 +1966,7 @@
       const want = String(el.getAttribute('data-filter') || 'ALL');
       dirFilter = DIR_FILTERS.some((x) => x.id === want) ? want : 'ALL';
       dirQuery = '';
-      dirPage = 0;
+      pageStart.members = 0;
       const field = document.getElementById('sosGapUserSearch');
       if (field) field.value = '';
       document.querySelectorAll('#sosGapDirFilters [data-filter]').forEach((b) => {
@@ -1930,13 +1979,6 @@
     }
     if (act === 'dir-refresh') {
       return loadKnownUsers(true);
-    }
-    if (act === 'dir-page') {
-      dirPage = Math.max(0, Number(el.getAttribute('data-page')) || 0);
-      renderDirList();
-      const top = document.getElementById('sosGapBody');
-      if (top) top.scrollTop = 0;
-      return null;
     }
     if (act === 'confirm-member') {
       const res = await run(
