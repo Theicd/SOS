@@ -2967,10 +2967,11 @@
   function registerAdmin2faAttestation(event) {
     const A = App.Admin2faProtocol;
     if (!A || !event || event.kind !== A.ATTESTATION_KIND) return false;
-    if (!A.ingestAttestations([event])) return false;
+    const added = A.ingestAttestations([event]) > 0;
     const e = Array.isArray(event.tags) ? event.tags.find((t) => Array.isArray(t) && t[0] === 'e') : null;
     const pending = e ? pendingAdmin2fa.get(String(e[1])) : null;
-    if (!pending) return true;
+    // The group sync may have stored the same co-signature a moment earlier; the waiting removal still has to go on.
+    if (!pending || !A.attestationsFor(pending.id).length) return added;
     pendingAdmin2fa.delete(pending.id);
     if (pending.kind === 5) registerDeletion(pending);
     else if (pending.kind === 39002) registerModeration(pending);

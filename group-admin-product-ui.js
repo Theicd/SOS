@@ -251,7 +251,7 @@
     if (document.querySelector('link[href*="group-admin.css"]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = './styles/group-admin.css?v=2';
+    link.href = './styles/group-admin.css?v=3';
     document.head.appendChild(link);
   }
 
@@ -462,16 +462,10 @@
     const f = FGA();
     const tab = TABS.find((t) => t.id === activeTab) || TABS[0];
     shellEl.querySelector('#sosGapPageTitle').textContent = tab.label;
-    const role = shellEl.querySelector('#sosGapRole');
-    if (!isV2()) role.textContent = f.roleLabel('ROOT');
-    else {
-      const a = f.myAuthority();
-      role.textContent = a.verified ? f.roleLabel(a.role) : 'לא מאומת';
-    }
     const s = isV2() ? sections() : null;
     const counts = {
       reports: unresolvedReports(),
-      members: isV2() && knownUsers ? pendingUsers().length : 0,
+      members: isV2() && knownUsers ? dirModel().counts.LEGACY : 0,
       groups: groupRequests ? groupRequests.filter((r) => r.status === 'PENDING').length : 0,
     };
     shellEl.querySelectorAll('#sosGapTabs [data-tab]').forEach((b) => {
@@ -508,7 +502,8 @@
     { id: 'REMOVED', label: 'אישור בוטל' },
     { id: 'ALL', label: 'הכול' },
   ]);
-  const DIR_MAX_ROWS = 300;
+  const PAGE_ROWS = 50;
+  let dirPage = 0;
   let knownUsers = null;
   let knownUsersLoading = false;
   let knownUsersError = '';
@@ -566,22 +561,26 @@
     const r = row || {};
     const p = profiles.get(pk) || {};
     const c = App.profileCache instanceof Map ? App.profileCache.get(pk) : null;
+    const saved = GU() && GU().get(pk);
     // follow-service caches a placeholder name ("משתמש <8 hex>") until the real kind-0 profile arrives.
     const real = (n) => {
       const s = String(n || '').trim();
       return s && s !== 'משתמש ' + String(pk).slice(0, 8) && s !== 'משתמש אנונימי' ? s : '';
     };
     return {
-      name: real(p.name) || real(c && (c.name || c.display_name)) || String(r.displayName || '').trim(),
-      picture: avatarSrc(p.picture) || avatarSrc(c && c.picture) || avatarSrc(r.avatar),
+      name: real(p.name) || real(c && (c.name || c.display_name)) || real(r.displayName) || real(saved && saved.name),
+      picture: avatarSrc(p.picture) || avatarSrc(c && c.picture) || avatarSrc(r.avatar) || avatarSrc(saved ? GU().picture(pk) : ''),
     };
   }
 
   const PROFILE_RECHECK_MS = 60000;
+  /** One person on screen (a card, a report). Lists of people go through refreshPage, one request for all. */
   function ensureProfile(pk) {
     if (!/^[0-9a-f]{64}$/.test(pk) || typeof App.fetchProfile !== 'function') return;
     const prev = profiles.get(pk);
     if (prev && Date.now() - (prev.at || 0) < PROFILE_RECHECK_MS) return;
+    const saved = GU() && GU().get(pk);
+    if (saved && saved.name && Date.now() - (saved.seen || 0) < 86400000) return;
     profiles.set(pk, Object.assign({}, prev, { at: Date.now() }));
     Promise.resolve()
       .then(() => App.fetchProfile(pk))
@@ -591,6 +590,17 @@
         refreshProfileNodes(pk);
       })
       .catch(() => {});
+  }
+
+  /** An approval counts only while whoever signed it may approve, so these people go back to waiting. */
+  function approvedByNote(pk) {
+    const ms = MS();
+    if (!ms || !ms.getMemberSnapshot || pk === configuredRoot()) return '';
+    const n = ms.getKnownMemberPubkeys().filter((x) => {
+      const s = x !== pk && ms.getMemberSnapshot(x);
+      return !!s && s.status === 'ACTIVE' && !!s.record && s.record.issuerPubkey === pk;
+    }).length;
+    return n ? ' ' + (n === 1 ? 'משתמש אחד שהוא אישר יחזור' : n + ' משתמשים שהוא אישר יחזרו') + ' ל"ממתינים לאישור".' : '';
   }
 
   function displayName(pk, prof) {
@@ -603,9 +613,35 @@
     const initial = escapeHtml(((prof && prof.name) || '').trim().charAt(0) || '?');
     return (
       '<span class="gap-avatar' + (large ? ' lg' : '') + '" data-avatar-pk="' + escapeHtml(pk) + '" data-initial="' + initial + '" aria-hidden="true">' +
-      (prof && prof.picture ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + escapeHtml(prof.picture) + '">' : initial) +
+      avatarInner(pk, prof, initial) +
       '</span>'
     );
+  }
+
+  /** The small copy kept in the browser when there is one; otherwise the initial, until hydrateAvatars prepares it. */
+  function avatarInner(pk, prof, initial) {
+    const src = (prof && prof.picture) || '';
+    const now = GU() ? GU().thumbNow(pk, src) : src;
+    return now ? '<img alt="" referrerpolicy="no-referrer" src="' + escapeHtml(now) + '">' : initial;
+  }
+
+  /** Only the people on screen: a picture is taken from the browser, and downloaded once if it is not there. */
+  function hydrateAvatars(root) {
+    if (!root || !GU()) return;
+    root.querySelectorAll('[data-avatar-pk]').forEach((el) => {
+      if (el.querySelector('img') || el.hasAttribute('data-avatar-fallback')) return;
+      const pk = el.getAttribute('data-avatar-pk');
+      const src = profileOf(pk).picture;
+      if (!src && !GU().hasBigPicture(pk)) return;
+      GU().thumb(pk, src).then((url) => {
+        if (!url || !el.isConnected || el.querySelector('img')) return;
+        const img = document.createElement('img');
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.src = url;
+        el.replaceChildren(img);
+      });
+    });
   }
 
   /** A picture that fails to load falls back to the initial (display only; the profile itself is never changed). */
@@ -627,9 +663,14 @@
     shellEl.querySelectorAll('[data-avatar-pk="' + pk + '"]').forEach((el) => {
       el.outerHTML = avatarHtml(pk, prof, el.classList.contains('lg'));
     });
+    hydrateAvatars(shellEl);
   }
 
   /** Role + status of any user from signed state (V2 on) or the configured root only (V2 off). */
+  function GU() {
+    return App.GroupUsers || null;
+  }
+
   function knownRow(pk) {
     return knownUsers ? knownUsers.byPk.get(pk) || null : null;
   }
@@ -638,7 +679,7 @@
   function userView(pk, rowIn) {
     const f = FGA();
     const isRoot = !!pk && pk === configuredRoot();
-    const canon = rowIn || (isV2() ? f.directory('').find((r) => r.pubkey === pk) : null);
+    const canon = rowIn || null;
     const known = knownRow(pk);
     const a = f.authorityFor(pk);
     const canonStatus = canon ? canon.status : a.membership;
@@ -754,7 +795,7 @@
         '<p class="gap-note">רשימת המשתמשים תוצג אחרי הפעלת מערכת הניהול.</p>';
       return;
     }
-    if (!knownUsers && !knownUsersLoading) loadKnownUsers();
+    loadKnownUsers();
     body.innerHTML =
       '<div class="gap-toolbar"><div class="gap-search">' + iconSvg('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4') +
       '<input id="sosGapUserSearch" type="search" autocomplete="off" maxlength="120" placeholder="חיפוש משתמש" aria-label="חיפוש משתמש"></div>' +
@@ -766,6 +807,7 @@
       '</div>' +
       '<div class="gap-listhead"><span class="gap-sub" id="sosGapDirCount" aria-live="polite"></span><span id="sosGapBulk"></span></div>' +
       '<div class="gap-list" id="sosGapMemberList"></div>' +
+      '<nav class="gap-pager" id="sosGapPager" aria-label="עמודים" hidden></nav>' +
       '<div class="gap-list" id="sosGapSearchResults"></div>';
     const input = document.getElementById('sosGapUserSearch');
     input.value = dirQuery;
@@ -773,6 +815,7 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
         dirQuery = String(input.value || '').trim().slice(0, 120);
+        dirPage = 0;
         renderDirList();
       }, 200);
     });
@@ -792,7 +835,6 @@
   }
 
   function dirRowHtml(u) {
-    ensureProfile(u.pubkey);
     const canApprove = !u.isRoot && u.pubkey !== actor() && sections().removeMembers;
     const rowBtn = (act, label, cls) => '<button type="button" class="gap-btn sm' + cls + '" data-act="' + act + '" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + label + '</button>';
     const approval = !canApprove ? ''
@@ -831,79 +873,159 @@
     return u.pubkey.indexOf(q) !== -1 || displayName(u.pubkey, u.profile).toLowerCase().indexOf(q) !== -1;
   }
 
-  /** Registered accounts the admin has not approved yet. */
-  function pendingUsers() {
-    if (!knownUsers) return [];
+  /**
+   * Everyone in the list with only what sorting, counting and searching need; the full row is built for one page.
+   * Kept until the signed state or the saved users change, because it is asked for again after every action.
+   */
+  let model = null;
+  function dirModel() {
+    const key = stateFingerprint() + '|' + knownVersion + '|' + knownExtra.size;
+    if (model && model.key === key) return model;
     const f = FGA();
-    const canon = new Map(f.directory('').map((r) => [r.pubkey, r]));
-    return knownUsers.rows.map((r) => userView(r.pubkey, canon.get(r.pubkey) || null)).filter((u) => u.status === 'LEGACY');
+    const root = configuredRoot();
+    const ms = MS();
+    const c = f.verifiedControl ? f.verifiedControl() : null;
+    const blocked = new Set((c && c.blockedPubkeys) || []);
+    const pks = new Set(isV2() && ms ? ms.getKnownMemberPubkeys() : []);
+    blocked.forEach((pk) => pks.add(pk));
+    if (knownUsers) knownUsers.byPk.forEach((_r, pk) => pks.add(pk));
+    if (root) pks.add(root);
+    const counts = { ALL: 0, LEGACY: 0, ACTIVE: 0, BLOCKED: 0, REMOVED: 0, CONFLICT: 0 };
+    const rows = [];
+    pks.forEach((pk) => {
+      const signed = ms ? ms.getMemberState(pk) : 'UNKNOWN';
+      const known = knownRow(pk);
+      let status = signed;
+      if (pk === root) status = 'ROOT';
+      else if (signed !== 'ACTIVE' && signed !== 'REMOVED' && (signed === 'BLOCKED' || blocked.has(pk))) status = 'BLOCKED';
+      else if (signed === 'UNKNOWN') status = 'LEGACY';
+      counts.ALL++;
+      counts[status === 'ROOT' ? 'ACTIVE' : status]++;
+      rows.push({ pubkey: pk, status, isRoot: pk === root, member: status === 'ROOT' || status === 'ACTIVE', lastActiveAt: (known && known.lastActiveAt) || 0 });
+    });
+    rows.sort((a, b) => (b.isRoot ? 1 : 0) - (a.isRoot ? 1 : 0) || b.lastActiveAt - a.lastActiveAt || (a.pubkey < b.pubkey ? -1 : 1));
+    model = { key, rows, counts };
+    return model;
   }
 
-  /** Every identity known to SOS (global), with status in the selected community. */
+  function pagerHtml(pages) {
+    const btn = (page, label, off) => '<button type="button" class="gap-btn sm" data-act="dir-page" data-page="' + page + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
+    return (
+      btn(dirPage - 1, 'הקודם', dirPage === 0) +
+      '<span>עמוד ' + (dirPage + 1) + ' מתוך ' + pages + '</span>' +
+      btn(dirPage + 1, 'הבא', dirPage >= pages - 1)
+    );
+  }
+
+  /** One page of users. The rest stays a list of keys, so the size of the group does not matter to the screen. */
   function renderDirList() {
     const list = document.getElementById('sosGapMemberList');
     const count = document.getElementById('sosGapDirCount');
     if (!list) return;
-    const f = FGA();
-    const root = configuredRoot();
-    const canon = new Map(f.directory('').map((r) => [r.pubkey, r]));
-    const pks = new Set(canon.keys());
-    if (knownUsers) knownUsers.rows.forEach((r) => pks.add(r.pubkey));
-    if (root) pks.add(root);
-    const all = Array.from(pks).map((pk) => userView(pk, canon.get(pk) || null));
-    const shown = all
-      // a search looks at everyone, whatever filter is chosen
-      .filter((u) => (dirQuery ? dirQueryMatch(u) : dirFilterMatch(u, dirFilter)))
-      .sort((a, b) => (b.isRoot ? 1 : 0) - (a.isRoot ? 1 : 0) || (b.lastActiveAt || 0) - (a.lastActiveAt || 0) || byName(a, b));
-    list.innerHTML = shown.slice(0, DIR_MAX_ROWS).map(dirRowHtml).join('') || '<p class="gap-empty">' + (knownUsersLoading ? 'טוען…' : dirQuery ? 'לא נמצאו משתמשים' : 'אין משתמשים ברשימה הזו') + '</p>';
+    const all = dirModel();
+    // a search looks at everyone, whatever filter is chosen
+    const shown = all.rows.filter((u) => (dirQuery ? dirQueryMatch({ pubkey: u.pubkey, profile: profileOf(u.pubkey) }) : dirFilterMatch(u, dirFilter)));
+    const pages = Math.max(1, Math.ceil(shown.length / PAGE_ROWS));
+    dirPage = Math.min(dirPage, pages - 1);
+    const page = shown.slice(dirPage * PAGE_ROWS, (dirPage + 1) * PAGE_ROWS);
+    list.innerHTML =
+      page.map((u) => dirRowHtml(userView(u.pubkey))).join('') ||
+      '<p class="gap-empty">' + (knownUsersLoading ? 'טוען…' : dirQuery ? 'לא נמצאו משתמשים' : 'אין משתמשים ברשימה הזו') + '</p>';
+    hydrateAvatars(list);
+    refreshPage(page.map((u) => u.pubkey));
+    const pager = document.getElementById('sosGapPager');
+    if (pager) {
+      pager.hidden = pages < 2;
+      pager.innerHTML = pages < 2 ? '' : pagerHtml(pages);
+    }
     DIR_FILTERS.forEach((x) => {
       const n = document.querySelector('#sosGapDirFilters [data-count="' + x.id + '"]');
-      if (n) n.textContent = knownUsers ? String(all.filter((u) => dirFilterMatch(u, x.id)).length) : '';
+      if (n) n.textContent = knownUsers ? String(all.counts[x.id]) : '';
     });
-    searchBeyondList(new Set(all.map((u) => u.pubkey)));
-    const pendingShown = shown.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
+    // Asking the relays is for people who are not in the list at all.
+    if (!shown.length || !dirQuery) searchBeyondList(new Set());
+    else {
+      searchSeq++;
+      document.getElementById('sosGapSearchResults').innerHTML = '';
+    }
+    const pending = page.filter((u) => u.status === 'LEGACY').map((u) => u.pubkey);
     const bulk = document.getElementById('sosGapBulk');
     if (bulk) {
       bulk.innerHTML =
-        pendingShown.length > 1 && sections().removeMembers
-          ? '<button type="button" class="gap-btn sm" data-act="confirm-all" data-mutation="1">אישור כולם (' + pendingShown.length + ')</button>'
+        pending.length > 1 && sections().removeMembers
+          ? '<button type="button" class="gap-btn sm" data-act="confirm-all" data-mutation="1">' + (pages > 1 ? 'אישור כל העמוד' : 'אישור כולם') + ' (' + pending.length + ')</button>'
           : '';
-      bulk.dataset.pks = pendingShown.join(',');
+      bulk.dataset.pks = pending.join(',');
     }
     if (count) {
-      let txt = shown.length === 1 ? 'משתמש אחד' : shown.length + ' משתמשים';
-      if (shown.length > DIR_MAX_ROWS) txt += ', מוצגים ' + DIR_MAX_ROWS + ' הראשונים';
-      if (knownUsersLoading) txt += ' · טוען משתמשים…';
+      let txt = shown.length === 1 ? 'משתמש אחד' : shown.length.toLocaleString('he-IL') + ' משתמשים';
+      if (knownUsersLoading) txt += ' · מתעדכן…';
       else if (knownUsersError) txt += ' · ' + errText({ code: knownUsersError });
       count.textContent = txt;
-      count.setAttribute('data-total', String(all.length));
+      count.setAttribute('data-total', String(all.counts.ALL));
       count.setAttribute('data-shown', String(shown.length));
-      count.setAttribute('data-loaded', knownUsers ? '1' : '0');
+      count.setAttribute('data-loaded', knownUsers && !knownUsersLoading ? '1' : '0');
     }
   }
 
-  async function loadKnownUsers() {
+  /** Names and pictures of the people on this page, checked once a day, all of them in one request. */
+  function refreshPage(pks) {
+    if (!GU() || !knownUsers || !pks.length) return;
+    GU().refreshProfiles(pks)
+      .then((changed) => changed.forEach(refreshProfileNodes))
+      .catch(() => {});
+  }
+
+  let knownVersion = 0;
+  function setKnownUsers(res) {
+    const rows = res.rows;
+    if (knownUsers && knownUsers.version === res.version && knownUsers.byPk.size === rows.length) return;
+    knownUsers = { version: res.version, byPk: new Map(rows.map((r) => [r.pubkey, r])) };
+    knownVersion++;
+  }
+
+  function drawKnownUsers() {
+    if (activeTab === 'members') renderDirList();
+    refreshChrome();
+  }
+
+  /** First what this browser already has, then only what is new from the relays. */
+  async function loadKnownUsers(force) {
+    if (knownUsersLoading) return null;
     const gen = knownUsersGen;
+    const f = FGA();
+    const alive = () => gen === knownUsersGen;
     knownUsersLoading = true;
     knownUsersError = '';
     let res;
     try {
-      res = await FGA().listKnownUsers();
+      if (!knownUsers) {
+        const saved = await f.listKnownUsers({ savedOnly: true });
+        if (!alive()) return { ok: false, code: 'STALE' };
+        if (saved.ok && saved.rows.length) setKnownUsers(saved);
+      }
+      drawKnownUsers();
+      let drawnAt = Date.now();
+      res = await f.listKnownUsers({
+        force: force === true,
+        onChange: () => {
+          if (!alive() || Date.now() - drawnAt < 1500) return;
+          drawnAt = Date.now();
+          f.listKnownUsers({ savedOnly: true }).then((r) => {
+            if (!r.ok || !alive() || !knownUsersLoading) return;
+            setKnownUsers(r);
+            drawKnownUsers();
+          });
+        },
+      });
     } catch (_e) {
       res = { ok: false, code: 'RELAY_QUERY_FAILED' };
     }
-    if (gen !== knownUsersGen) return { ok: false, code: 'STALE' };
+    if (!alive()) return { ok: false, code: 'STALE' };
     knownUsersLoading = false;
-    if (res && res.ok) {
-      knownUsers = { rows: res.rows, byPk: new Map(res.rows.map((r) => [r.pubkey, r])) };
-      res.rows.forEach((r) => {
-        if ((r.displayName || r.avatar) && !(profiles.get(r.pubkey) || {}).name) {
-          profiles.set(r.pubkey, { name: String(r.displayName || ''), picture: String(r.avatar || '') });
-        }
-      });
-    } else knownUsersError = (res && res.code) || 'RELAY_QUERY_FAILED';
-    if (activeTab === 'members') renderDirList();
-    refreshChrome();
+    if (res && res.ok) setKnownUsers(res);
+    else knownUsersError = (res && res.code) || 'RELAY_QUERY_FAILED';
+    drawKnownUsers();
     if (selectedMember) renderDrawer();
     return res;
   }
@@ -924,7 +1046,7 @@
             admin: true,
             extra:
               s.manageAdmins && !u.isRoot && u.pubkey !== me
-                ? '<button type="button" class="gap-btn danger" data-act="demote" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + LABELS.REMOVE_ADMIN + '</button>'
+                ? '<button type="button" class="gap-btn sm quiet" data-act="demote" data-mutation="1" data-pk="' + escapeHtml(u.pubkey) + '">' + LABELS.REMOVE_ADMIN + '</button>'
                 : '',
           })
         )
@@ -1473,6 +1595,7 @@
       '</div>';
     const adv = document.getElementById('sosGapAdvancedCaps');
     if (adv) adv.addEventListener('toggle', () => (advancedCapsOpen = adv.open));
+    hydrateAvatars(el);
   }
 
   function closeDrawer() {
@@ -1555,6 +1678,8 @@
     let tab = TAB_ALIASES[tabId] || tabId;
     if (tab !== activeTab || !wantedTab) wantedTab = tab;
     tab = tabAllowed(wantedTab, s) ? wantedTab : firstAllowedTab(s);
+    // After an action the same list is drawn again; the admin stays where they were in it.
+    const scroll = body && tab === activeTab ? body.scrollTop : 0;
     activeTab = tab;
     renderedFingerprint = stateFingerprint();
     refreshChrome();
@@ -1588,6 +1713,8 @@
     else if (tab === 'activity') renderActivity(body);
     else if (tabAllowed('members', s)) renderMembers(body);
     else body.innerHTML = '<p class="gap-empty">אין מה להציג כאן</p>';
+    body.scrollTop = scroll;
+    hydrateAvatars(body);
     renderDrawer();
   }
 
@@ -1691,7 +1818,7 @@
       // הרשאות הזמנה ישנות אינן מוצגות, ולכן השמירה לא נוגעת בהן.
       const caps = draftCaps ? draftCaps.concat(before.filter((c) => RETIRED_CAPS.indexOf(c) !== -1)) : before.slice();
       const removing = before.some((c) => caps.indexOf(c) === -1);
-      const res = await run('שמירת שינויים', () => f.setPermissions(target, caps), removing ? 'לשמור את השינויים? חלק מההרשאות יוסרו.' : null);
+      const res = await run('שמירת שינויים', () => f.setPermissions(target, caps), removing ? 'לשמור את השינויים? חלק מההרשאות יוסרו.' + (before.indexOf('MANAGE_MEMBERS') !== -1 && caps.indexOf('MANAGE_MEMBERS') === -1 ? approvedByNote(target) : '') : null);
       if (res && res.ok) draftCaps = null;
       renderDrawer();
       return res;
@@ -1726,7 +1853,7 @@
     if (act === 'remove-member') {
       const u = userView(pk);
       const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk),
-        'לבטל את האישור של "' + displayName(pk, u.profile) + '"? הוא לא יוכל לפרסם פוסטים ולהגיב.' + (u.assigned.length ? ' גם הרשאות הניהול שלו יבוטלו.' : ''));
+        'לבטל את האישור של "' + displayName(pk, u.profile) + '"? הוא לא יוכל לפרסם פוסטים ולהגיב.' + (u.assigned.length ? ' גם הרשאות הניהול שלו יבוטלו.' : '') + approvedByNote(pk));
       if (res && res.ok) closeDrawer();
       return res;
     }
@@ -1790,6 +1917,7 @@
       const want = String(el.getAttribute('data-filter') || 'ALL');
       dirFilter = DIR_FILTERS.some((x) => x.id === want) ? want : 'ALL';
       dirQuery = '';
+      dirPage = 0;
       const field = document.getElementById('sosGapUserSearch');
       if (field) field.value = '';
       document.querySelectorAll('#sosGapDirFilters [data-filter]').forEach((b) => {
@@ -1801,10 +1929,14 @@
       return null;
     }
     if (act === 'dir-refresh') {
-      if (knownUsersLoading) return null;
-      const p = loadKnownUsers();
+      return loadKnownUsers(true);
+    }
+    if (act === 'dir-page') {
+      dirPage = Math.max(0, Number(el.getAttribute('data-page')) || 0);
       renderDirList();
-      return p;
+      const top = document.getElementById('sosGapBody');
+      if (top) top.scrollTop = 0;
+      return null;
     }
     if (act === 'confirm-member') {
       const res = await run(
@@ -1848,14 +1980,14 @@
       const res = await run(
         'אישור כל הממתינים',
         () => f.reconcileRegisteredMembers(pks, (n, total) => setMsg('מאשר משתמשים… ' + n + ' מתוך ' + total, '')),
-        'לאשר ' + pks.length + ' משתמשים? כולם יוכלו לפרסם ולהגיב, '
+        'לאשר ' + pks.length + ' משתמשים? הם יוכלו לפרסם ולהגיב.'
       );
       if (res && res.granted) setMsg('אושרו ' + res.granted + ' משתמשים' + (res.failed ? ', ' + res.failed + ' נכשלו – אפשר לנסות שוב' : ''), res.failed ? 'err' : 'ok');
       renderDirList();
       return res;
     }
     if (act === 'demote') {
-      return run(LABELS.REMOVE_ADMIN, () => f.demoteAdmin(pk), 'להסיר את הרשאות הניהול של המשתמש?');
+      return run(LABELS.REMOVE_ADMIN, () => f.demoteAdmin(pk), 'להסיר את כל הרשאות הניהול של "' + displayName(pk, profileOf(pk)) + '"?' + approvedByNote(pk));
     }
     return null;
   }
@@ -1879,7 +2011,7 @@
 
   /** What the menu shows as numbers has to be known before the section is opened. */
   function loadCounts() {
-    if (isV2() && !reportsOnly && tabAllowed('members') && !knownUsers && !knownUsersLoading) loadKnownUsers();
+    if (isV2() && !reportsOnly && tabAllowed('members')) loadKnownUsers();
     if (canOpenNewGroup() && Date.now() - groupRequestsAt > 30000) loadGroupRequests();
   }
 
@@ -1892,7 +2024,7 @@
       '<div class="gap-panel" role="dialog" aria-modal="true" aria-labelledby="sosGapTitle">' +
       '<aside class="gap-side" id="sosGapSide">' +
       '<div class="gap-side__logo" id="sosGapLogo"></div>' +
-      '<div class="gap-side__title"><h2 id="sosGapTitle">לוח הבקרה</h2><span class="gap-role" id="sosGapRole"></span></div>' +
+      '<div class="gap-side__title"><h2 id="sosGapTitle">לוח הבקרה</h2></div>' +
       '<div class="gap-nav-list" id="sosGapTabs" role="tablist" aria-orientation="vertical"></div>' +
       '<button type="button" class="gap-nav gap-nav--exit" id="sosGapClose">' + iconSvg('M9 6l6 6-6 6') + '<span>חזרה לאתר</span></button>' +
       '</aside>' +
@@ -2045,14 +2177,13 @@
     const g = GCS();
     const c = f && f.verifiedControl ? f.verifiedControl() : null;
     const m = MS();
-    const ev = m && m.exportMembershipEvents ? m.exportMembershipEvents(gid) : [];
+    const members = m && m.membershipStamp ? m.membershipStamp() : '';
     const n = App.FirstGroupNetworkAuthority;
     return [
       actor(),
       g && g.getStatus ? g.getStatus(gid) : '',
       c ? c.controlEpoch : '',
-      ev.length,
-      ev.length ? ev[ev.length - 1].id : '',
+      members,
       n && n.isSynced() ? 'net' : 'nonet',
     ].join('|');
   }

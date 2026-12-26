@@ -379,7 +379,8 @@
   }
 
   // ------------------------------------------------------------ attestation store (verification input only)
-  const MAX_EVENTS = 4000;
+  /** One co-signature per approval, so this is also the size a group can reach. */
+  const MAX_EVENTS = 60000;
   const MAX_PER_EVENT = 4;
   const store = new Map();
 
@@ -388,11 +389,12 @@
     const signer = activeSignerPubkey();
     let added = 0;
     (Array.isArray(list) ? list : [list]).forEach((ev) => {
-      if (!signer || !ev || ev.kind !== ATTESTATION_KIND || ev.pubkey !== signer || !strictVerify(ev)) return;
+      if (!signer || !ev || ev.kind !== ATTESTATION_KIND || ev.pubkey !== signer) return;
       const e = tagValues(ev, 'e');
       if (e.length !== 1 || !isHex64(e[0])) return;
       const rows = store.get(e[0]) || [];
       if (rows.some((r) => r.id === ev.id) || rows.length >= MAX_PER_EVENT) return;
+      if (!strictVerify(ev)) return;
       if (!store.has(e[0]) && store.size >= MAX_EVENTS) store.delete(store.keys().next().value);
       rows.push(JSON.parse(JSON.stringify(ev)));
       store.set(e[0], rows);

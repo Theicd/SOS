@@ -104,6 +104,18 @@
   }
 
   /**
+   * Signatures this browser already checked: id → sig. The id is always recomputed from the content first, so a changed
+   * event never matches; only the expensive curve operation is skipped for the very same event.
+   */
+  const VERIFIED_MAX = 60000;
+  const verifiedSigs = new Map();
+  function rememberVerified(id, sig) {
+    if (!HEX64.test(String(id)) || !HEX128.test(String(sig))) return;
+    if (verifiedSigs.size >= VERIFIED_MAX) verifiedSigs.delete(verifiedSigs.keys().next().value);
+    verifiedSigs.set(String(id).toLowerCase(), String(sig).toLowerCase());
+  }
+
+  /**
    * Core strict verify against a tools object { getEventHash, verifyEvent }.
    * Returns { ok, reason, snapshot }.
    */
@@ -127,6 +139,7 @@
     if (computedId.toLowerCase() !== clean.id) {
       return { ok: false, reason: 'HASH_MISMATCH', snapshot: null };
     }
+    if (verifiedSigs.get(clean.id) === clean.sig) return { ok: true, reason: 'OK', snapshot: freezeSnapshot(clean) };
     let sigOk = false;
     try {
       // Fresh object: no Symbol(verified) from a prior verify-then-mutate attack.
@@ -145,6 +158,7 @@
     if (!sigOk) {
       return { ok: false, reason: 'INVALID_SIGNATURE', snapshot: null };
     }
+    rememberVerified(clean.id, clean.sig);
     return { ok: true, reason: 'OK', snapshot: freezeSnapshot(clean) };
   }
 
@@ -343,6 +357,7 @@
             const r = results[i] || { ok: false, reason: 'MISSING_RESULT', snapshot: null };
             if (r.ok === true && r.snapshot) {
               stats.workerOk += 1;
+              rememberVerified(jobs[i].event.id, jobs[i].event.sig);
               jobs[i].resolve({
                 ok: true,
                 reason: 'OK',
@@ -543,6 +558,7 @@
   App.verifyEventStrict = verifyEventStrict;
   App.strictVerifyNostrEventDetailed = strictVerifyNostrEventDetailed;
   App.enqueueStrictVerify = enqueueStrictVerify;
+  App.rememberVerifiedSignature = rememberVerified;
   App.enqueueStrictVerifyBatch = enqueueStrictVerifyBatch;
 
   root.NostrEventIntegrity = {

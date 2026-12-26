@@ -39,7 +39,6 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-side__logo img { max-width: 100%; }
 #sosGroupAdminShell .gap-side__title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px 10px; }
 #sosGroupAdminShell .gap-side__title h2 { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
-#sosGroupAdminShell .gap-role { font-size: 0.75rem; color: #9cc8ff; white-space: nowrap; }
 #sosGroupAdminShell .gap-nav-list { display: flex; flex-direction: column; }
 #sosGroupAdminShell .gap-nav {
   display: flex;
@@ -150,6 +149,7 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell .gap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #sosGroupAdminShell .gap-cat { display: flex; align-items: baseline; gap: 8px; margin: 22px 2px 8px; font-size: 1.05rem; font-weight: 700; }
 #sosGroupAdminShell .gap-cat span { color: var(--gap-soft); font-size: 0.9rem; font-weight: 600; }
+#sosGroupAdminShell .gap-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 16px 0; color: var(--gap-soft); font-size: 0.92rem; }
 #sosGroupAdminShell .gap-more-btn { display: block; margin: 18px auto 0; }
 
 #sosGroupAdminShell .gap-switch { flex: none; position: relative; width: 48px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.2); cursor: pointer; transition: background 0.15s; }

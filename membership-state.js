@@ -1107,7 +1107,7 @@
     const ids = Array.from(byId.keys()).sort();
     const outcomes = ingestMembershipEvents(ids.map((id) => byId.get(id)), state);
     cacheLoaded = true;
-    return { ok: true, code: 'REBUILT', accepted: outcomes.filter((o) => o.ok).length, rejected: outcomes.filter((o) => !o.ok).length };
+    return { ok: true, code: 'REBUILT', accepted: outcomes.filter((o) => o.ok).length, rejected: outcomes.filter((o) => !o.ok).length, outcomes };
   }
 
   function clearTips(networkTag) {
@@ -1120,14 +1120,30 @@
     } catch (_) {}
   }
 
+  /**
+   * localStorage is small and shared with everything else on the site, so it holds only this account and the latest
+   * decisions (enough to start and to update other tabs). The full set is kept by first-group-network-authority.js.
+   */
+  const LOCAL_ROWS_MAX = 300;
+  let stamp = 0;
+  function latestRows(rows) {
+    if (rows.length <= LOCAL_ROWS_MAX) return rows;
+    const me = normalizePubkey(App.publicKey);
+    const own = rows.filter((r) => me && normalizePubkey(readTag(r.event, 'p')) === me);
+    const rest = rows.filter((r) => own.indexOf(r) === -1).sort((a, b) => (b.event.created_at || 0) - (a.event.created_at || 0));
+    return own.concat(rest).slice(0, LOCAL_ROWS_MAX);
+  }
+
   function persistCache() {
+    stamp++;
     try {
-      const rows = [];
+      let rows = [];
       members.forEach((bucket) => {
         bucket.events.forEach((stored) => {
           rows.push({ event: stored.event });
         });
       });
+      rows = latestRows(rows);
       rows.sort((a, b) => (String(a.event.id) < String(b.event.id) ? -1 : String(a.event.id) > String(b.event.id) ? 1 : 0));
       const key = CACHE_PREFIX + resolveGroupId();
       // Unchanged writes would fire storage events in other tabs, which re-sync and write back (ping-pong).
@@ -1303,6 +1319,11 @@
     return { ok: true, status: 'SYNCED', known: getKnownMemberPubkeys().length, before };
   }
 
+  /** Changes whenever the stored set may have changed; cheap to compare. */
+  function membershipStamp() {
+    return stamp + ':' + members.size;
+  }
+
   /** Stored signed membership events (for audit and local-controlled transfer). */
   function exportMembershipEvents(networkTag) {
     bindMembershipStore(resolveGroupId(networkTag));
@@ -1400,6 +1421,7 @@
     ensureCache,
     syncFromSharedCache,
     exportMembershipEvents,
+    membershipStamp,
     getActiveMembers,
     getBlockedMembers,
     getRemovedMembers,

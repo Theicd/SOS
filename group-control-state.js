@@ -1177,15 +1177,18 @@
     return result;
   }
 
+  const publicStates = new WeakMap();
   function getVerifiedControlState(networkTag) {
     bindStore(resolveGroupId(networkTag));
     if (!verified || !verified.record) return null;
+    // Frozen all the way down, so the same signed state can be handed to every caller.
+    if (publicStates.has(verified)) return publicStates.get(verified);
     const r = verified.record;
     const caps = Object.create(null);
     Object.keys(r.capabilities).forEach((pk) => {
       caps[pk] = r.capabilities[pk].slice();
     });
-    return deepFreeze({
+    const out = deepFreeze({
       schema: r.schema,
       version: r.version,
       groupId: r.groupId,
@@ -1209,6 +1212,8 @@
       verified: true,
       source: 'signed-group-control',
     });
+    publicStates.set(verified, out);
+    return out;
   }
 
   /** AC9: return frozen signed tip event for typed admin signer base verification. */

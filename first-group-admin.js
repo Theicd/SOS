@@ -45,6 +45,8 @@
     { id: 'MEMBER', label: 'משתמש', preset: null },
   ]);
 
+  /** Left over from the invitations that no longer exist; holding only these does not make anyone an admin. */
+  const RETIRED_CAPS = Object.freeze(['INVITE_USERS', 'MANAGE_INVITES']);
   const ADMIN_TIER_CAPS = Object.freeze([
     'MANAGE_ADMINS',
     'MANAGE_PERMISSIONS',
@@ -970,7 +972,7 @@
     return assignRole(targetPubkey, 'ADMIN', opts);
   }
 
-  /** הסרת מנהל = revoke every admin-tier capability the actor may revoke. */
+  /** הסרת מנהל = revoke every capability the actor may revoke, so the user is a regular user again. */
   async function demoteAdmin(targetPubkey, opts) {
     const g = await nguard('DEMOTE_ADMIN', ['MANAGE_ADMINS', 'MANAGE_PERMISSIONS']);
     if (!g.ok) return g;
@@ -980,7 +982,7 @@
     const current = authorityFor(target).assigned;
     return setPermissions(
       target,
-      current.filter((c) => ADMIN_TIER_CAPS.indexOf(c) === -1),
+      g.auth.isRoot ? [] : current.filter((c) => grantableCapsFor(g.auth, target).indexOf(c) === -1),
       opts
     );
   }
@@ -1115,121 +1117,39 @@
   // Identity is global (pubkey); status, permissions and membership shown here are for the selected community.
 
   const DIRECTORY_CAPS = Object.freeze(['MANAGE_MEMBERS', 'MANAGE_BLOCKLIST', 'MANAGE_PERMISSIONS', 'MANAGE_ADMINS', 'MODERATE_CONTENT']);
-  const KNOWN_USERS_MAX = 5000;
   const sosProfileCache = new Map();
 
-  function parseProfile(ev) {
-    try {
-      const c = JSON.parse(ev.content || '{}');
-      return {
-        name: String(c.display_name || c.name || '').trim().slice(0, 80),
-        picture: String(c.picture || '').trim().slice(0, 1000),
-      };
-    } catch (_e) {
-      return { name: '', picture: '' };
-    }
-  }
-
   /**
-   * Every known SOS identity: canonical members (active / removed / blocked), blocklisted keys, accounts with their own
-   * SOS email-registry record and accounts with an SOS-published profile. Arbitrary Nostr keys are not included.
-   * status: ROOT | ACTIVE | REMOVED | BLOCKED | CONFLICT | LEGACY (known SOS account without membership here).
+   * Accounts that signed up here or published a profile here (group-users.js keeps them in the browser and brings only
+   * changes from the relays). Arbitrary Nostr keys are not included; status comes from the signed state, not from here.
+   * savedOnly: what this browser already has, without asking the relays.
    */
-  async function listKnownUsers() {
+  async function listKnownUsers(opts) {
+    const o = opts || {};
     const g = guard('LIST_USERS', DIRECTORY_CAPS);
     if (!g.ok) return g;
-    const st = verifiedControl();
-    if (!st) return fail('NO_VERIFIED_CONTROL');
-    let reg;
-    let prof;
-    let notes;
-    try {
-      [reg, prof, notes] = await Promise.all([
-        queryRelays(registryFilter({ limit: KNOWN_USERS_MAX })),
-        queryRelays({ kinds: [0], '#t': [FIRST_GROUP.networkTag], limit: KNOWN_USERS_MAX }),
-        queryRelays({ kinds: [1], '#t': [FIRST_GROUP.networkTag], limit: 3000 }),
-      ]);
-    } catch (_e) {
-      return fail('RELAY_QUERY_FAILED');
+    if (!verifiedControl()) return fail('NO_VERIFIED_CONTROL');
+    const U = App.GroupUsers;
+    if (!U) return fail('RELAY_QUERY_FAILED');
+    if (o.savedOnly) await U.load();
+    else {
+      const r = await U.sync({ force: o.force === true, onChange: o.onChange });
+      if (!r.ok) return fail(r.code);
     }
-    const rows = new Map();
-    const touch = (pk) => {
-      if (!rows.has(pk)) rows.set(pk, { pubkey: pk, registered: false, sosProfile: false, displayName: '', avatar: '', lastActiveAt: 0 });
-      return rows.get(pk);
-    };
-    directory('').forEach((r) => {
-      const row = touch(r.pubkey);
-      if (r.displayName) row.displayName = r.displayName;
-      if (r.avatar) row.avatar = r.avatar;
-    });
-    (st.blockedPubkeys || []).forEach((p) => {
-      const pk = normalizePubkey(p);
-      if (pk) touch(pk);
-    });
-    const now = Date.now();
-    reg.forEach((ev) => {
-      const pk = normalizePubkey(ev.pubkey);
-      if (!pk || !isRegistryEvent(ev, pk)) return;
-      const row = touch(pk);
-      row.registered = true;
-      registryCache.set(pk, { registered: true, at: now });
-    });
-    const profileSeen = new Set();
-    prof
-      .slice()
-      .sort((a, b) => b.created_at - a.created_at)
-      .forEach((ev) => {
-        const pk = normalizePubkey(ev.pubkey);
-        if (!pk || profileSeen.has(pk)) return;
-        if (typeof App.strictVerifyNostrEvent !== 'function' || App.strictVerifyNostrEvent(ev) !== true) return;
-        profileSeen.add(pk);
-        sosProfileCache.set(pk, { at: now });
-        const row = touch(pk);
-        row.sosProfile = true;
-        const p = parseProfile(ev);
-        if (p.name && !row.displayName) row.displayName = p.name;
-        if (p.picture && !row.avatar) row.avatar = p.picture;
-        row.lastActiveAt = Math.max(row.lastActiveAt, ev.created_at || 0);
-      });
-    const verifiedNote = new Set();
-    notes
-      .slice()
-      .sort((a, b) => b.created_at - a.created_at)
-      .forEach((ev) => {
-        const pk = normalizePubkey(ev.pubkey);
-        if (!pk || !rows.has(pk) || verifiedNote.has(pk)) return;
-        if (typeof App.strictVerifyNostrEvent !== 'function' || App.strictVerifyNostrEvent(ev) !== true) return;
-        verifiedNote.add(pk);
-        const row = rows.get(pk);
-        row.lastActiveAt = Math.max(row.lastActiveAt, ev.created_at || 0);
-      });
-    const root = normalizePubkey(st.rootAdminPubkey);
-    const out = Array.from(rows.values()).map((r) => {
-      const a = authorityFor(r.pubkey);
-      const ms = memberStatus(r.pubkey);
-      const listed = (st.blockedPubkeys || []).indexOf(r.pubkey) !== -1;
-      let status = ms;
-      if (r.pubkey === root) status = 'ROOT';
-      else if (listed && ms !== 'REMOVED') status = 'BLOCKED';
-      else if (ms === 'UNKNOWN') status = 'LEGACY';
-      return Object.assign(r, {
-        status,
-        isRoot: r.pubkey === root,
-        role: a.role,
-        roleLabel: roleLabel(a.role),
-        assigned: a.assigned.slice(),
-        caps: a.caps.slice(),
-      });
-    });
-    const counts = { ALL: out.length };
-    out.forEach((r) => {
-      counts[r.status] = (counts[r.status] || 0) + 1;
-    });
-    return { ok: true, groupId: FIRST_GROUP.groupId, rows: out, counts };
+    const rows = U.rows().map((r) => ({
+      pubkey: r.id,
+      registered: !!r.reg,
+      sosProfile: !!r.tag,
+      displayName: r.name,
+      avatar: r.pic,
+      lastActiveAt: r.act || r.reg || 0,
+    }));
+    return { ok: true, groupId: FIRST_GROUP.groupId, rows, version: U.version() };
   }
 
   /** Known SOS account (own email-registry record or SOS-published profile); arbitrary keys are not. */
   async function isKnownSosAccount(pk) {
+    if (App.GroupUsers && App.GroupUsers.known(pk)) return true;
     if ((await lookupRegistration([pk]))[pk] === 'REGISTERED') return true;
     if (sosProfileCache.has(pk)) return true;
     let evs;
@@ -1327,14 +1247,14 @@
     if (!defaultMembershipApplies()) return fail('NOT_DEFAULT_COMMUNITY');
     const reviewed = Array.from(new Set((reviewedPubkeys || []).map(normalizePubkey).filter(Boolean)));
     if (!reviewed.length) return fail('NOTHING_TO_RECONCILE');
-    const gaps = await listMembershipGaps();
-    if (!gaps.ok) return gaps;
     const g = await nguard('GRANT_MEMBER_ACTIVE', ['MANAGE_MEMBERS']);
     if (!g.ok) return g;
     const mao = MAO();
     const ms = MS();
     if (!mao || !ms) return fail('NO_MEMBER_OPS');
-    const eligible = new Set(gaps.rows.map((r) => r.pubkey));
+    // The same rule as approving one by one, asked only about the reviewed accounts.
+    const eligible = new Set();
+    for (const pk of reviewed) if (await isKnownSosAccount(pk)) eligible.add(pk);
     const results = [];
     let stopped = '';
     for (const pk of reviewed) {
@@ -1769,25 +1689,32 @@
 
   // ---------------------------------------------------------------- directory / audit
 
+  function directoryRow(pk) {
+    const a = authorityFor(pk);
+    const p = MAO().resolveProfilePresentation(pk);
+    return {
+      pubkey: pk,
+      displayName: p.displayName || '',
+      avatar: p.avatar || '',
+      status: a.isRoot ? 'ACTIVE' : a.membership,
+      isRoot: a.isRoot,
+      assigned: a.assigned,
+      caps: a.caps,
+      role: a.role,
+      roleLabel: roleLabel(a.role),
+    };
+  }
+
   function directory(query) {
     const mao = MAO();
     if (!mao || !isV2()) return [];
-    sync();
+    // Once synced, the live subscription keeps the store current; re-reading the shared cache on every call is slow.
+    if (!networkSynced()) sync();
     const q = String(query || '').trim().toLowerCase();
-    const rows = mao.buildDirectoryRows('ALL').map((r) => {
-      const a = authorityFor(r.memberPubkey);
-      return {
-        pubkey: r.memberPubkey,
-        displayName: r.displayName || '',
-        avatar: r.avatar || '',
-        status: a.isRoot ? 'ACTIVE' : r.status,
-        isRoot: a.isRoot,
-        assigned: a.assigned,
-        caps: a.caps,
-        role: a.role,
-        roleLabel: roleLabel(a.role),
-      };
-    });
+    const st = verifiedControl();
+    const pks = new Set(MS().getKnownMemberPubkeys());
+    if (st) pks.add(normalizePubkey(st.rootAdminPubkey));
+    const rows = Array.from(pks).map(directoryRow);
     if (!q) return rows;
     return rows.filter(
       (r) => r.pubkey.indexOf(q) !== -1 || String(r.displayName || '').toLowerCase().indexOf(q) !== -1
@@ -1795,7 +1722,11 @@
   }
 
   function admins() {
-    return directory('').filter((r) => r.isRoot || r.caps.some((c) => ADMIN_TIER_CAPS.indexOf(c) !== -1));
+    // Everyone who holds any permission, content moderators included.
+    const st = verifiedControl();
+    if (!st) return [];
+    const pks = new Set([normalizePubkey(st.rootAdminPubkey)].concat(Object.keys(st.capabilities || {})));
+    return Array.from(pks).filter(Boolean).map(directoryRow).filter((r) => r.isRoot || (r.status === 'ACTIVE' && r.assigned.some((c) => RETIRED_CAPS.indexOf(c) === -1)));
   }
 
   function diffCaps(prev, next) {
