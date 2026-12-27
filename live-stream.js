@@ -182,6 +182,9 @@
     await App.pool.publish(App.relayUrls, signed);
   }
 
+  /** The broadcaster's group, so viewers of other groups know where the broadcast comes from. */
+  const groupTag = () => (App.NETWORK_TAG ? [['t', String(App.NETWORK_TAG)]] : []);
+
   function normKey(k){ return String(k || '').toLowerCase(); }
 
   function findPcKey(peer){
@@ -599,7 +602,7 @@
         state.hostName = name;
         state.hostPicture = picture;
         const content = JSON.stringify({ roomId: state.roomId, owner: App.publicKey, slug, title, name, picture });
-        const ev = { kind: 25051, pubkey: App.publicKey, created_at: Math.floor(Date.now()/1000), tags: [['type','live-post'], ['r', state.roomId], ['title', title.slice(0, 80)]], content };
+        const ev = { kind: 25051, pubkey: App.publicKey, created_at: Math.floor(Date.now()/1000), tags: [['type','live-post'], ['r', state.roomId], ['title', title.slice(0, 80)], ...groupTag()], content };
         const signed = await Promise.resolve(App.SosCryptoSigner.signLiveEvent(ev)); await App.pool.publish(App.relayUrls, signed);
       }
     } catch {}
@@ -892,7 +895,7 @@
     } catch (_) {}
     // ללא #p — מטא בלבד; לא 25050 / לא 30078 | HYPER CORE TECH
     if(!App.pool || !App.publicKey || !App.SosCryptoSigner?.hasIdentityKey()) return;
-    const ev = { kind: 25051, pubkey: App.publicKey, created_at: Math.floor(Date.now()/1000), tags: [['type','live-status'], ['r', state.roomId]], content: JSON.stringify(payload) };
+    const ev = { kind: 25051, pubkey: App.publicKey, created_at: Math.floor(Date.now()/1000), tags: [['type','live-status'], ['r', state.roomId], ...groupTag()], content: JSON.stringify(payload) };
     const signed = await Promise.resolve(App.SosCryptoSigner.signLiveEvent(ev)); await App.pool.publish(App.relayUrls, signed);
   }
 

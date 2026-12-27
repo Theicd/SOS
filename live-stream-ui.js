@@ -1532,7 +1532,8 @@
         roomId,
         title,
         name: payload.name || '',
-        picture: payload.picture || ''
+        picture: payload.picture || '',
+        group: String((ev.tags.find((t) => t && t[0] === 't') || [])[1] || '')
       };
 
       if (type === 'live-post') {

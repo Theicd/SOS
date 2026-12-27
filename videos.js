@@ -2967,9 +2967,22 @@ function videoModerationPolicy() {
   return window.NostrApp?.ModerationPolicy || window.SosModerationPolicy;
 }
 
+/**
+ * A live broadcast from another group of the index: its own group approved the broadcaster.
+ * A group that was taken out of the index does not count.
+ */
+function isLiveOfOtherGroup(video) {
+  const app = window.NostrApp || {};
+  const D = app.GroupDirectory;
+  if (!video?.p2pLive || !D) return false;
+  const tag = video.p2pLiveGroup || D.otherGroupOf(video.pubkey)?.networkTag;
+  return !!tag && tag !== app.NETWORK_TAG && D.groups().some((g) => g.networkTag === tag);
+}
+
 function isVideoAuthorSuppressed(video) {
   const MP = videoModerationPolicy();
-  const hidden = !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, getVideoCreatedAt(video)));
+  // Date 0 = without this group's own approval rule. Whoever is blocked here stays hidden.
+  const hidden = !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, isLiveOfOtherGroup(video) ? 0 : getVideoCreatedAt(video)));
   if (hidden && video.id) hiddenVideoIds.add(video.id);
   return hidden;
 }
@@ -12204,6 +12217,7 @@ function upsertP2pLiveFeedCard(room) {
     p2pLiveSlug: room.slug || 'live',
     p2pLiveRoomId: room.roomId,
     p2pLiveStreamReady: true,
+    p2pLiveGroup: room.group || '',
   };
   upsertVideoInState(video, { forceShow: true, immediate: true });
 
