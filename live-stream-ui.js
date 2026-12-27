@@ -43,6 +43,7 @@
   let viewerGuardRoom = null;
   let viewerStream = null;
   const blockedRooms = new Map(); // roomId -> when it was closed; a newer broadcast opens it again
+  const endedAt = new Map(); // roomId -> last live-end; older news about the same room is ignored
 
   function formatDuration(ms) {
     const total = Math.max(0, Math.floor(ms / 1000));
@@ -745,23 +746,32 @@
     el.textContent = n === 1 ? '1 צופה' : `${n} צופים`;
   };
 
-  App.openLiveWatchHub = function() {
+  App.openLiveWatchHub = async function() {
     const card = doc.querySelector('.videos-feed__media[data-media-type="p2p-live"]:not(.videos-p2p-live--ended)')?.closest('.videos-feed__card');
     if (card) {
       try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
       return;
     }
     // אין כרטיס מאומת — מתחברים רק בלחיצה מפורשת (לא auto) | HYPER CORE TECH
-    const nowSec = Math.floor(Date.now() / 1000);
     let started = false;
-    knownRooms.forEach((meta) => {
+    const join = () => knownRooms.forEach((meta) => {
       if (started || !meta || !meta.roomId) return;
       if (App.publicKey && String(meta.owner).toLowerCase() === String(App.publicKey).toLowerCase()) return;
       // דילוג על חדרים שסטטוס אחרון שלהם ישן מדי | HYPER CORE TECH
       const lastAt = roomLivePostAt.get(meta.roomId) || 0;
-      if (lastAt && (nowSec - lastAt) > MAX_STATUS_AGE_SEC) return;
+      if (lastAt && (Date.now() / 1000 - lastAt) > MAX_STATUS_AGE_SEC) return;
       started = App.requestLiveWatch(meta);
     });
+    join();
+    // Nothing is known while the servers are out of reach: reconnect and look again before saying there is nothing.
+    if (!started && liveSub && !liveSub.isOpen()) {
+      liveSub.renew();
+      for (let i = 0; i < 25 && !started; i += 1) {
+        await new Promise((r) => setTimeout(r, 200));
+        join();
+        if (!started && i > 5 && liveSub.isOpen()) break;
+      }
+    }
     try {
       if (typeof App.showTransientFeedHint === 'function') {
         App.showTransientFeedHint(started ? 'מתחבר לשידור חי…' : 'אין שידור חי פעיל כרגע — לחצו על באנר הצפייה כשמופיע');
@@ -1046,9 +1056,8 @@
     fillHostIdentityUi();
     const since = chatHistorySince();
     try {
-      chatSub = App.pool.subscribeMany(
-        App.relayUrls,
-        [{ kinds: [25051], '#r': [roomId], since }],
+      chatSub = App.keepLiveSubscribed(
+        () => [{ kinds: [25051], '#r': [roomId], since }],
         {
           onevent: async (ev) => {
             try {
@@ -1314,7 +1323,6 @@
     verifiedRooms.delete(roomId);
     verifying.delete(roomId);
     knownRooms.delete(roomId);
-    bannerShownRooms.delete(roomId); // the next broadcast of the same user is announced again
     roomLivePostAt.delete(roomId);
     if (verifyRoomId === roomId) {
       clearVerifyTimer();
@@ -1372,6 +1380,16 @@
     };
 
     upsert(meta);
+    // A feed that is still being built replaces its cards; the broadcast being watched has to stay in it.
+    let checks = 20;
+    const keepCard = setInterval(() => {
+      const watched = verifiedRooms.get(meta.roomId);
+      checks -= 1;
+      if (!watched || !checks) clearInterval(keepCard);
+      const shown = Array.from(doc.querySelectorAll('.videos-feed__media[data-live-room-id]')).some((m) => m.dataset.liveRoomId === meta.roomId);
+      const live = App.live && App.live.getState && App.live.getState();
+      if (watched && !shown && live && live.role !== 'broadcaster' && live.roomId === meta.roomId) upsert(watched);
+    }, 1000);
     if (typeof App.fetchProfile === 'function' && meta.owner) {
       App.fetchProfile(meta.owner).then((p) => {
         if (!p) return;
@@ -1433,7 +1451,7 @@
     meta._ageSec = age;
     if (age > MAX_POST_AGE_SEC) return;
     const created = Number(ev.created_at || 0);
-    if (created <= (blockedRooms.get(meta.roomId) || 0)) return;
+    if (created <= Math.max(blockedRooms.get(meta.roomId) || 0, endedAt.get(meta.roomId) || 0)) return;
     blockedRooms.delete(meta.roomId);
     const prev = roomLivePostAt.get(meta.roomId) || 0;
     if (created >= prev) roomLivePostAt.set(meta.roomId, created);
@@ -1449,6 +1467,7 @@
     if (age > MAX_STATUS_AGE_SEC) return;
     if (!meta.owner || !meta.roomId || blockedRooms.has(meta.roomId)) return;
     const created = Number(ev.created_at || 0);
+    if (created <= (endedAt.get(meta.roomId) || 0)) return;
     const prev = roomLivePostAt.get(meta.roomId) || 0;
     if (created >= prev) roomLivePostAt.set(meta.roomId, created);
     const existing = knownRooms.get(meta.roomId) || {};
@@ -1480,12 +1499,12 @@
       return;
     }
     if (liveSub) return;
-    const since = Math.floor(Date.now() / 1000) - DISCOVERY_WINDOW_SEC;
+    const filters = (renewal) => [{
+      kinds: [25051],
+      since: Math.floor(Date.now() / 1000) - (renewal ? MAX_POST_AGE_SEC : DISCOVERY_WINDOW_SEC)
+    }];
     try {
-      liveSub = App.pool.subscribeMany(App.relayUrls, [{ kinds: [25051], since }], {
-        onevent: onLiveDiscoveryEvent,
-        oneose: () => {}
-      });
+      liveSub = App.keepLiveSubscribed(filters, { onevent: onLiveDiscoveryEvent });
     } catch (e) {
       console.warn('live discovery failed', e);
       setTimeout(() => { liveSub = null; subscribeLivePosts(); }, 1500);
@@ -1525,6 +1544,11 @@
         return;
       }
       if (type === 'live-end') {
+        const last = roomLivePostAt.get(roomId) || 0;
+        if (ev.created_at >= last) {
+          endedAt.set(roomId, Math.max(ev.created_at, endedAt.get(roomId) || 0));
+          bannerShownRooms.delete(roomId); // the next broadcast of the same user is announced again
+        }
         if (shouldAcceptLiveEnd(roomId, ev)) {
           markViewerLiveEnded(roomId, 'השידור הסתיים');
         }
@@ -1616,9 +1640,8 @@
     viewerChatByRoom.set(roomId, entry);
     const since = chatHistorySince();
     try {
-      entry.sub = App.pool.subscribeMany(
-        App.relayUrls,
-        [{ kinds: [25051], '#r': [roomId], since }],
+      entry.sub = App.keepLiveSubscribed(
+        () => [{ kinds: [25051], '#r': [roomId], since }],
         {
           onevent: async (ev) => {
             try {

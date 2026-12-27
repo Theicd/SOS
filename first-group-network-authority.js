@@ -107,7 +107,10 @@
     } catch (_e) {}
   }
 
-  /** A relay whose query timed out or closed may hold a dead socket after a network drop; evict it so the next query reconnects. */
+  /**
+   * A relay that went silent may hold a dead socket after a network drop; evict it so the next query reconnects.
+   * Only a dead one: closing the shared connection also ends every other subscription of the page (chat, live broadcasts…).
+   */
   function evictRelay(pool, url, relay) {
     try {
       if (relay && typeof relay.close === 'function') relay.close();
@@ -135,6 +138,10 @@
       const events = [];
       let settled = false;
       let sub = null;
+      let heard = false;
+      const socket = relay.ws;
+      const hear = () => { heard = true; };
+      try { if (socket) socket.addEventListener('message', hear); } catch (_e) {}
       const finish = (ok, code) => {
         if (settled) return;
         settled = true;
@@ -142,7 +149,10 @@
         try {
           if (sub) sub.close();
         } catch (_e) {}
-        if (!ok) evictRelay(pool, url, relay);
+        try { if (socket) socket.removeEventListener('message', hear); } catch (_e) {}
+        // A connected server that refused the question has answered it.
+        const alive = relay.connected === true && (heard || String(code).indexOf('CLOSED') === 0);
+        if (!ok && !alive) evictRelay(pool, url, relay);
         resolve({ ok, events, code });
       };
       // Silence is what fails a relay; a long answer over a slow connection may take longer than that.

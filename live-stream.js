@@ -62,6 +62,104 @@
       };
 
   let signalSub = null;
+
+  /**
+   * A subscription that stays alive: servers drop connections now and then, and nothing brings a dropped subscription back.
+   * One per server, renewed on its own when that server drops, and all together when the device wakes up or is online again.
+   * filters(renewal) → filters of the request. handlers: onevent (every event once), oneose (once).
+   */
+  function keepSubscribed(filters, handlers) {
+    const WAITS = [1000, 5000, 15000, 30000, 60000];
+    const seen = new Set();
+    const lines = new Map(); // server -> { sub, tries, since, timer, open }
+    let closed = false;
+    let hiddenAt = 0;
+    let told = false;
+
+    const known = (id) => seen.has(id);
+    const receive = (ev) => {
+      if (closed || !ev || !ev.id || seen.has(ev.id)) return;
+      seen.add(ev.id);
+      if (seen.size > 1500) seen.delete(seen.values().next().value);
+      handlers.onevent(ev);
+    };
+    const stop = (line) => {
+      clearTimeout(line.timer);
+      const sub = line.sub;
+      line.sub = null;
+      line.open = false;
+      try { if (sub) Promise.resolve(sub.close()).catch(() => {}); } catch (_) {}
+    };
+    /** nostr-tools never retries a server whose connection attempt failed once, unless it is taken out of the pool. */
+    const forgetFailed = (url) => {
+      try {
+        const same = (u) => String(u).replace(/\/+$/, '');
+        App.pool.relays.forEach((relay, key) => {
+          if (same(key) === same(url) && !(relay && relay.connected === true)) App.pool.relays.delete(key);
+        });
+      } catch (_) {}
+    };
+    const open = (url, renewal) => {
+      if (closed) return;
+      const line = lines.get(url) || { sub: null, tries: 0, since: 0, timer: null, open: false };
+      lines.set(url, line);
+      stop(line);
+      line.since = Date.now();
+      const mine = {};
+      line.mine = mine;
+      const lost = () => {
+        if (closed || line.mine !== mine) return;
+        line.mine = null;
+        line.open = false;
+        if (Date.now() - line.since > 60000) line.tries = 0;
+        const wait = WAITS[Math.min(line.tries, WAITS.length - 1)];
+        line.tries += 1;
+        clearTimeout(line.timer);
+        line.timer = setTimeout(() => {
+          forgetFailed(url);
+          open(url, true);
+        }, wait);
+      };
+      try {
+        line.sub = App.pool.subscribeMany([url], filters(!!renewal), {
+          alreadyHaveEvent: known,
+          onevent: receive,
+          oneose: () => {
+            if (line.mine !== mine) return;
+            line.open = true;
+            if (!told && handlers.oneose) handlers.oneose();
+            told = true;
+          },
+          onclose: lost
+        });
+      } catch (_) {
+        lost();
+      }
+    };
+    const renew = () => Array.from(lines.keys()).forEach((url) => {
+      lines.get(url).tries = 0;
+      open(url, true);
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30000) renew();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', renew);
+    (App.relayUrls || []).forEach((url) => open(url, false));
+
+    return {
+      renew,
+      isOpen: () => Array.from(lines.values()).some((line) => line.open),
+      close() {
+        closed = true;
+        document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('online', renew);
+        lines.forEach(stop);
+      }
+    };
+  }
+  App.keepLiveSubscribed = keepSubscribed;
   let connectingParent = null;
   let iceFailRetries = 0;
   let failoverWatchTimer = null; // אם גיבוי מת — קופצים למשדר | HYPER CORE TECH
@@ -513,7 +611,13 @@
   async function joinLive(roomOwner, slug){
     state.role = 'viewer'; state._fullRetries = 0; state._failoverTries = 0; state.backupPeer = roomOwner; state.broadcaster = roomOwner; state.roomId = getRoomId(roomOwner, slug);
     // נבקש מיפוי למקור: המשדר יענה ברשימת relays + ספירת ישירים
-    await sendSignal(roomOwner, 'live-join', { roomId: state.roomId });
+    const room = state.roomId;
+    await sendSignal(roomOwner, 'live-join', { roomId: room });
+    // After a page refresh the broadcaster may still count the old connection and ignore the first request.
+    setTimeout(() => {
+      if (state.role !== 'viewer' || state.roomId !== room || state.parentPeer) return;
+      sendSignal(roomOwner, 'live-join', { roomId: room, retry: true }).catch(() => {});
+    }, 4000);
   }
 
   // המשדר: אחרי prune — מקום פנוי / failover מקבלים invite ישיר | HYPER CORE TECH
@@ -844,13 +948,14 @@
         else if (typeof signalSub.unsub === 'function') signalSub.unsub();
       }
     } catch (_) {}
-    const filters = [ {
+    const from = Math.floor(Date.now()/1000)-2;
+    const filters = (renewal) => [ {
       kinds: [LIVE_SIGNAL_KIND],
       '#p': [App.publicKey],
       '#r': [roomId],
-      since: Math.floor(Date.now()/1000)-2
+      since: renewal ? Math.max(from, Math.floor(Date.now()/1000)-20) : from
     } ];
-    signalSub = App.pool.subscribeMany(App.relayUrls, filters, { onevent:onSignalEvent, oneose:()=>console.log('LIVE: ready', roomId) });
+    signalSub = keepSubscribed(filters, { onevent:onSignalEvent, oneose:()=>console.log('LIVE: ready', roomId) });
   }
 
   // חשיפה ל-App
