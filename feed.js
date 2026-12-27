@@ -4847,6 +4847,11 @@ async function loadFeed() {
       App.setComposeStatus?.(App.ApprovalGate.message(gated.code), 'error');
       return;
     }
+    const blocker = await App.composeContentBlocker();
+    if (blocker) {
+      App.setComposeStatus?.(blocker, 'error');
+      return;
+    }
 
     // קריטי: דחיסת וידאו לפני בניית payload גם אם הפרסום הגיע מ-feed | HYPER CORE TECH
     if (typeof App.ensureVideoReadyForPublish === 'function') {

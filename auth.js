@@ -373,6 +373,17 @@
       setCreateStatus('ניתן להעלות רק קבצי תמונה.', 'error');
       return;
     }
+    const Check = window.SosNsfwCheck;
+    if (Check) setCreateStatus(Check.CHECKING_MESSAGE);
+    (Check ? Check.checkMedia(file) : Promise.resolve({ ok: false, error: true })).then((verdict) => {
+      if (verdict.ok) {
+        setCreateStatus('');
+        showAvatarFile(file);
+      } else setCreateStatus(Check ? Check.messageFor(verdict) : 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.', 'error');
+    });
+  }
+
+  function showAvatarFile(file) {
     const reader = new FileReader();
     reader.onload = (event) => {
       const result = event.target?.result;

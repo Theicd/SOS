@@ -468,6 +468,27 @@
     }
   }
 
+  /**
+   * Last gate of every way to publish: the added media was checked, and so is every picture or video link in the text.
+   * Returns '' or the message for the user.
+   */
+  async function contentBlocker() {
+    const Check = window.SosNsfwCheck;
+    if (state.media && state.mediaNsfw !== 'ok') {
+      return state.mediaNsfw === 'checking'
+        ? ((Check && Check.CHECKING_MESSAGE) || 'בודקים את התוכן…')
+        : contentCheckMessage({ ok: false });
+    }
+    const text = elements.textarea ? elements.textarea.value : '';
+    if (!Check || typeof Check.checkText !== 'function') {
+      return /^\s*(https?:|data:|blob:)/im.test(text) ? contentCheckMessage({ error: true }) : '';
+    }
+    if (!Check.mediaLinks(text).length) return '';
+    setStatus(Check.CHECKING_MESSAGE);
+    const verdict = await Check.checkText(text);
+    return verdict.ok ? '' : Check.messageFor(verdict, true);
+  }
+
   async function handleMediaInput(event) {
     const [file] = event.target.files || [];
     console.log('[COMPOSE] handleMediaInput called with:', {
@@ -1835,8 +1856,19 @@
           state.media = { type: 'image', dataUrl: mediaDataUrl };
         }
         if (state.media) {
-          state.mediaNsfw = 'ok';
+          const draftToken = (state.mediaNsfwToken || 0) + 1;
+          state.mediaNsfwToken = draftToken;
+          state.mediaNsfw = 'checking';
           showMediaPreview(state.media);
+          Promise.resolve(window.SosNsfwCheck ? window.SosNsfwCheck.checkLink(mediaDataUrl) : { ok: false, error: true }).then((verdict) => {
+            if (draftToken !== state.mediaNsfwToken) return;
+            state.mediaNsfw = verdict.ok ? 'ok' : 'blocked';
+            if (!verdict.ok) {
+              clearMediaPreview();
+              setStatus(contentCheckMessage(verdict), 'error');
+            }
+            updateComposeLegalState();
+          });
         } else {
           clearMediaPreview();
         }
@@ -1945,17 +1977,13 @@
         return;
       }
       resetStatus();
-      if (state.media && state.mediaNsfw !== 'ok') {
-        const Check = window.SosNsfwCheck;
-        setStatus(
-          state.mediaNsfw === 'checking'
-            ? ((Check && Check.CHECKING_MESSAGE) || 'בודקים את התוכן…')
-            : ((Check && Check.BLOCKED_MESSAGE) || 'עמכם הסליחה, אי אפשר לשתף את זה. יש כאן תוכן לא הולם. בחרו תמונה או סרטון אחר.'),
-          'error'
-        );
+      const blocker = await contentBlocker();
+      if (blocker) {
+        fail(blocker);
         stopAnim();
         return;
       }
+      resetStatus();
 
       // קריטי: מדיה ממתינה (וידאו או תמונה) תמיד עוברת דחיסה+העלאה לפני בניית ה-payload | HYPER CORE TECH
       const hasPendingMedia =
@@ -2055,6 +2083,7 @@
     // חלק וידאו – עיבוד והעלאת וידאו לפני פרסום (חובה לכל מסלול)
     processAndUploadVideo,
     ensureVideoReadyForPublish,
+    composeContentBlocker: contentBlocker,
   });
 
   // פונקציות נפרדות לתמונה ווידיאו

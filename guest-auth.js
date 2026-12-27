@@ -743,12 +743,26 @@
       signupAvatarInput.addEventListener('change', function(e) {
         var file = e.target.files[0];
         if (!file) return;
+        e.target.value = '';
 
-        setStatus('avatarStatus', 'מעבד תמונה...', false);
-        resizeImageToDataUrl(file, 400, function(dataUrl) {
-          signupData.avatarDataUrl = dataUrl;
-          avatarPreview.innerHTML = '<img src="' + dataUrl + '" style="width:100%; height:100%; object-fit:cover;" />';
-          setStatus('avatarStatus', 'התמונה נטענה בהצלחה', false);
+        var Check = window.SosNsfwCheck;
+        var turn = (signupData.avatarTurn = (signupData.avatarTurn || 0) + 1);
+        setStatus('avatarStatus', Check ? Check.CHECKING_MESSAGE : 'מעבד תמונה...', false);
+        if (btnAvatarNext) btnAvatarNext.disabled = true;
+        (Check ? Check.checkMedia(file) : Promise.resolve({ ok: false, error: true })).then(function(verdict) {
+          if (turn !== signupData.avatarTurn) return;
+          if (!verdict.ok) {
+            if (btnAvatarNext) btnAvatarNext.disabled = false;
+            setStatus('avatarStatus', Check ? Check.messageFor(verdict) : 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.', true);
+            return;
+          }
+          resizeImageToDataUrl(file, 400, function(dataUrl) {
+            if (turn !== signupData.avatarTurn) return;
+            if (btnAvatarNext) btnAvatarNext.disabled = false;
+            signupData.avatarDataUrl = dataUrl;
+            avatarPreview.innerHTML = '<img src="' + dataUrl + '" style="width:100%; height:100%; object-fit:cover;" />';
+            setStatus('avatarStatus', 'התמונה נטענה בהצלחה', false);
+          });
         });
       });
     }
@@ -756,6 +770,8 @@
     if (btnSkipAvatar) {
       btnSkipAvatar.addEventListener('click', function() {
         signupData.avatarDataUrl = '';
+        signupData.avatarTurn = (signupData.avatarTurn || 0) + 1;
+        if (btnAvatarNext) btnAvatarNext.disabled = false;
         showStep('authStepKey');
         generateAndShowKey();
       });

@@ -178,6 +178,17 @@
     $('logoPreview').hidden = true;
     say('');
     if (!file) return;
+    const Check = window.SosNsfwCheck;
+    $('connect').disabled = true;
+    say(Check.CHECKING_MESSAGE);
+    const verdict = await Check.checkMedia(file);
+    $('connect').disabled = !cleanName($('groupName').value);
+    if (!verdict.ok) {
+      $('logoFile').value = '';
+      say(Check.messageFor(verdict));
+      return;
+    }
+    say('');
     try {
       logo = await readLogo(file);
       $('logoPreview').src = logo;

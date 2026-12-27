@@ -1413,21 +1413,42 @@
     body.innerHTML = settingsHtml();
     const file = document.getElementById('sosGapLogoFile');
     if (file) {
-      file.addEventListener('change', async () => {
+      file.addEventListener('change', () => {
+        const job = pickLogo().catch(() => false).then((ok) => {
+          if (logoJob === job) logoJob = null;
+          return ok;
+        });
+        logoJob = job;
+      });
+      /** true: nothing is in the way of saving. */
+      const pickLogo = async () => {
         const f = file.files && file.files[0];
         const prev = document.getElementById('sosGapLogoPreview');
         window.__SOS_GAP_LOGO_DATA__ = '';
-        if (!f) return;
+        if (!f) return true;
+        const Check = window.SosNsfwCheck;
+        setMsg(Check ? Check.CHECKING_MESSAGE : '', '');
+        const verdict = Check ? await Check.checkMedia(f) : { ok: false, error: true };
+        if (file.files[0] !== f) return logoJob || true;
+        if (!verdict.ok) {
+          file.value = '';
+          setMsg(Check ? Check.messageFor(verdict) : 'לא הצלחנו לבדוק את התמונה. נסו שוב.', 'err');
+          return false;
+        }
+        setMsg('', '');
         const data = await compressLogo(f).catch(() => '');
         if (!data) {
           setMsg(ERROR_TEXT.BAD_LOGO_REF, 'err');
-          return;
+          return false;
         }
         window.__SOS_GAP_LOGO_DATA__ = data;
         if (prev) prev.innerHTML = '<img alt="תצוגה מקדימה" class="gap-logo" src="' + escapeHtml(data) + '">';
-      });
+        return true;
+      };
     }
   }
+
+  let logoJob = null;
 
   function compressLogo(file) {
     return new Promise((resolve, reject) => {
@@ -1879,6 +1900,8 @@
       return res;
     }
     if (act === 'save-details') {
+      // Saving waits for a logo that is still being checked; a refused one stops it.
+      if (logoJob && !(await logoJob)) return { ok: false, code: 'BAD_LOGO_REF' };
       const name = (document.getElementById('sosGapName') || {}).value;
       const desc = (document.getElementById('sosGapDesc') || {}).value;
       const logo = String(window.__SOS_GAP_LOGO_DATA__ || '');

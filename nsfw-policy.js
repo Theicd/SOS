@@ -1,15 +1,18 @@
 /**
- * Locked NSFW policy for SOS share checks.
- * Thresholds stay in code. The share UI does not tune them.
+ * Locked content policy for everything that is shared: posts, links, profile and cover pictures, group logos.
+ * The same for every group. No screen changes it.
  */
 window.SosNsfwPolicy = Object.freeze({
-  version: 2,
-  samplePoints: Object.freeze([0.2, 0.7]),
+  version: 3,
+  /** Three looks at a video: no part longer than a quarter of it can sit between them. */
+  samplePoints: Object.freeze([0.25, 0.5, 0.75]),
   modelUrl: './models/nsfw/mobilenet_v2/model.json',
   modelSize: 224,
+  /** Each limit stands on its own: an explicit picture is often split between two classes, so none has to be the highest. */
   thresholds: Object.freeze({
-    Porn: Object.freeze({ enabled: true, value: 0.45 }),
-    Hentai: Object.freeze({ enabled: true, value: 0.80 }),
-    Sexy: Object.freeze({ enabled: true, value: 0.70 })
-  })
+    Porn: 0.30,
+    Hentai: 0.60
+  }),
+  /** Porn + Hentai + Sexy together. */
+  sexualTotal: 0.70
 });

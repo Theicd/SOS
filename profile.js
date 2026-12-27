@@ -108,6 +108,22 @@
     followersButtonsBound = true;
   }
 
+  /** Profile and cover pictures are seen by everyone, so they pass the same content check as a post. */
+  async function pictureAllowed(fileOrUrl) {
+    const Check = window.SosNsfwCheck;
+    const isLink = typeof fileOrUrl === 'string';
+    const status = document.getElementById('profileStatus');
+    if (status && Check) status.textContent = Check.CHECKING_MESSAGE;
+    const verdict = !Check ? { ok: false, error: true } : await (isLink ? Check.checkLink(fileOrUrl) : Check.checkMedia(fileOrUrl));
+    if (status && Check && status.textContent === Check.CHECKING_MESSAGE) status.textContent = '';
+    if (verdict.ok) return true;
+    showProfileDialog({
+      title: 'התמונה לא הוחלפה',
+      message: Check ? Check.messageFor(verdict) : 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.',
+    });
+    return false;
+  }
+
   let profileCoverClickBound = false;
   function bindProfileCoverClick() {
     if (profileCoverClickBound) {
@@ -126,7 +142,6 @@
       if (!shouldReplace) {
         return;
       }
-      deleteProfileCover();
       const tempInput = document.createElement('input');
       tempInput.type = 'file';
       tempInput.accept = 'image/*';
@@ -136,7 +151,7 @@
         async () => {
           try {
             const [file] = tempInput.files || [];
-            if (file) {
+            if (file && (await pictureAllowed(file))) {
               const resized = await App.resizeImageToDataUrl(file, 1280, 720, 0.82);
               await applyCoverUpdate(resized);
             }
@@ -693,7 +708,7 @@
         async () => {
           try {
             const [file] = tempInput.files || [];
-            if (file) {
+            if (file && (await pictureAllowed(file))) {
               // חלק תמונת פרופיל (profile.js) – עיבוד באיכות גבוהה כמו תמונת נושא להכרויות
               const resized = await App.resizeImageToDataUrl(file, 512, 512, 0.85);
               applyProfilePictureUpdate(resized);
@@ -1664,6 +1679,11 @@
         });
       });
     };
+
+    const newPicture = (fileInput && fileInput.files && fileInput.files[0]) || (/^(https?:|data:)/i.test(picture) && picture !== App.profile.picture ? picture : null);
+    const newCover = (coverFileInput && coverFileInput.files && coverFileInput.files[0]) || (/^(https?:|data:)/i.test(cover) && cover !== App.profile.cover ? cover : null);
+    if (newPicture && !(await pictureAllowed(newPicture))) return;
+    if (newCover && !(await pictureAllowed(newCover))) return;
 
     if (fileInput && fileInput.files && fileInput.files[0]) {
       try {
