@@ -145,11 +145,11 @@
   }
 
   /** A viewer sees the picture only after his own device found it clean, and checks it all along. */
-  function guardViewer(roomId, stream) {
+  function guardViewer(roomId, stream, checked) {
     if (viewerGuard && viewerGuardRoom === roomId) {
       const replaced = viewerStream !== stream;
       viewerStream = stream;
-      if (replaced) viewerGuard.restart();
+      if (replaced && !checked) viewerGuard.restart();
       return;
     }
     stopViewerGuard();
@@ -164,6 +164,35 @@
         markViewerLiveEnded(roomId, 'השידור נסגר', result.error ? LIVE_UNCHECKED : LIVE_BAD);
       }
     });
+  }
+
+  const HANDOVER_MAX_MS = 6000;
+  let nextStream = null; // came from another connection of the broadcast that is on the screen
+
+  /**
+   * The connection was replaced: the new picture is checked while the old one still plays from its buffer,
+   * and goes up when the old one runs out.
+   */
+  async function takeOver(roomId, stream) {
+    nextStream = stream;
+    const guard = viewerGuard;
+    const until = Date.now() + HANDOVER_MAX_MS;
+    const media = Array.from(doc.querySelectorAll('.videos-feed__media[data-media-type="p2p-live"]'))
+      .find((m) => m.dataset.liveRoomId === roomId);
+    const video = media && media.querySelector('video');
+    const frames = () => (video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : 0);
+    const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+    const seen = await Promise.race([window.SosLiveGuard.check(() => stream), pause(HANDOVER_MAX_MS)]);
+    while (Date.now() < until) {
+      const before = frames();
+      await pause(120);
+      if (frames() === before) break;
+    }
+    if (nextStream !== stream) return;
+    nextStream = null;
+    if (!guard || viewerGuard !== guard) return;
+    guardViewer(roomId, stream, !!(seen && seen.ok));
+    App.onLiveRemoteStream(stream);
   }
 
   function closeStudio() {
@@ -609,6 +638,11 @@
       const live = App.live && App.live.getState && App.live.getState();
       const room = (live && live.roomId) || verifyRoomId;
       if (!room || blockedRooms.has(room)) return;
+      if (nextStream === stream) return;
+      if (viewerGuard && viewerGuardRoom === room && viewerStream !== stream) {
+        takeOver(room, stream).catch(() => {});
+        return;
+      }
       guardViewer(room, stream);
     }
 

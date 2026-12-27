@@ -217,6 +217,126 @@
     return ice === 'connected' || ice === 'completed' || ice === 'checking';
   }
 
+  // ---- Smooth watching: a small buffer, and a quick change of parent ----
+  const WATCH_MS = 500;
+  const BUFFER_MS = 4000;      // the longest hold the browser allows
+  const BUFFER_GROWTH = 0.15;  // the buffer grows by slowing the picture a little; all at once it would freeze it
+  const PARENT_SILENT_MS = 1500;
+  const CHILD_SILENT_MS = 1000;
+  const SWITCH_EVERY_MS = 10000;
+  // Safari (every browser on an iPhone) has no such buffer: it simply goes on as before.
+  const CAN_BUFFER = typeof RTCRtpReceiver === 'function' && 'jitterBufferTarget' in RTCRtpReceiver.prototype;
+  const heard = new WeakMap(); // pc -> { bytes, at, missed, since }
+  const drainingPcs = new Set(); // replaced parents that still play what the buffer holds
+  let leaving = null;          // { peer, pc, gone, at } while the broadcaster is asked for another parent
+  let watchTimer = null;
+
+  /** Notes when something last arrived from the other side: picture, sound or connection upkeep. */
+  async function listen(pc){
+    let bytes = 0;
+    (await pc.getStats()).forEach((s) => {
+      if (s.type === 'candidate-pair' || s.type === 'inbound-rtp') bytes += Number(s.bytesReceived) || 0;
+    });
+    const now = Date.now();
+    const h = heard.get(pc);
+    if (!h) heard.set(pc, { bytes, at: now, missed: 0, since: now });
+    else if (bytes > h.bytes) { h.at = now; h.missed = 0; }
+    else h.missed += 1;
+    if (h) h.bytes = bytes;
+  }
+
+  function isSilent(pc, ms){
+    const h = pc && heard.get(pc);
+    return !!h && h.missed >= 2 && Date.now() - h.at >= ms;
+  }
+
+  function growBuffer(pc){
+    const h = heard.get(pc);
+    if (!CAN_BUFFER || !h || h.buffer === BUFFER_MS) return;
+    h.buffer = Math.min(BUFFER_MS, Math.round((Date.now() - h.since) * BUFFER_GROWTH));
+    pc.getReceivers().forEach((r) => { try { r.jitterBufferTarget = h.buffer; } catch (_) {} });
+  }
+
+  async function watchTick(){
+    if (state.role === 'broadcaster') {
+      for (const c of state.directChildren) {
+        const pc = getPc(c);
+        if (pc && isPcAlive(pc)) await listen(pc);
+      }
+      return;
+    }
+    const parent = state.parentPeer;
+    const pc = parent && getPc(parent);
+    if (!pc || !['connected', 'disconnected'].includes(pc.connectionState)) return;
+    await listen(pc);
+    growBuffer(pc);
+    if (isSilent(pc, PARENT_SILENT_MS)) await askOtherParent(parent, false);
+  }
+
+  function startWatchTimer(){
+    clearInterval(watchTimer);
+    let busy = false;
+    watchTimer = setInterval(() => {
+      if (busy) return;
+      busy = true;
+      watchTick().catch(() => {}).then(() => { busy = false; });
+    }, WATCH_MS);
+  }
+
+  /**
+   * The viewer above went silent or left: ask the broadcaster for another one, and keep the old connection meanwhile.
+   * Without an answer the regular failover below still runs.
+   */
+  async function askOtherParent(parent, gone){
+    if (state.ending || state.role !== 'viewer' || !state.broadcaster || state._failoverBusy) return false;
+    if (normKey(parent) === normKey(state.broadcaster)) return false;
+    const pc = getPc(parent);
+    if (!pc) return false;
+    if (leaving && leaving.pc === pc && Date.now() - leaving.at < SWITCH_EVERY_MS) return true;
+    leaving = { peer: parent, pc, gone, at: Date.now() };
+    console.log('LIVE parent silent, asking for another', String(parent).slice(0, 8));
+    await sendSignal(state.broadcaster, 'live-join', { roomId: state.roomId, failover: true, failed: parent });
+    return true;
+  }
+
+  /** The answer to askOtherParent. True: the invite is not needed. */
+  async function settleLeaving(next){
+    const old = leaving;
+    if (!old || getPc(old.peer) !== old.pc) { leaving = null; return false; }
+    if (!old.gone && !isSilent(old.pc, PARENT_SILENT_MS)) return true; // it came back
+    leaving = null;
+    if (normKey(next) === normKey(old.peer)) {
+      if (old.gone) await failoverFromParent(old.peer);
+      return true;
+    }
+    state.pcMap.delete(findPcKey(old.peer));
+    state.incomingRemoteStream = null;
+    drainingPcs.add(old.pc);
+    setTimeout(() => closeDraining(old.pc), BUFFER_MS + 4000);
+    return false;
+  }
+
+  function closeDraining(only){
+    (only ? [only] : Array.from(drainingPcs)).forEach((pc) => {
+      drainingPcs.delete(pc);
+      try { pc.close(); } catch (_) {}
+    });
+  }
+
+  /** Broadcaster: a viewer reports that the one above it is gone. The place is freed only if it is silent here too. */
+  async function dropSilentChild(peer){
+    for (let i = 0; i < 7; i += 1) {
+      const pc = Array.from(state.directChildren).some((c) => normKey(c) === normKey(peer)) && getPc(peer);
+      if (!pc) return;
+      if (isSilent(pc, CHILD_SILENT_MS)) {
+        console.log('LIVE silent child dropped', String(peer).slice(0, 8));
+        tryEndChild(peer);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
   function wireLiveChatDc(peer, dc){
     if (!peer || !dc) return;
     const peerKey = peer;
@@ -387,9 +507,10 @@
   }
 
   // בחירת מגשר מבין הילדים הישירים המחוברים (round-robin) | HYPER CORE TECH
-  function pickRelayParent(){
+  function pickRelayParent(except){
     const candidates = [];
     for (const pk of state.directChildren) {
+      if (except && normKey(pk) === normKey(except)) continue;
       const pc = getPc(pk);
       // רק מגשר healthy — לא connecting גוסס | HYPER CORE TECH
       if (pc && isPcHealthy(pc)) {
@@ -434,21 +555,13 @@
     }
   }
 
-  // ניקוי וידאו מת — מונע מסך שחור עם tracks ended | HYPER CORE TECH
-  function clearIncomingVideo(){
-    try {
-      state.incomingRemoteStream?.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
-    } catch (_) {}
+  // The last picture stays on the screen until the next connection has one.
+  function releaseIncomingVideo(){
     state.incomingRemoteStream = null;
     try {
       state.relayOutStream?.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
     } catch (_) {}
     state.relayOutStream = null;
-    try {
-      const media = App._p2pLiveActiveMedia;
-      const videoEl = media && media.querySelector('video');
-      if (videoEl) videoEl.srcObject = null;
-    } catch (_) {}
   }
 
   // אם אין connected תוך X — קופצים למשדר (גיבוי מת) | HYPER CORE TECH
@@ -495,7 +608,8 @@
     console.log('LIVE failover from', String(failedParent || '').slice(0, 8), 'try', state._failoverTries);
     try {
       clearFailoverWatch();
-      clearIncomingVideo();
+      leaving = null;
+      releaseIncomingVideo();
       // סגירת PC של ההורה שנפל (בלי למחוק ילדים שלנו עדיין)
       const pKey = findPcKey(failedParent || state.parentPeer);
       if (pKey) {
@@ -630,6 +744,8 @@
     if (!peerKey || peerKey === normKey(App.publicKey)) return;
     pruneStaleChildren();
     const isFailover = !!(data && (data.failover || data.retry));
+    const failed = (data && data.failover && data.failed) || null;
+    if (failed) await dropSilentChild(failed);
 
     const existingPc = getPc(peer);
     // רק PC בריא באמת — לא מתעלמים מ־join כשה־PC גוסס (מרוץ מהלוגים) | HYPER CORE TECH
@@ -652,7 +768,7 @@
       await inviteDirect(peer);
     } else {
       // מלא — מנתבים למגשר חי בלבד; ב־failover בלי מגשר חי → full כדי שהצופה ינסה שוב | HYPER CORE TECH
-      const relayParent = pickRelayParent();
+      const relayParent = pickRelayParent(failed);
       if (relayParent && !isFailover) {
         console.log('LIVE: redirect join via relay', String(relayParent).slice(0, 8), 'for', peerKey.slice(0, 8));
         state.relays.add(relayParent);
@@ -908,6 +1024,7 @@
     const from = ev.pubkey;
     if(type === 'live-status'){ return; }
     if(type === 'live-full'){
+      if (leaving && !leaving.gone) return; // the old connection is still there
       // מגשר מלא / אין מקום — מבקשים מהמשדר הורה אחר | HYPER CORE TECH
       if (state.role !== 'broadcaster' && state.broadcaster && (state._fullRetries || 0) < 2) {
         state._fullRetries = (state._fullRetries || 0) + 1;
@@ -919,6 +1036,7 @@
     switch(type){
       case 'live-join': if(state.role==='broadcaster' && normKey(from)!==normKey(App.publicKey)) await handleJoin(from, data); break;
       case 'live-invite': if(normKey(from)===normKey(state.broadcaster) || (data && data.parent)){
+        if (await settleLeaving((data && data.parent) || from)) break;
         if (data && data.backup) state.backupPeer = data.backup;
         else state.backupPeer = state.broadcaster || from;
         state._failoverTries = 0;
@@ -936,7 +1054,7 @@
       case 'live-parent-gone':
         if (normKey(from) === normKey(state.parentPeer)) {
           if (data && data.backup) state.backupPeer = data.backup;
-          await failoverFromParent(from);
+          if (!(await askOtherParent(from, true))) await failoverFromParent(from);
         }
         break;
     }
@@ -971,6 +1089,7 @@
       const opts = (slugOrOpts && typeof slugOrOpts === 'object') ? slugOrOpts : { slug: slugOrOpts || 'live' };
       await startBroadcast(opts);
       subscribe(state.roomId);
+      startWatchTimer();
       if(typeof App.onLiveStarted==='function') App.onLiveStarted(state.roomId);
     },
     async replaceVideoTrack(newTrack){
@@ -997,6 +1116,9 @@
       state.ending = false;
       iceFailRetries = 0;
       connectingParent = null;
+      leaving = null;
+      closeDraining();
+      startWatchTimer();
       subscribe(getRoomId(ownerPubkey, slug));
       await joinLive(ownerPubkey, slug);
       if(typeof App.onLiveWatchStarted==='function') App.onLiveWatchStarted();
@@ -1007,6 +1129,8 @@
       iceFailRetries += 1;
       console.log('LIVE: retry watch', iceFailRetries, String(state.broadcaster).slice(0,8));
       connectingParent = null;
+      leaving = null;
+      closeDraining();
       state.parentPeer = null;
       state.pcMap.forEach((pc)=>{ try{pc.close();}catch{} });
       state.pcMap.clear();
@@ -1023,6 +1147,9 @@
     async end(){
       state.ending = true;
       clearFailoverWatch();
+      clearInterval(watchTimer);
+      leaving = null;
+      closeDraining();
       if (state.role === 'relay' && state.directChildren.size) {
         try { await notifyChildrenParentGone(); } catch (_) {}
       }
