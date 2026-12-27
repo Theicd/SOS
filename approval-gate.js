@@ -68,7 +68,7 @@
     if (el) el.remove();
   }
 
-  function render(code, action, text) {
+  function render(code, action, text, title) {
     let el = document.getElementById(DIALOG_ID);
     if (!el) {
       if (!document.getElementById(DIALOG_ID + 'Css')) {
@@ -112,7 +112,7 @@
     el.dataset.code = code;
     el.dataset.action = action || 'post_create';
     el.querySelector('path').setAttribute('d', code === 'APPROVED' ? 'M5 13l4 4L19 7' : 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z');
-    el.querySelector('h2').textContent = TITLE[code] || 'הפרסום לא הושלם';
+    el.querySelector('h2').textContent = title || TITLE[code] || 'הפרסום לא הושלם';
     el.querySelector('p').textContent = text || BODY[code] || message(code);
     el.querySelector('[data-sad="retry"]').hidden = RETRY.indexOf(code) === -1;
     el.querySelector('[data-sad="retry"]').style.display = RETRY.indexOf(code) === -1 ? 'none' : '';
@@ -132,8 +132,8 @@
   }
 
   /** Shows why publishing is refused. A plain text shows any other failure. */
-  function prompt(code, action) {
-    render(TITLE[code] || TEXT[code] ? code : 'ERROR', action, TITLE[code] || TEXT[code] ? '' : code);
+  function prompt(code, action, title) {
+    render(TITLE[code] || TEXT[code] ? code : 'ERROR', action, TITLE[code] || TEXT[code] ? '' : code, title);
   }
 
   /** true when the member may publish; otherwise explains why in a window and returns false. */

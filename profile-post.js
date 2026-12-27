@@ -12,18 +12,6 @@
       .map((link) => {
         if (!link) return '';
 
-        const youtubeMatch = link.match(/(?:https?:\/\/)?(?:www\.|m\.)?youtu(?:\.be|be\.com)\/(?:watch\?v=|embed\/|v\/)?([\w-]{11})/);
-        if (youtubeMatch) {
-          const youtubeId = youtubeMatch[1];
-          const thumbUrl = `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
-          return `
-            <div class="feed-media feed-media--youtube" data-youtube-id="${youtubeId}">
-              <img class="feed-media__thumb" src="${thumbUrl}" alt="תצוגה מקדימה של YouTube">
-              <span class="feed-media__play"><i class="fa-solid fa-play"></i></span>
-            </div>
-          `;
-        }
-
         if (link.startsWith('data:image') || link.split('?')[0].match(/\.(png|jpe?g|gif|webp|avif)$/i)) {
           return `<div class="feed-media"><img src="${link}" alt="תמונה מצורפת"></div>`;
         }

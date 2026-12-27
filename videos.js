@@ -2717,24 +2717,15 @@ function sanitizeCachedVideo(video) {
   clone.mirrors = Array.isArray(video.mirrors) ? video.mirrors.slice(0, 10) : [];
   // נרמול זמן — בלי זה פוסטי וידאו עם created_at / בלי camelCase נזרקים לסוף והיוטיוב עולה ראשון | HYPER CORE TECH
   clone.createdAt = getVideoCreatedAt(clone);
-  // תאימות לאחור – לינק m3u8 שנשמר כ־videoUrl הופך לערוץ חי | HYPER CORE TECH
-  if (!clone.liveUrl && clone.videoUrl && isHlsLiveLink(clone.videoUrl)) {
-    clone.liveUrl = clone.videoUrl;
-    clone.videoUrl = null;
+  // Links that older versions kept (channels, YouTube, shared sites) are not shown any more.
+  clone.liveUrl = null;
+  clone.youtubeId = null;
+  if (!isPlayableGameLink(clone.gameUrl)) {
+    clone.gameUrl = null;
+    clone.gameForced = false;
   }
-  if (!clone.gameUrl && clone.videoUrl && isPlayableGameLink(clone.videoUrl)) {
-    clone.gameUrl = clone.videoUrl;
-    clone.videoUrl = null;
-  }
-  // חסימת משחקים לא רצויים (למשל Subway Surfers) גם ממטמון ישן | HYPER CORE TECH
-  if (clone.gameUrl && !isPlayableGameLink(clone.gameUrl)) {
-    const AppGame = window.NostrApp || {};
-    const canEmbed = typeof AppGame.canEmbedGameUrl === 'function' && AppGame.canEmbedGameUrl(clone.gameUrl);
-    if (!(clone.gameForced && canEmbed)) {
-      clone.gameUrl = null;
-      clone.gameForced = false;
-    }
-  }
+  if (clone.videoUrl && !isFeedVideoAddress(clone.videoUrl, clone.hash)) clone.videoUrl = null;
+  if (!clone.gameUrl && !clone.videoUrl && !clone.imageUrl && !clone.hash) return null;
   return clone;
 }
 
@@ -3513,10 +3504,8 @@ function parseEventToVideoItem(event, currentApp) {
     }
   });
 
-  let youtubeId = mediaLinks.map(parseYouTube).find(Boolean) || null;
-  let liveUrl = mediaLinks.find(isHlsLiveLink) || null;
+  // Uploaded pictures and videos, and the site's own games. Other links (YouTube, channels, sites) are not shown.
   let gameUrl = mediaLinks.find(isPlayableGameLink) || null;
-  let gameForced = false;
   let videoUrl = mediaLinks.find(isVideoLink) || null;
   let imageUrl = mediaLinks.find(isImageLink) || null;
   const albumInfo = collectAlbumFromEvent(event, mediaLinks);
@@ -3530,38 +3519,15 @@ function parseEventToVideoItem(event, currentApp) {
         const mime = String(tag[1] || '');
         const tagUrl = String(tag[2]);
         const tagHash = tag[3] || '';
-        if (mime.includes('mpegurl') || isHlsLiveLink(tagUrl)) {
-          liveUrl = liveUrl || tagUrl;
-        } else if (mime.includes('text/html') || isPlayableGameLink(tagUrl)) {
-          gameUrl = gameUrl || tagUrl;
-          if (mime.includes('text/html') && !isPlayableGameLink(tagUrl) && canEmbedGameLink(tagUrl)) {
-            gameForced = true;
-          }
+        if (mime.includes('mpegurl') || isHlsLiveLink(tagUrl) || parseYouTube(tagUrl)) return;
+        if (mime.includes('text/html') || isPlayableGameLink(tagUrl)) {
+          if (isPlayableGameLink(tagUrl)) gameUrl = gameUrl || tagUrl;
         } else if (mime.startsWith('video/') || isVideoLink(tagUrl)) {
           videoUrl = videoUrl || tagUrl;
           if (tagHash) mediaHash = tagHash;
         } else if (mime.startsWith('image/') || isImageLink(tagUrl)) {
           imageUrl = imageUrl || tagUrl;
-        } else if (!videoUrl && !imageUrl && !liveUrl && !gameUrl) {
-          videoUrl = tagUrl;
-          if (tagHash) mediaHash = tagHash;
         }
-      }
-      if (tag[0] === 't' && String(tag[1] || '').toLowerCase() === 'live-hls') {
-        // סימון מפורש מערוץ חי – אם יש קישור כלשהו נשתמש בו
-        if (!liveUrl) {
-          const httpLink = mediaLinks.find((l) => /^https?:\/\//i.test(l));
-          if (httpLink) liveUrl = httpLink;
-        }
-      }
-      if (tag[0] === 't' && String(tag[1] || '').toLowerCase() === 'game-embed') {
-        // תג מפורש מהקומפוזר – מאפשר גם לינקים מחוץ לרשימת הזיהוי האוטומטי | HYPER CORE TECH
-        if (!gameUrl) {
-          const httpLink = mediaLinks.find((l) => canEmbedGameLink(l))
-            || mediaLinks.find((l) => /^https:\/\//i.test(l) && canEmbedGameLink(l));
-          if (httpLink) gameUrl = httpLink;
-        }
-        if (gameUrl) gameForced = true;
       }
       if (tag[0] === 'mirror' && tag[1]) {
         mediaMirrors.push(tag[1]);
@@ -3569,28 +3535,18 @@ function parseEventToVideoItem(event, currentApp) {
     });
   }
 
-  // קישור http בלי סיומת וללא תמונה — נחשב וידאו (Blossom)
-  if (!videoUrl && !imageUrl && !youtubeId && !liveUrl && !gameUrl) {
-    const httpLink = mediaLinks.find((l) => /^https?:\/\//i.test(l) && !isImageLink(l));
-    if (httpLink) {
-      if (isHlsLiveLink(httpLink)) liveUrl = httpLink;
-      else if (isPlayableGameLink(httpLink)) gameUrl = httpLink;
-      else videoUrl = httpLink;
-    }
-  }
-
-  if (!videoUrl && !imageUrl && !youtubeId && !liveUrl && !gameUrl) return null;
+  if (!videoUrl && !imageUrl && !gameUrl) return null;
 
   const profileData = currentApp?.profileCache?.get(event.pubkey) || {};
   return {
     id: event.id,
     pubkey: event.pubkey,
     content: textLines.join(' '),
-    youtubeId,
-    liveUrl,
+    youtubeId: null,
+    liveUrl: null,
     gameUrl,
-    gameForced: !!(gameUrl && gameForced),
-    videoUrl: (liveUrl || gameUrl) ? null : videoUrl,
+    gameForced: false,
+    videoUrl: gameUrl ? null : videoUrl,
     imageUrl,
     imageUrls: albumInfo.imageUrls,
     albumSeconds: albumInfo.albumSeconds,
@@ -4614,27 +4570,15 @@ function isHlsLiveLink(link) {
   return /\.m3u8(\?|#|$)/i.test(link) || /(mediatailor|amagi\.tv|\/hls\/)/i.test(link);
 }
 
+/** The site's own games only (game-embed.js holds the list). */
 function isPlayableGameLink(link) {
   const App = window.NostrApp || {};
-  if (typeof App.isPlayableGameUrl === 'function') return App.isPlayableGameUrl(link);
-  if (!link) return false;
-  if (!/^https:\/\//i.test(link)) return false;
-  if (/subway[\s\-_.]*surfers?|subwaysurfers/i.test(link)) return false;
-  if (/poki\.com|crazygames\.com|gamedistribution\.com/i.test(link)) return false;
-  if (/\.(mp4|webm|m3u8|jpg|png)(\?|#|$)/i.test(link)) return false;
-  return /\.github\.io\//i.test(link) || /gamh5\.com|krunker\.io|famobi\.com|itch\.io|marketjs\.com/i.test(link);
+  return !!link && typeof App.isPlayableGameUrl === 'function' && App.isPlayableGameUrl(link);
 }
 
-function canEmbedGameLink(link) {
-  const App = window.NostrApp || {};
-  if (typeof App.canEmbedGameUrl === 'function') return App.canEmbedGameUrl(link);
-  if (isPlayableGameLink(link)) return true;
-  if (!link || !/^https:\/\//i.test(link)) return false;
-  if (/subway[\s\-_.]*surfers?|subwaysurfers/i.test(link)) return false;
-  if (/poki\.com|crazygames\.com|gamedistribution\.com/i.test(link)) return false;
-  if (/\.(mp4|webm|m3u8|jpe?g|png|gif|webp)(\?|#|$)/i.test(link)) return false;
-  if (/youtube\.com|youtu\.be/i.test(link)) return false;
-  return true;
+/** An address that a video uploaded to the network can have. */
+function isFeedVideoAddress(link, hash) {
+  return !!hash || isVideoLink(link);
 }
 
 function isVideoLink(link) {
@@ -8393,12 +8337,10 @@ async function processEventsToVideos(events, currentApp) {
       }
     });
     
-    const youtubeId = mediaLinks.map(parseYouTube).find(Boolean);
-    const liveUrl = mediaLinks.find(isHlsLiveLink) || null;
     const gameUrl = mediaLinks.find(isPlayableGameLink) || null;
     const videoUrl = mediaLinks.find(isVideoLink);
     
-    if (!videoUrl && !youtubeId && !liveUrl && !gameUrl) return;
+    if (!videoUrl && !gameUrl) return;
     
     const profileData = currentApp?.profileCache?.get(event.pubkey) || {};
     const mirrorsFn =
@@ -8411,10 +8353,10 @@ async function processEventsToVideos(events, currentApp) {
       id: event.id,
       pubkey: event.pubkey,
       createdAt: event.created_at || 0,
-      liveUrl: liveUrl || null,
+      liveUrl: null,
       gameUrl: gameUrl || null,
-      videoUrl: (liveUrl || gameUrl) ? null : (videoUrl || null),
-      youtubeId: youtubeId || null,
+      videoUrl: gameUrl ? null : (videoUrl || null),
+      youtubeId: null,
       text: textLines.join('\n'),
       likes: 0,
       comments: 0,
@@ -9378,15 +9320,12 @@ async function loadVideos() {
       }
     });
 
-    const youtubeId = mediaLinks.map(parseYouTube).find(Boolean);
-    let liveUrl = mediaLinks.find(isHlsLiveLink) || null;
     let gameUrl = mediaLinks.find(isPlayableGameLink) || null;
-    let gameForced = false;
     let videoUrl = mediaLinks.find(isVideoLink);
     const imageUrl = mediaLinks.find(isImageLink);
     const albumInfo = collectAlbumFromEvent(event, mediaLinks);
 
-    // תגיות media / live-hls / game-embed
+    // תגיות media / mirror
     let mediaHash = '';
     const mediaMirrors = [];
     if (Array.isArray(event.tags)) {
@@ -9396,27 +9335,11 @@ async function loadVideos() {
           const mime = String(tag[1] || '');
           const tagUrl = String(tag[2]);
           const tagHash = tag[3] || '';
-          if (mime.includes('mpegurl') || isHlsLiveLink(tagUrl)) {
-            liveUrl = liveUrl || tagUrl;
-          } else if (mime.includes('text/html') || isPlayableGameLink(tagUrl)) {
+          if (isPlayableGameLink(tagUrl)) {
             gameUrl = gameUrl || tagUrl;
-            if (mime.includes('text/html') && !isPlayableGameLink(tagUrl) && canEmbedGameLink(tagUrl)) {
-              gameForced = true;
-            }
           } else if (tagUrl === videoUrl && tagHash) {
             mediaHash = tagHash;
           }
-        }
-        if (tag[0] === 't' && String(tag[1] || '').toLowerCase() === 'live-hls') {
-          const httpLink = mediaLinks.find((l) => /^https?:\/\//i.test(l));
-          if (httpLink) liveUrl = liveUrl || httpLink;
-        }
-        if (tag[0] === 't' && String(tag[1] || '').toLowerCase() === 'game-embed') {
-          if (!gameUrl) {
-            const httpLink = mediaLinks.find((l) => canEmbedGameLink(l));
-            if (httpLink) gameUrl = httpLink;
-          }
-          if (gameUrl) gameForced = true;
         }
         if (tag[0] === 'mirror' && tag[1]) {
           mediaMirrors.push(tag[1]);
@@ -9424,8 +9347,8 @@ async function loadVideos() {
       });
     }
 
-    if (liveUrl || gameUrl) videoUrl = null;
-    const hasMedia = liveUrl || gameUrl || videoUrl || imageUrl || youtubeId;
+    if (gameUrl) videoUrl = null;
+    const hasMedia = gameUrl || videoUrl || imageUrl;
 
     if (hasMedia) {
       registerVideoSourceEvent(event);
@@ -9434,11 +9357,11 @@ async function loadVideos() {
         id: event.id,
         pubkey: event.pubkey,
         content: textLines.join(' '),
-        youtubeId: youtubeId || null,
-        liveUrl: liveUrl || null,
+        youtubeId: null,
+        liveUrl: null,
         gameUrl: gameUrl || null,
-        gameForced: !!(gameUrl && gameForced),
-        videoUrl: (liveUrl || gameUrl) ? null : (videoUrl || null),
+        gameForced: false,
+        videoUrl: videoUrl || null,
         imageUrl: imageUrl || null,
         imageUrls: albumInfo.imageUrls,
         albumSeconds: albumInfo.albumSeconds,
@@ -11058,9 +10981,7 @@ function buildGamesFeedVideos() {
   const push = (video) => {
     if (!video || !video.gameUrl) return;
     if (isBlocked(video.gameUrl)) return;
-    const ok = isPlayableGameLink(video.gameUrl)
-      || (video.gameForced && canEmbedGameLink(video.gameUrl));
-    if (!ok) return;
+    if (!isPlayableGameLink(video.gameUrl)) return;
     const key = String(video.gameUrl).toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
@@ -12328,7 +12249,7 @@ function upsertP2pLiveFeedCard(room) {
   }
 }
 
-function markP2pLiveEnded(roomId, message) {
+function markP2pLiveEnded(roomId, message, detail) {
   const rid = String(roomId || '');
   if (!rid) return;
   const msg = String(message || 'השידור הסתיים');
@@ -12349,7 +12270,7 @@ function markP2pLiveEnded(roomId, message) {
         <div class="videos-p2p-live-ended__card">
           <i class="fa-solid fa-circle-stop" aria-hidden="true"></i>
           <strong>${msg}</strong>
-          <span>המשדר סיים את השידור החי</span>
+          <span>${detail ? String(detail) : 'המשדר סיים את השידור החי'}</span>
         </div>`;
       media.appendChild(overlay);
     }

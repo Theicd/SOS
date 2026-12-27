@@ -38,6 +38,11 @@
   let liveBannerTimer = null;
   const seenLiveEventIds = new Set();
   let liveLikeCount = 0;
+  let hostGuard = null;
+  let viewerGuard = null;
+  let viewerGuardRoom = null;
+  let viewerStream = null;
+  const blockedRooms = new Map(); // roomId -> when it was closed; a newer broadcast opens it again
 
   function formatDuration(ms) {
     const total = Math.max(0, Math.floor(ms / 1000));
@@ -93,6 +98,71 @@
       applyStudioMode();
       ensurePreviewCamera(false).catch(() => {});
     }, 220);
+  }
+
+  // ---- content check of the live picture (live-guard.js)
+
+  const LIVE_BAD = 'יש בו תוכן לא הולם.';
+  const LIVE_UNCHECKED = 'לא הצלחנו לבדוק אותו.';
+
+  function tellLive(title, result) {
+    const Gate = App.ApprovalGate;
+    if (Gate && Gate.prompt) Gate.prompt(result && result.error ? LIVE_UNCHECKED : LIVE_BAD, 'group_media_publish', title);
+  }
+
+  function stopHostGuard() {
+    if (hostGuard) hostGuard.stop();
+    hostGuard = null;
+  }
+
+  function startHostGuard(stream) {
+    stopHostGuard();
+    const show = (on) => stream.getVideoTracks().forEach((t) => { t.enabled = on; });
+    hostGuard = window.SosLiveGuard.start({
+      getStream: () => stream,
+      own: true,
+      hide: (on) => show(!on),
+      stop: (result) => {
+        hostGuard = null;
+        show(false);
+        endBroadcastAndClose();
+        tellLive('השידור נסגר', result);
+      }
+    });
+  }
+
+  function veil(on) {
+    doc.documentElement.classList.toggle('sos-live-veil', !!on);
+  }
+
+  function stopViewerGuard() {
+    if (viewerGuard) viewerGuard.stop();
+    viewerGuard = null;
+    viewerGuardRoom = null;
+    viewerStream = null;
+    veil(false);
+  }
+
+  /** A viewer sees the picture only after his own device found it clean, and checks it all along. */
+  function guardViewer(roomId, stream) {
+    if (viewerGuard && viewerGuardRoom === roomId) {
+      const replaced = viewerStream !== stream;
+      viewerStream = stream;
+      if (replaced) viewerGuard.restart();
+      return;
+    }
+    stopViewerGuard();
+    viewerGuardRoom = roomId;
+    viewerStream = stream;
+    veil(true);
+    viewerGuard = window.SosLiveGuard.start({
+      getStream: () => viewerStream,
+      hide: veil,
+      stop: (result) => {
+        if (!result.error) blockedRooms.set(roomId, Math.floor(Date.now() / 1000));
+        markViewerLiveEnded(roomId, 'השידור נסגר', result.error ? LIVE_UNCHECKED : LIVE_BAD);
+      }
+    });
   }
 
   function closeStudio() {
@@ -289,6 +359,18 @@
     const titleInput = studio.querySelector('#liveStudioTitle');
     const title = String((titleInput && titleInput.value) || '').trim() || 'שידור חי';
     if (!previewStream) await ensurePreviewCamera();
+    const startBtn = studio.querySelector('[data-action="request-start"]');
+    const startLabel = startBtn.textContent;
+    startBtn.disabled = true;
+    startBtn.textContent = window.SosNsfwCheck.CHECKING_MESSAGE;
+    const verdict = await window.SosLiveGuard.check(() => previewStream);
+    startBtn.disabled = false;
+    startBtn.textContent = startLabel;
+    if (!studio || !studio.isConnected || !previewStream) return;
+    if (!verdict.ok) {
+      tellLive('השידור לא נפתח', verdict);
+      return;
+    }
     if (typeof App.live?.start !== 'function') {
       window.alert('שידור חי לא זמין כרגע');
       return;
@@ -354,6 +436,7 @@
     stopPreviewTracks();
     blurSides = false;
     silenceHomeFeed();
+    window.SosNsfwCheck.ensureModel().catch(() => {});
 
     studio = doc.createElement('div');
     studio.id = 'liveStudio';
@@ -506,6 +589,7 @@
   App.closeLiveStudio = function() { return endBroadcastAndClose(); };
 
   App.onLiveLocalStream = function(stream) {
+    if (stream) startHostGuard(stream);
     const cam = studio && studio.querySelector('#liveStudioCam');
     if (cam && stream) {
       cam.srcObject = stream;
@@ -520,6 +604,12 @@
     // מחכים למסלול וידאו — אחרת כרטיס "מתחבר" בלי תמונה | HYPER CORE TECH
     const videoTracks = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : [];
     const hasLiveVideo = videoTracks.some((t) => t && t.readyState !== 'ended');
+    if (hasLiveVideo) {
+      const live = App.live && App.live.getState && App.live.getState();
+      const room = (live && live.roomId) || verifyRoomId;
+      if (!room || blockedRooms.has(room)) return;
+      guardViewer(room, stream);
+    }
 
     if (hasLiveVideo && verifyRoomId) {
       const meta = knownRooms.get(verifyRoomId);
@@ -597,6 +687,8 @@
     } catch (_) {}
   };
   App.onLiveEnded = function(info) {
+    stopHostGuard();
+    stopViewerGuard();
     stopTimer();
     stopLiveChatSub();
     clearHostChatHistory();
@@ -654,7 +746,7 @@
   };
 
   App.openLiveWatchHub = function() {
-    const card = doc.querySelector('.videos-feed__media[data-media-type="p2p-live"]')?.closest('.videos-feed__card');
+    const card = doc.querySelector('.videos-feed__media[data-media-type="p2p-live"]:not(.videos-p2p-live--ended)')?.closest('.videos-feed__card');
     if (card) {
       try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
       return;
@@ -1216,11 +1308,13 @@
     }
   }
 
-  function markViewerLiveEnded(roomId, message) {
+  function markViewerLiveEnded(roomId, message, detail) {
     if (!roomId) return;
+    if (viewerGuardRoom === roomId) stopViewerGuard();
     verifiedRooms.delete(roomId);
     verifying.delete(roomId);
     knownRooms.delete(roomId);
+    bannerShownRooms.delete(roomId); // the next broadcast of the same user is announced again
     roomLivePostAt.delete(roomId);
     if (verifyRoomId === roomId) {
       clearVerifyTimer();
@@ -1228,7 +1322,7 @@
     }
     try {
       if (typeof App.markP2pLiveEnded === 'function') {
-        App.markP2pLiveEnded(roomId, message || 'השידור הסתיים');
+        App.markP2pLiveEnded(roomId, message || 'השידור הסתיים', detail);
       }
     } catch (_) {}
     try {
@@ -1304,7 +1398,8 @@
   }
 
   function queueVerify(meta) {
-    if (!meta || !meta.roomId || !meta.owner) return;
+    if (!meta || !meta.roomId || !meta.owner || blockedRooms.has(meta.roomId)) return;
+    window.SosNsfwCheck.ensureModel().catch(() => {});
     if (App.publicKey && meta.owner.toLowerCase() === String(App.publicKey).toLowerCase()) return;
     if (verifiedRooms.has(meta.roomId)) return;
     if (verifying.has(meta.roomId)) return;
@@ -1338,6 +1433,8 @@
     meta._ageSec = age;
     if (age > MAX_POST_AGE_SEC) return;
     const created = Number(ev.created_at || 0);
+    if (created <= (blockedRooms.get(meta.roomId) || 0)) return;
+    blockedRooms.delete(meta.roomId);
     const prev = roomLivePostAt.get(meta.roomId) || 0;
     if (created >= prev) roomLivePostAt.set(meta.roomId, created);
     knownRooms.set(meta.roomId, meta);
@@ -1350,7 +1447,7 @@
     const age = Math.floor(Date.now() / 1000) - Number(ev.created_at || 0);
     meta._ageSec = age;
     if (age > MAX_STATUS_AGE_SEC) return;
-    if (!meta.owner || !meta.roomId) return;
+    if (!meta.owner || !meta.roomId || blockedRooms.has(meta.roomId)) return;
     const created = Number(ev.created_at || 0);
     const prev = roomLivePostAt.get(meta.roomId) || 0;
     if (created >= prev) roomLivePostAt.set(meta.roomId, created);

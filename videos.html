@@ -115,7 +115,7 @@
     <link rel="stylesheet" href="./styles/chat-voice-call.css?v=20260915chatbg1">
     <link rel="stylesheet" href="./styles/chat-video-call.css?v=20260916vidhud1">
     <!-- חלק שידור חי (videos.html) — עיצוב דיאלוג/כרטיס מהמודול הקיים | HYPER CORE TECH -->
-    <link rel="stylesheet" href="./styles/live-stream.css?v=20261104confirm1">
+    <link rel="stylesheet" href="./styles/live-stream.css?v=20261227c">
     <!-- חלק עיצוב צ'אט משופר (videos.html) — נגן אודיו/מדיה וקומפוזר בסגנון וואטסאפ | HYPER CORE TECH -->
     <link rel="stylesheet" href="./chat-enhanced-styles.css?v=20260920rreadui1">
     <link rel="stylesheet" href="./styles/game-trivia.css">
@@ -2495,10 +2495,11 @@
       })();
     </script>
     <script src="./live-stream.js?v=20261104cam1&t=3" defer></script>
-    <script src="./live-stream-ui.js?v=20261104card1&t=4" defer></script>
+    <script src="./live-guard.js?v=1" defer></script>
+    <script src="./live-stream-ui.js?v=20261227c" defer></script>
     <script src="./navigation.js?v=20261205cleanup1" defer></script>
     <script src="./feed-seal.js?v=20261206vid4" defer></script>
-    <script src="./feed.js?v=20261227b" defer></script>
+    <script src="./feed.js?v=20261227c" defer></script>
     <script src="./follow-service.js?v=20261005follow1&pkg=899j" defer></script>
     <script src="./media.js" defer></script>
 <!-- chartjs-chart-financial הוסר - גורם ל-404 ולא נדרש לממשק הנוכחי -->
@@ -2509,13 +2510,9 @@
     <script src="./media-server-e2ee.js?v=20261016&pkg=899s34" defer></script>
     <!-- חלק FFmpeg (videos.html) — טעינת ספריית ffmpeg.wasm כמו ב-index.html | HYPER CORE TECH -->
     <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js" defer></script>
-    <!-- חלק ערוץ חי HLS (videos.html) — hls.js + מודול ערוצים חיים | HYPER CORE TECH -->
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-    <script src="./hls-live.js?v=20260830fs2" defer></script>
-    <script src="./live-tv/live-tv-catalog.js?v=20260729p" defer></script>
-    <script src="./game-embed.js?v=20261019chess1" defer></script>
+    <script src="./game-embed.js?v=20261227c" defer></script>
     <!-- חלק הקלטת וידאו (videos.html) — ממשק הקלטה עם טיימר | HYPER CORE TECH -->
-    <script src="./nsfw-check.js?v=20261227nsfw5" defer></script>
+    <script src="./nsfw-check.js?v=20261227nsfw6" defer></script>
     <script src="./captions/captions-job.js?v=20261201cap9" defer></script>
     <script src="./captions/captions-feed.js?v=20261201cap9" defer></script>
     <script src="./video-record.js?v=20261201cap9" defer></script>
@@ -2538,7 +2535,7 @@
       })();
     </script>
     <!-- חלק קומפוזר (videos.html) — מודול הקומפוזר | HYPER CORE TECH -->
-    <script src="./compose.js?v=20261227vid1&ap=2&g=1&t=4" defer></script>
+    <script src="./compose.js?v=20261227c" defer></script>
     <!-- חלק רקעים (videos.html) — מודול בורר רקעים כמו ב-index.html | HYPER CORE TECH -->
     <script src="./compose-backgrounds.js" defer></script>
     <script>
@@ -2556,14 +2553,14 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261224e1" defer></script>
+    <script src="./videos.js?v=20261227c" defer></script>
     <script src="./explore-search.js?v=20261203exp3" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
     <script src="./auth.js?v=20261227b" defer></script>
     <script src="./invite-policy.js?pkg=899p4" defer></script>
     <script src="./moderation-policy.js?pkg=899q&ap=1&g=1&t=3" defer></script>
     <script src="./membership-state.js?v=20261226a" defer></script>
-    <script src="./approval-gate.js?v=5" defer></script>
+    <script src="./approval-gate.js?v=6" defer></script>
     <script src="./feed-empty.js?v=3" defer></script>
     <script src="./group-update.js?v=2" defer></script>
     <script src="./group-control-mutations.js?pkg=899p4" defer></script>
@@ -3020,16 +3017,6 @@
                 </div>
               </div>
             </div>
-
-            <!-- סימון ידני למשחק — ללינקים שלא ברשימת הזיהוי האוטומטי | HYPER CORE TECH -->
-            <label class="compose-game-flag" id="composeGameFlagWrap" hidden>
-              <input type="checkbox" id="composeMarkAsGame">
-              <span class="compose-game-flag__box" aria-hidden="true"></span>
-              <span class="compose-game-flag__text">
-                <strong>זה משחק</strong>
-                — יופיע בפיד ובדף המשחקים
-              </span>
-            </label>
 
             <!-- אלמנטים מוסתרים לתאימות רקעים ישנה | HYPER CORE TECH -->
             <div class="compose-dialog__toolbar" id="composeTextTools" hidden></div>

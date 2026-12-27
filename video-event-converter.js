@@ -18,16 +18,14 @@
       }
     }
 
-    const parseYouTubeFn = typeof window.parseYouTube === 'function' ? window.parseYouTube : null;
     const isVideoLinkFn = typeof window.isVideoLink === 'function' ? window.isVideoLink : null;
     const isImageLinkFn = typeof window.isImageLink === 'function' ? window.isImageLink : null;
     const resolveFxFn = typeof window.resolveFxValue === 'function' ? window.resolveFxValue : null;
 
-    const youtubeId = parseYouTubeFn ? mediaLinks.map(parseYouTubeFn).find(Boolean) : null;
     const videoUrl = isVideoLinkFn ? mediaLinks.find(isVideoLinkFn) : null;
     const imageUrl = isImageLinkFn ? mediaLinks.find(isImageLinkFn) : null;
 
-    if (!videoUrl && !imageUrl && !youtubeId) return null;
+    if (!videoUrl && !imageUrl) return null;
 
     let mediaHash = '';
     const mediaMirrors = [];
@@ -50,7 +48,7 @@
       id: event.id,
       pubkey: event.pubkey,
       content: textLines.join(' '),
-      youtubeId: youtubeId || null,
+      youtubeId: null,
       videoUrl: videoUrl || null,
       imageUrl: imageUrl || null,
       hash: mediaHash || '',

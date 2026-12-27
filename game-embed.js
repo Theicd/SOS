@@ -2,74 +2,11 @@
 (function initGameEmbed(window) {
   const App = window.NostrApp || (window.NostrApp = {});
 
-  // רק דומיינים שמתאימים לקטלוג SOS – לא poki/crazygames (שם Subway Surfers ויראלי) | HYPER CORE TECH
-  const GAME_HOST_RE = /(github\.io|itch\.io|gamh5\.com|krunker\.io|famobi\.com|marketjs\.com)/i;
-  const GAME_PATH_RE = /\/(game|games|play|mobile|mobileapp|arcade|html5|full)(\/|$)/i;
-  const MEDIA_EXT_RE = /\.(mp4|webm|ogg|mov|m4v|m3u8|jpg|jpeg|png|gif|webp|svg|pdf)(\?|#|$)/i;
-  // חסימה מפורשת – לא להציג בכלל בפיד | HYPER CORE TECH
-  const BLOCKED_GAME_RE = /subway[\s\-_.]*surfers?|subwaysurfers|sz-games\.github\.io\/game\/\d+/i;
-
-  function isBlockedGameUrl(url) {
-    return BLOCKED_GAME_RE.test(String(url || ''));
-  }
+  // The site's own games. No other site is ever opened inside the feed.
+  const OWN_GAMES = /^https:\/\/theicd\.github\.io\/(SOS--GAME03-BY-kart-royale|SOS-rork-medieval-3d-chess|sos010-quake|ASTRAFARM|SOSGAME02HexGL|SOS010GAME01)(\/|$|[?#])/i;
 
   function isPlayableGameUrl(url) {
-    if (!url || typeof url !== 'string') return false;
-    const trimmed = url.trim();
-    if (!/^https:\/\//i.test(trimmed)) return false;
-    if (MEDIA_EXT_RE.test(trimmed)) return false;
-    if (isBlockedGameUrl(trimmed)) return false;
-    if (typeof App.isHlsLiveUrl === 'function' && App.isHlsLiveUrl(trimmed)) return false;
-    if (/youtube\.com|youtu\.be/i.test(trimmed)) return false;
-    if (/blossom|void\.cat|nostr\.build|satellite\.earth/i.test(trimmed)) return false;
-    // דומיינים אגרסיביים של משחקי וירוס/פרסומות – לא לזהות אוטומטית | HYPER CORE TECH
-    if (/poki\.com|crazygames\.com|gamedistribution\.com|html5games|newgrounds\.com/i.test(trimmed)) {
-      return false;
-    }
-    if (GAME_HOST_RE.test(trimmed)) return true;
-    if (GAME_PATH_RE.test(trimmed) && GAME_HOST_RE.test(trimmed)) return true;
-    return false;
-  }
-
-  // לינק שמותר להטמיע כמשחק כשהמשתמש סימן במפורש (גם מחוץ לרשימת דומיינים) | HYPER CORE TECH
-  function canEmbedGameUrl(url) {
-    if (!url || typeof url !== 'string') return false;
-    const trimmed = url.trim();
-    if (!/^https:\/\//i.test(trimmed)) return false;
-    if (MEDIA_EXT_RE.test(trimmed)) return false;
-    if (isBlockedGameUrl(trimmed)) return false;
-    if (typeof App.isHlsLiveUrl === 'function' && App.isHlsLiveUrl(trimmed)) return false;
-    if (/youtube\.com|youtu\.be/i.test(trimmed)) return false;
-    if (/blossom|void\.cat|nostr\.build|satellite\.earth/i.test(trimmed)) return false;
-    if (/poki\.com|crazygames\.com|gamedistribution\.com|html5games|newgrounds\.com/i.test(trimmed)) {
-      return false;
-    }
-    return true;
-  }
-
-  function extractGameUrlFromText(text) {
-    if (!text) return '';
-    const match = String(text).match(/https:\/\/[^\s]+/gi);
-    if (!match) return '';
-    for (let i = 0; i < match.length; i += 1) {
-      const clean = String(match[i] || '').replace(/[),.;]+$/g, '');
-      if (isPlayableGameUrl(clean)) return clean;
-    }
-    return '';
-  }
-
-  // חילוץ לינק https כללי לסימון ידני כמשחק | HYPER CORE TECH
-  function extractEmbeddableGameUrlFromText(text) {
-    if (!text) return '';
-    const auto = extractGameUrlFromText(text);
-    if (auto) return auto;
-    const match = String(text).match(/https:\/\/[^\s]+/gi);
-    if (!match) return '';
-    for (let i = 0; i < match.length; i += 1) {
-      const clean = String(match[i] || '').replace(/[),.;]+$/g, '');
-      if (canEmbedGameUrl(clean)) return clean;
-    }
-    return '';
+    return typeof url === 'string' && OWN_GAMES.test(url.trim());
   }
 
   function removeGameBadge(mediaDiv) {
@@ -336,8 +273,7 @@
   function ensureGameFrame(mediaDiv, url, options = {}) {
     if (!mediaDiv || !url) return null;
     const forced = options.force === true || mediaDiv.dataset.gameForced === '1';
-    const allowed = isPlayableGameUrl(url) || (forced && canEmbedGameUrl(url));
-    if (isBlockedGameUrl(url) || !allowed) {
+    if (!isPlayableGameUrl(url)) {
       console.warn('[game-embed] blocked or unsupported game url', url);
       return null;
     }
@@ -746,25 +682,8 @@
     }
   });
 
-  function buildComposeGamePreview(url) {
-    const wrap = document.createElement('div');
-    wrap.className = 'compose-game-preview';
-    wrap.innerHTML = [
-      '<div class="compose-game-preview__badge"><i class="fa-solid fa-gamepad"></i> משחק</div>',
-      '<div class="compose-game-preview__title">משחק HTML5 מזוהה</div>',
-      '<div class="compose-game-preview__url"></div>',
-    ].join('');
-    const urlEl = wrap.querySelector('.compose-game-preview__url');
-    if (urlEl) urlEl.textContent = url;
-    return wrap;
-  }
-
   Object.assign(App, {
     isPlayableGameUrl,
-    isBlockedGameUrl,
-    canEmbedGameUrl,
-    extractGameUrlFromText,
-    extractEmbeddableGameUrlFromText,
     removeGameBadge,
     ensureGameFrame,
     prepareGameMedia,
@@ -778,14 +697,10 @@
     ensureGameFullscreenControls,
     enterGameFullscreen,
     exitGameFullscreen,
-    buildComposeGamePreview,
   });
 
   window.SosGameEmbed = {
     isPlayableGameUrl,
-    canEmbedGameUrl,
-    extractGameUrlFromText,
-    extractEmbeddableGameUrlFromText,
     prepareGameMedia,
     activateGameMedia,
     softDeactivateGameMedia,
@@ -794,6 +709,5 @@
     releaseGameForScroll,
     enterGameFullscreen,
     exitGameFullscreen,
-    buildComposeGamePreview,
   };
 })(window);

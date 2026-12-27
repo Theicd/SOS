@@ -7,12 +7,14 @@
   const FAILED_MESSAGE = 'לא הצלחנו לבדוק את זה עכשיו. נסו שוב בעוד רגע.';
   const CHECKING_MESSAGE = 'בודקים את התוכן…';
   const LINK_FAILED_MESSAGE = 'לא הצלחנו לבדוק את הקישור, ולכן אי אפשר לפרסם אותו. העלו את התמונה או הסרטון עצמם.';
-  const LIB_VERSION = '20261227nsfw5';
+  const NO_LINKS_MESSAGE = 'אי אפשר לפרסם קישורים. העלו תמונה או סרטון מהמכשיר.';
+  const LIB_VERSION = '20261227nsfw6';
 
   const cache = new WeakMap();
   let modelPromise = null;
   let tail = Promise.resolve();
   let canvas = null;
+  let frameCanvas = null;
   let videoEl = null;
 
   function policy() {
@@ -130,13 +132,16 @@
   }
 
   /** The whole picture is squeezed into the model's square, the way the model was trained, so no side is left out. */
-  function drawPart(source, x, y, w, h) {
+  function drawPart(source, x, y, w, h, target) {
+    const board = target || canvas;
     const size = (policy() && policy().modelSize) || 224;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    canvas.width = size;
-    canvas.height = size;
+    const ctx = board.getContext('2d', { willReadFrequently: true });
+    board.width = size;
+    board.height = size;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, size, size);
+    // No smoothing: smoothed skin and fabric are taken for explicit far more often, and browsers smooth differently.
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(source, x, y, w, h, 0, 0, size, size);
     return ctx;
   }
@@ -158,7 +163,7 @@
 
   /** A black or empty frame (a fade, a title) says nothing about the video. */
   function isBlank(ctx) {
-    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const d = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
     let n = 0;
     let sum = 0;
     let squares = 0;
@@ -193,25 +198,20 @@
   }
 
   /** What is wrong with one frame, or null. */
-  function judge(predictions) {
-    const rules = policy();
+  function judge(predictions, limit) {
     const scores = {};
     (predictions || []).forEach((item) => {
       scores[item.className] = Number(item.probability) || 0;
     });
-    const labels = Object.keys(rules.thresholds);
-    if (!labels.some((label) => label in scores)) throw new Error('תוצאת הבדיקה לא תקינה');
-    const over = labels.find((label) => (scores[label] || 0) >= rules.thresholds[label]);
-    if (over) return { label: over, value: scores[over], threshold: rules.thresholds[over] };
-    const total = (scores.Porn || 0) + (scores.Hentai || 0) + (scores.Sexy || 0);
-    if (total >= rules.sexualTotal) return { label: 'Sexual', value: total, threshold: rules.sexualTotal };
-    return null;
+    if (!('Porn' in scores) && !('Hentai' in scores)) throw new Error('תוצאת הבדיקה לא תקינה');
+    const value = (scores.Porn || 0) + (scores.Hentai || 0);
+    return value >= limit ? { label: (scores.Porn || 0) >= (scores.Hentai || 0) ? 'Porn' : 'Hentai', value, threshold: limit } : null;
   }
 
   async function look(model, at, result) {
     const predictions = await model.classify(canvas, 5);
     result.frames.push({ at, predictions });
-    const bad = judge(predictions);
+    const bad = judge(predictions, policy().explicitTotal);
     if (!bad) return true;
     result.ok = false;
     result.worst = Object.assign({ at }, bad);
@@ -356,6 +356,20 @@
     return job;
   }
 
+  /** One look at a playing video, for live broadcasts. blank: a black picture, nothing to see. */
+  async function checkFrame(source) {
+    try {
+      const model = await ensureModel();
+      if (!frameCanvas) frameCanvas = document.createElement('canvas');
+      const { w, h } = sizeOf(source);
+      if (isBlank(drawPart(source, 0, 0, w, h, frameCanvas))) return { ok: true, blank: true, reasons: [] };
+      const bad = judge(await model.classify(frameCanvas, 5), policy().live.explicitTotal);
+      return { ok: !bad, reasons: bad ? [bad] : [] };
+    } catch (err) {
+      return failed(err);
+    }
+  }
+
   // ---------------------------------------------------------------- links
 
   const linkCache = new Map();
@@ -364,6 +378,11 @@
     typeof global.isImageLink === 'function' ? global.isImageLink(link) : /^data:image|\.(jpe?g|png|gif|webp)$/i.test(link);
   const looksLikeVideo = (link) =>
     typeof global.isVideoLink === 'function' ? global.isVideoLink(link) : /^(data:video|blob:)|\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(link);
+
+  /** Posts carry text and uploaded media only. */
+  function hasLink(text) {
+    return /(https?:\/\/|blob:|magnet:\?|data:[a-z]+\/)|(^|[\s(])(www\.|(m\.)?youtube\.com|youtu\.be)/i.test(String(text || ''));
+  }
 
   /** Lines of a post that the feed turns into a picture or a video (the feed itself reads a post line by line). */
   function mediaLinks(text) {
@@ -438,13 +457,16 @@
   global.SosNsfwCheck = {
     ensureModel,
     checkMedia,
+    checkFrame,
     checkLink,
     checkText,
+    hasLink,
     mediaLinks,
     messageFor,
     carry,
     BLOCKED_MESSAGE,
     FAILED_MESSAGE,
+    NO_LINKS_MESSAGE,
     CHECKING_MESSAGE
   };
 })(window);
