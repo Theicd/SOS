@@ -1225,11 +1225,18 @@
   // חלק subscription (chat-p2p-datachannel.js) – הרשמה ל-kind 25055 | HYPER CORE TECH
   function closeSub(sub){ if(!sub)return; try{sub.close();}catch{} try{sub.unsub();}catch{} }
 
+  let sigFilters=null, sigTargets=[], sigOpenedAt=0;
+  const sigTargetsNow=()=>Array.from(new Set([hex64(App.publicKey),localEndpointPub()].filter(Boolean)));
+
   function subscribe() {
+    if(sigSub&&sigTargetsNow().some((pk)=>!sigTargets.includes(pk))){closeSub(sigSub);sigSub=null;subReady=false;}
     if(sigSub||!App.pool||!App.publicKey||App.guestMode) return;
     try {
-      // חלק subscribe (chat-p2p-datachannel.js) – מאזין לכל kind 25055 ומסנן ידנית לפי תג p כדי למנוע פספוס בריליי | HYPER CORE TECH
-      sigSub=App.pool.subscribeMany(App.relayUrls,[{kinds:[SIG_KIND],since:Math.floor(Date.now()/1000)-SIG_SINCE_SEC}],{
+      // Only what is addressed to this device or account; everybody else's connection messages stay on the relay.
+      sigTargets=sigTargetsNow();
+      sigFilters=[{kinds:[SIG_KIND],'#p':sigTargets,since:Math.floor(Date.now()/1000)-SIG_SINCE_SEC}];
+      sigOpenedAt=Date.now();
+      sigSub=App.pool.subscribeMany(App.relayUrls,sigFilters,{
         onevent:handleSig, oneose:()=>{lastSigAt=Date.now();subReady=true;sigTrace('SIG_SUBSCRIPTION_ACTIVE', 'local=' + localEndpointPub().slice(0, 8));console.log('[DC] ✅ sub ready');}
       }); lastSigAt=Date.now();
     } catch(e){ console.warn('[DC] sub fail:',e); }
@@ -1253,7 +1260,9 @@
       if(App.guestMode||!App.pool||!App.publicKey) return;
       // ב-APK ממשיכים keepalive גם כשהמסך כבוי / המשימה ברקע | HYPER CORE TECH
       if(document.hidden && !isNativeShell()) return;
-      if(!sigSub){subscribe();return;}
+      subscribe();
+      if(!sigSub) return;
+      if(Date.now()-sigOpenedAt<600000&&App.relaysServe?.(sigFilters,App.relayUrls)) return;
       if(lastSigAt&&(Date.now()-lastSigAt)>120000){closeSub(sigSub);sigSub=null;subReady=false;subscribe();}
     },30000);
     try{

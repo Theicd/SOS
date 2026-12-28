@@ -239,9 +239,27 @@
     return list;
   }
 
+  /** The video itself from this device or from another user; null when only a server has it. */
+  async function fileWithoutServer(video) {
+    const app = window.NostrApp || {};
+    const hash = typeof app.feedFileHash === 'function' ? app.feedFileHash(video) : '';
+    if (!hash) return null;
+    try {
+      const kept = typeof app.getCachedMedia === 'function' ? await app.getCachedMedia(hash) : null;
+      if (kept && kept.blob) return kept.blob;
+      if (typeof app.downloadFromUsers !== 'function') return null;
+      return await Promise.race([
+        app.downloadFromUsers(hash, 'video/mp4', video.videoUrl).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 6000)),
+      ]);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // פענוח פריים ראשון אחד לסרטון, צילום לתמונה קלה (~8KB) ושחרור מיידי של אלמנט ה-<video> | HYPER CORE TECH
-  function captureVideoThumbnail(video) {
-    if (!video || !video.id) return Promise.resolve(null);
+  async function captureVideoThumbnail(video) {
+    if (!video || !video.id) return null;
     if (thumbCache.has(video.id)) {
       return Promise.resolve({ ok: true, dataUrl: thumbCache.get(video.id) });
     }
@@ -251,8 +269,11 @@
     const candidates = getVideoCandidates(video);
     if (!candidates.length) {
       deadVideoIds.add(video.id);
-      return Promise.resolve(null);
+      return null;
     }
+    const file = await fileWithoutServer(video);
+    const fileUrl = file ? URL.createObjectURL(file) : '';
+    if (fileUrl) candidates.unshift(fileUrl);
 
     return new Promise((resolve) => {
       let idx = 0;
@@ -276,6 +297,7 @@
         if (settled) return;
         settled = true;
         cleanup();
+        if (fileUrl && !(res && res.videoFallbackUrl === fileUrl)) URL.revokeObjectURL(fileUrl);
         resolve(res);
       };
 
@@ -404,10 +426,15 @@
     const batch = currentResults.slice(nextBatchIndex, nextBatchIndex + BATCH_SIZE);
     nextBatchIndex += batch.length;
 
+    const app = window.NostrApp || {};
+    if (typeof app.lookUpHolders === 'function' && typeof app.feedFileHash === 'function') {
+      app.lookUpHolders(batch.filter((e) => e && e.video && e.video.videoUrl && !thumbCache.has(e.video.id)).map((e) => app.feedFileHash(e.video)));
+    }
     let cursor = 0;
     const worker = async () => {
       while (cursor < batch.length) {
         if (sessionId !== renderSessionId) return;
+        const pos = nextBatchIndex - batch.length + cursor;
         const entry = batch[cursor];
         cursor += 1;
         if (!entry || !entry.video || deadVideoIds.has(entry.video.id)) continue;
@@ -418,7 +445,10 @@
           continue;
         }
         if (gridEl) {
-          gridEl.appendChild(createExploreCardEl(entry, thumb));
+          // In the order of the list, whichever picture is ready first.
+          const card = createExploreCardEl(entry, thumb);
+          card.dataset.pos = String(pos);
+          gridEl.insertBefore(card, Array.from(gridEl.children).find((c) => Number(c.dataset.pos) > pos) || null);
           shownCount += 1;
         }
       }

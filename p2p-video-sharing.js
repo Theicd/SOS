@@ -202,7 +202,7 @@
   const HYBRID_BLOSSOM_POSTS = 1;         // מאומת + peers: first-paint אחד מ-Blossom, אחר כך P2P | HYPER CORE TECH
   const INITIAL_LOAD_TIMEOUT = 12000;     // בסיס לפני progress; עם בתים ממתינים עד hard-cap | HYPER CORE TECH
   const AVAILABILITY_PUBLISH_DELAY = 2000;
-  const PEER_COUNT_CACHE_TTL = 30000; // גילוי מהיר יותר אחרי תיקון mesh DC | HYPER CORE TECH
+  const PEER_COUNT_CACHE_TTL = 110000; // who holds a file is asked separately; this only says whether anybody is here
   const CONSECUTIVE_FAILURES_THRESHOLD = 5;
   const P2P_PROGRESS_STALL_MS = 15000;    // בלי בתים חדשים → timeout | HYPER CORE TECH
   const P2P_HARD_CAP_MS = 120000;         // תקרת הורדה אחת | HYPER CORE TECH
@@ -1124,8 +1124,7 @@
 
   async function publishFileList() {
     const keys = getEffectiveKeys();
-    // A guest cannot answer a request for a file, so he does not announce any.
-    if (listBusy || !isP2PAllowed() || !App.pool || !keys.publicKey || keys.isGuest) return;
+    if (listBusy || !isP2PAllowed() || !App.pool || !keys.publicKey || (keys.isGuest && !guestCanTransfer())) return;
     if (assertGroupP2PAllowed(keys, { signalClass: 'PUBLIC_AVAILABILITY' })?.ok !== true) return;
     listBusy = true;
     try {
@@ -1137,7 +1136,7 @@
           kind: FILE_AVAILABILITY_KIND,
           pubkey: keys.publicKey,
           created_at: Math.floor(Date.now() / 1000),
-          tags: withGuestNetworkTag([['d', `${P2P_APP_TAG}:files:${i}`], ['t', LIST_TAG]].concat(page.files.map((h) => ['x', h]))),
+          tags: withGuestNetworkTag([['d', `${P2P_APP_TAG}:files:${i}`], ['t', LIST_TAG]].concat(keys.isGuest ? [['guest', 'true']] : [], page.files.map((h) => ['x', h]))),
           content: '',
         };
         const signed = keys.linkedDevice ? await signLinkedDeviceP2p(event) : await signGuestOrRegisteredP2p(event, keys);
@@ -1283,7 +1282,7 @@
             keys.isGuest ? ['guest', 'true'] : null
           ].filter(Boolean)
         ),
-        content: JSON.stringify({ online: true, files: state.availableFiles.size, isGuest: !!keys.isGuest, linkedDevice: !!keys.linkedDevice })
+        content: JSON.stringify({ online: true, files: state.availableFiles.size, isGuest: !!keys.isGuest, linkedDevice: keys.linkedDevice ? true : undefined })
       };
 
       // AC0: guest signs via GuestP2PKeyVault; linked device signs with D_sign; primary uses the account signer
@@ -1328,7 +1327,7 @@
     const now = Date.now();
     if (state.lastPeerCountTime && (now - state.lastPeerCountTime) < PEER_COUNT_CACHE_TTL) {
       // "Nobody is here" sends everything to the server, so it is asked again soon, without holding up the video.
-      if (!state.lastPeerCount && now - state.lastPeerCountTime > 5000 && !recounting) {
+      if (!state.lastPeerCount && now - state.lastPeerCountTime > 20000 && !recounting) {
         recounting = true;
         readPeerCount().catch(() => {}).then(() => { recounting = false; });
       }
@@ -1466,7 +1465,7 @@
   }
 
   // גילוי peers בחזית — 35 שנ׳ (בלי לגעת בשירותי רקע) | HYPER CORE TECH
-  const PEER_POLLING_INTERVAL = 30000; // כמו גיבוי — בדיקה כל 30 שניות | HYPER CORE TECH
+  const PEER_POLLING_INTERVAL = 120000;
   let peerPollingActive = false;
 
   function startPeerPolling() {
@@ -1796,6 +1795,7 @@
   const online = new Map();        // pubkey -> time of the last heartbeat, oldest first
   const holders = new Map();       // file hash -> Set of pubkeys
 
+  const guestPeers = new Set();    // connected without an account: files only, no chat connection
   const gone = new Map();          // pubkey -> when a request to him got no answer; only a newer heartbeat counts
 
   const isOnline = (pubkey) => {
@@ -1813,7 +1813,11 @@
     const self = [getEffectiveKeys().publicKey, App.publicKey];
     const tags = (event && event.tags) || [];
     const kind = (tags.find((t) => t[0] === 't') || [])[1];
-    if (!event || self.includes(event.pubkey) || tags.some((t) => t[0] === 'guest') || !validateIncomingPublicP2p30078(event)) return;
+    const isGuest = tags.some((t) => t[0] === 'guest');
+    if (!event || self.includes(event.pubkey) || !validateIncomingPublicP2p30078(event)) return;
+    // Guests of a site that was not updated announce single files that they cannot send.
+    if (isGuest && kind === 'p2p-file') return;
+    if (isGuest) guestPeers.add(event.pubkey);
     if (kind === 'p2p-heartbeat') {
       const at = Math.max(event.created_at, online.get(event.pubkey) || 0);
       online.delete(event.pubkey);
@@ -1830,9 +1834,8 @@
   }
 
   /** Reads the answers of the relays. When half of them finished, a slow one is not waited for. */
-  function askRelays(filters) {
+  function askRelays(filters, relays = getP2PRelays(), waitMs = 2500, onevent = notePeerEvent) {
     return new Promise((resolve) => {
-      const relays = getP2PRelays();
       const subs = [];
       let timer = null;
       let finished = 0;
@@ -1841,7 +1844,7 @@
         subs.forEach((sub) => { try { sub.close(); } catch (_) {} });
         resolve();
       };
-      timer = setTimeout(finish, 2500);
+      timer = setTimeout(finish, waitMs);
       const oneose = () => {
         finished += 1;
         if (finished === relays.length) finish();
@@ -1851,12 +1854,81 @@
         }
       };
       try {
-        relays.forEach((relay) => subs.push(App.pool.subscribeMany([relay], filters, { onevent: notePeerEvent, oneose })));
+        relays.forEach((relay) => subs.push(App.pool.subscribeMany([relay], filters, { onevent, oneose })));
       } catch (err) {
         log('warn', 'חיפוש מחזיקים נכשל', { error: err.message });
         finish();
       }
     });
+  }
+
+  // One question to the relays for all the files that are needed soon, instead of one for every file.
+  const ASK_AGAIN_MS = 90000;
+  const ASK_FILES = 30;
+  const asked = new Map();         // file hash -> { at, answer, cut }
+  let nextQuestion = null;
+  let askTurn = 0;
+
+  /** Not asked lately, or somebody who had the file did not answer since then, and others may have it by now. */
+  function needsAsking(hash) {
+    const last = asked.get(hash);
+    return !last || Date.now() - last.at > ASK_AGAIN_MS
+      || Array.from(holders.get(hash) || []).some((p) => (gone.get(p) || 0) * 1000 > last.at);
+  }
+
+  function askTogether(hash) {
+    if (!nextQuestion) {
+      const question = nextQuestion = { files: new Set() };
+      question.answer = sleep(30).then(() => {
+        nextQuestion = null;
+        const fresh = (h) => isFileHash(h) && !state.availableFiles.has(h) && needsAsking(h);
+        let soon = [];
+        try { soon = (App.upcomingFeedFiles?.() || []).filter(fresh); } catch (_) {}
+        const files = Array.from(new Set([...question.files, ...soon])).slice(0, Math.max(ASK_FILES, question.files.size));
+        const mark = { at: Date.now(), answer: question.answer, cut: false };
+        files.forEach((h) => { asked.delete(h); asked.set(h, mark); });
+        trim(asked, 2000);
+        return askWhoHolds(files, mark);
+      });
+    }
+    nextQuestion.files.add(hash);
+    return nextQuestion.answer;
+  }
+
+  /** First one relay, in turn; the others only when a file has no connected holder there. */
+  async function askWhoHolds(files, mark) {
+    const all = getP2PRelays();
+    const ready = App.connectedRelays?.(all) || [];
+    const first = ready.length > 1 ? ready[askTurn++ % ready.length] : null;
+    const now = Math.floor(Date.now() / 1000);
+    const missing = () => files.filter((h) => !onlineHolders(h).length);
+    const ask = async (relays, waitMs) => {
+      const limit = files.length > 1 ? Math.max(HOLDERS_LIMIT, Math.min(60, files.length * 3)) : HOLDERS_LIMIT;
+      const wanted = { kinds: [FILE_AVAILABILITY_KIND], '#x': files, limit };
+      const filters = [
+        { ...wanted, '#t': [LIST_TAG], since: now - LIST_VALID_SEC },
+        { ...wanted, '#t': ['p2p-file'], since: now - 300 }, // sites that were not updated yet
+      ];
+      const connected = onlineNow().slice(-60);
+      if (connected.length) filters.push({ ...filters[0], authors: connected });
+      let lists = 0;
+      await askRelays(filters, relays, waitMs, (event) => { lists += 1; notePeerEvent(event); });
+      if (mark && lists >= limit) mark.cut = true;
+      const unsure = new Set();
+      missing().forEach((h) => Array.from(holders.get(h) || []).slice(-HOLDERS_LIMIT).forEach((p) => unsure.add(p)));
+      if (unsure.size) {
+        await askRelays([{ kinds: [FILE_AVAILABILITY_KIND], '#t': ['p2p-heartbeat'], authors: Array.from(unsure).slice(-100), since: now - ONLINE_SEC }], relays, waitMs);
+      }
+    };
+    if (first) await ask([first], 600);
+    if (!first || missing().length) await ask(all.filter((r) => r !== first), 2500);
+  }
+
+  /** Asks about many files at once; downloadFromUsers() then knows the answer. */
+  function lookUpHolders(hashes) {
+    const files = (hashes || []).map((h) => String(h || '').toLowerCase()).filter((h) => isFileHash(h) && needsAsking(h));
+    if (files.length && isP2PAllowed()) return Promise.all(files.slice(0, ASK_FILES).map(askTogether)).catch(() => {});
+    return Promise.resolve();
   }
 
   async function lookForPeersWithFile(hash) {
@@ -1880,19 +1952,11 @@
     const known = onlineHolders(hash);
     if (known.length >= 2) return known; // lists that were already read answer without asking the relays
 
-    const now = Math.floor(Date.now() / 1000);
-    const wanted = { kinds: [FILE_AVAILABILITY_KIND], '#x': [hash], limit: HOLDERS_LIMIT };
-    const filters = [
-      { ...wanted, '#t': [LIST_TAG], since: now - LIST_VALID_SEC },
-      { ...wanted, '#t': ['p2p-file'], since: now - 300 }, // sites that were not updated yet
-    ];
-    const connected = onlineNow().slice(-60);
-    if (connected.length) filters.push({ ...filters[0], authors: connected });
-    await askRelays(filters);
-    const unsure = Array.from(holders.get(hash) || []).filter((p) => !isOnline(p)).slice(-HOLDERS_LIMIT);
-    if (unsure.length) {
-      await askRelays([{ kinds: [FILE_AVAILABILITY_KIND], '#t': ['p2p-heartbeat'], authors: unsure, since: now - ONLINE_SEC }]);
-    }
+    const last = asked.get(hash);
+    if (needsAsking(hash)) await askTogether(hash);
+    else await last.answer;
+    // The newest lists filled the shared answer, so older holders of this file may be missing from it.
+    if (asked.get(hash)?.cut && !onlineHolders(hash).length) await askWhoHolds([hash]);
     const found = onlineHolders(hash);
     log('info', 'חיפוש מחזיקים בקובץ', { hash: hash.slice(0, 12), holders: holders.has(hash) ? holders.get(hash).size : 0, online: found.length });
     return found;
@@ -2233,9 +2297,9 @@
   }
 
   // חלק timeout חכם (p2p-video-sharing.js) – לא בורחים אם זורמים בתים; stall → abort | HYPER CORE TECH
-  async function awaitPeerDownload(peer, hash, baseTimeoutMs) {
+  async function awaitPeerDownload(peer, hash, baseTimeoutMs, part) {
     const peerKey = String(peer || '').toLowerCase();
-    const downloadPromise = downloadFromPeer(peer, hash);
+    const downloadPromise = downloadFromPeer(peer, hash, part);
     const start = Date.now();
     const base = Math.max(3000, baseTimeoutMs || INITIAL_LOAD_TIMEOUT);
     let lastBytes = 0;
@@ -2409,11 +2473,17 @@
     return true;
   }
 
+  const opening = new Set();  // users a connection is being opened to
   const received = new Map(); // file hash -> bytes that arrived in the current attempt
   const noteBytes = (hash, data) => received.set(hash, (received.get(hash) || 0) + (data.byteLength || data.size || 0));
 
-  async function downloadFromPeer(peerPubkey, hash) {
+  /** What is asked for: the file, or the bytes `part.from`–`part.to` of it. The answer about them is kept in `part.meta`. */
+  const requestFor = (hash, part) => JSON.stringify(part ? { type: 'request', hash, from: part.from, to: part.to } : { type: 'request', hash });
+
+  /** `part`: the piece is returned as it came; the file is checked when all the pieces are together. */
+  async function downloadFromPeer(peerPubkey, hash, part) {
     const key = String(hash || '').trim().toLowerCase();
+    if (part) return fetchFromPeer(peerPubkey, key, part);
     received.delete(key);
     trim(received, 200);
     const result = await fetchFromPeer(peerPubkey, key);
@@ -2425,12 +2495,12 @@
   }
 
   // חלק P2P (p2p-video-sharing.js) – הורדת קובץ מ-peer
-  async function fetchFromPeer(peerPubkey, hash) {
+  async function fetchFromPeer(peerPubkey, hash, part) {
     const peerKey = String(peerPubkey || '').toLowerCase();
     if (App.ChatConsent && App.ChatConsent.isBlocked(peerKey)) throw new Error('file not available');
     hash = String(hash || '').trim().toLowerCase();
 
-    const chatDc = await ensureChatDcOpen(peerKey);
+    const chatDc = getEffectiveKeys().isGuest || guestPeers.has(peerKey) ? null : await ensureChatDcOpen(peerKey);
     if (chatDc && chatDc.readyState === 'open') {
       const chatConn = adoptChatDcAsPersistent(peerKey, chatDc);
       try {
@@ -2439,7 +2509,7 @@
           peer: peerKey.slice(0, 8),
           hash: (hash || '').slice(0, 12),
         });
-        const result = await downloadViaChatDc(peerKey, hash, chatDc);
+        const result = await downloadViaChatDc(peerKey, hash, chatDc, part);
         if (chatConn) chatConn.filesTransferred++;
         return result;
       } catch (err) {
@@ -2452,6 +2522,8 @@
       }
     }
 
+    // One connection to every user: a second file waits for its turn instead of opening another connection.
+    for (let ms = 0; ms < 5000 && (opening.has(peerKey) || getPersistentConnection(peerKey)?.busy); ms += 50) await sleep(50);
     const existingConn = getPersistentConnection(peerKey);
     if (existingConn && !existingConn.busy && !existingConn.fromChatDc) {
       existingConn.busy = true;
@@ -2461,7 +2533,7 @@
           peer: peerKey.slice(0, 8),
           hash: (hash || '').slice(0, 12),
         });
-        const result = await downloadViaPersistentConnection(existingConn, hash, peerKey);
+        const result = await downloadViaPersistentConnection(existingConn, hash, peerKey, part);
         existingConn.filesTransferred++;
         return result;
       } catch (err) {
@@ -2474,6 +2546,7 @@
       }
     }
     
+    opening.add(peerKey);
     for (let attempt = 1; attempt <= ANSWER_RETRY_LIMIT; attempt++) {
       try {
         log('download', `[feed-session] download via webrtc-file-request`, {
@@ -2481,7 +2554,7 @@
           peer: peerKey.slice(0, 8),
           attempt,
         });
-        return await attemptPeerDownload(peerPubkey, hash, attempt);
+        return await attemptPeerDownload(peerPubkey, hash, attempt, part).finally(() => opening.delete(peerKey));
       } catch (err) {
         const isAnswerTimeout = err && err.message === 'Answer timeout';
         if (isAnswerTimeout && attempt < ANSWER_RETRY_LIMIT) {
@@ -2498,16 +2571,16 @@
     }
   }
 
-  function downloadViaChatDc(peerPubkey, hash, channel, options = {}) {
+  function downloadViaChatDc(peerPubkey, hash, channel, part) {
     const peerKey = String(peerPubkey || '').toLowerCase();
-    const run = () => downloadViaChatDcNow(peerKey, hash, channel, options);
+    const run = () => downloadViaChatDcNow(peerKey, hash, channel, part);
     const prev = chatDcDownloadChains.get(peerKey) || Promise.resolve();
     const next = prev.catch(() => {}).then(run);
     chatDcDownloadChains.set(peerKey, next.catch(() => {}));
     return next;
   }
 
-  function downloadViaChatDcNow(peerKey, hash, channel) {
+  function downloadViaChatDcNow(peerKey, hash, channel, part) {
     return new Promise((resolve, reject) => {
       if (shouldDeferFeedMedia(peerKey)) {
         reject(new Error('chat-priority'));
@@ -2527,6 +2600,7 @@
         }
         const entry = {
           hash,
+          part,
           chunks: [],
           receivedSize: 0,
           totalSize: 0,
@@ -2540,7 +2614,7 @@
         armChatDcStallTimer(entry, peerKey);
         pendingChatDcDownloads.set(peerKey, entry);
         try {
-          channel.send(JSON.stringify({ type: 'request', hash }));
+          channel.send(requestFor(hash, part));
           log('request', `📤 [ChatDC] שלחתי בקשה לקובץ`, {
             path: FEED_PATH.CHAT_DC,
             hash: (hash || '').slice(0, 12),
@@ -2566,7 +2640,7 @@
         return true;
       }
       if (ch && ch.readyState === 'open') {
-        serveMediaBlobOnChannel(ch, msg.hash, peerKey, FEED_PATH.CHAT_DC);
+        serveMediaBlobOnChannel(ch, msg.hash, peerKey, FEED_PATH.CHAT_DC, msg);
         return true;
       }
       log('warn', `[feed-session] media request ignored`, { reason: 'no-open-chat-dc', peer: peerKey.slice(0, 8) });
@@ -2578,6 +2652,7 @@
 
     if (msg.type === 'metadata') {
       pending.totalSize = msg.size || 0;
+      if (pending.part) pending.part.meta = msg;
       pending.mimeType = msg.mimeType || '';
       pending.hardCapMs = hardCapForSize(pending.totalSize || 0);
       armChatDcStallTimer(pending, peerKey);
@@ -2659,6 +2734,7 @@
     }
     pending.chunks.push(buf);
     pending.receivedSize += (buf && buf.byteLength) || 0;
+    if (buf && buf.byteLength) noteBytes(pending.hash, buf);
     onBytes((buf && buf.byteLength) || 0);
     return true;
   }
@@ -2671,16 +2747,23 @@
     return next;
   }
 
-  async function serveMediaBlobOnChannel(channel, hash, peerPubkey, path) {
+  /** The bytes that were asked for, or null for the whole file. */
+  function pieceOf(msg, blob) {
+    const { from, to } = msg || {};
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from) return null;
+    return { from, to: Math.min(to, blob.size), blob: blob.slice(from, to) };
+  }
+
+  async function serveMediaBlobOnChannel(channel, hash, peerPubkey, path, msg) {
     const peerKey = String(peerPubkey || '').toLowerCase();
-    const run = () => serveMediaBlobOnChannelInner(channel, hash, peerPubkey, path || FEED_PATH.CHAT_DC);
+    const run = () => serveMediaBlobOnChannelInner(channel, hash, peerPubkey, path || FEED_PATH.CHAT_DC, msg);
     if (path === FEED_PATH.CHAT_DC) {
       return enqueueChatDcServe(peerKey, run);
     }
     return run();
   }
 
-  async function serveMediaBlobOnChannelInner(channel, hash, peerPubkey, path) {
+  async function serveMediaBlobOnChannelInner(channel, hash, peerPubkey, path, msg) {
     const peerKey = String(peerPubkey || '').toLowerCase();
     const fileData = await resolveAvailableFile(hash);
     if (!fileData || !fileData.blob || !channel || channel.readyState !== 'open') {
@@ -2714,9 +2797,11 @@
       if (App.MetadataTransfer && typeof App.MetadataTransfer.extendMetadataMessage === 'function') {
         metadataMsg = App.MetadataTransfer.extendMetadataMessage(metadataMsg, hash, fileData.eventId, { slim: true });
       }
+      const piece = pieceOf(msg, fileData.blob);
+      if (piece) Object.assign(metadataMsg, { from: piece.from, to: piece.to });
       channel.send(JSON.stringify(metadataMsg));
 
-      const blob = fileData.blob;
+      const blob = piece ? piece.blob : fileData.blob;
       let offset = 0;
       let chunkNum = 0;
       while (offset < blob.size) {
@@ -2763,7 +2848,7 @@
   }
   
   // חלק Persistent Connections (p2p-video-sharing.js) – הורדה דרך חיבור קיים | HYPER CORE TECH
-  function downloadViaPersistentConnection(conn, hash, peerPubkey) {
+  function downloadViaPersistentConnection(conn, hash, peerPubkey, part) {
     return new Promise((resolve, reject) => {
       const chunks = [];
       let receivedSize = 0;
@@ -2790,6 +2875,7 @@
             }
             if (msg.type === 'metadata') {
               totalSize = msg.size;
+              if (part) part.meta = msg;
               log('info', `📊 [Persistent] קיבלתי metadata`, { size: totalSize });
             } else if (msg.type === 'complete') {
               clearTimeout(timeout);
@@ -2827,7 +2913,7 @@
       // שליחת בקשה לקובץ
       try {
         if (!conn.channel || conn.channel.readyState !== 'open') throw new Error('Persistent channel not open');
-        conn.channel.send(JSON.stringify({ type: 'request', hash }));
+        conn.channel.send(requestFor(hash, part));
       } catch (err) {
         clearTimeout(timeout);
         try { conn.channel.onmessage = originalOnMessage; } catch (_) {}
@@ -2838,7 +2924,7 @@
     });
   }
 
-  function attemptPeerDownload(peerPubkey, hash, attemptNumber) {
+  function attemptPeerDownload(peerPubkey, hash, attemptNumber, part) {
     const connectionId = `${peerPubkey}-${hash}-${Date.now()}-a${attemptNumber}`;
     // The check of who answers starts now and not when the answer arrives.
     window.SosAccountSession?.classifyP2pSignalAuthor?.(peerPubkey).catch(() => {});
@@ -2896,7 +2982,7 @@
 
         channel.onopen = () => {
           log('success', `✅ data channel נפתח`, { connectionId });
-          channel.send(JSON.stringify({ type: 'request', hash }));
+          channel.send(requestFor(hash, part));
           log('request', `📤 שלחתי בקשה לקובץ`, { hash: hash.slice(0, 16) + '...' });
         };
 
@@ -2916,6 +3002,7 @@
 
               if (msg.type === 'metadata') {
                 totalSize = msg.size;
+                if (part) part.meta = msg;
                 
                 log('info', `📊 קיבלתי metadata`, {
                   size: totalSize,
@@ -3042,9 +3129,65 @@
   }
 
   // חלק P2P (p2p-video-sharing.js) – שליחת signal דרך Nostr
+  /** A guest may ask for and send public media files; every message is encrypted to the other side by the guest key vault. */
+  function guestCanTransfer() {
+    const v = guestVault();
+    return !!(v && typeof v.isPublicMediaFileTransferReady === 'function' && v.isPublicMediaFileTransferReady());
+  }
+
+  async function sendGuestMediaSignal(peerPubkey, type, data, keys) {
+    const recipient = requireP2pHexPubkey(peerPubkey, 'P2P_PRIVATE_SIGNAL_ENCRYPT_FAILED');
+    const gate = assertGroupP2PAllowed(keys, {
+      signalClass: 'GUEST_PUBLIC_MEDIA_FILE_TRANSFER',
+      signalType: type,
+      recipient,
+      networkTag: resolveP2pNetworkTag(),
+    });
+    if (!App.pool || !guestCanTransfer() || !gate || gate.ok !== true) {
+      p2pPrivateSignalFail('P2P_PRIVATE_SIGNAL_ENCRYPT_FAILED', (gate && gate.ok !== true && gate.code) || 'GUEST_MEDIA_TRANSFER_DENIED');
+    }
+    await throttleSignals();
+    const signed = await guestVault().signPublicMediaFileSignal({ recipient, type, data });
+    await Promise.any([].concat(App.pool.publish(getP2PRelays(), signed)));
+  }
+
+  const isGuestSignal = (event) => (event.tags || []).some((t) => t[0] === 'guest');
+
+  /** A message from a guest is accepted only when it is about a public media file, fresh and addressed to this user. */
+  function acceptGuestMediaSignal(event, message) {
+    const S = guestSchema();
+    if (!S || typeof S.validateGuestMediaFileSignalEvent !== 'function') return false;
+    const shape = S.validateGuestMediaFileSignalEvent(event, {
+      direction: 'receive',
+      networkTag: sharingGroupOf(event),
+      recipient: String(getEffectiveKeys().publicKey || '').toLowerCase(),
+      requireGuestTag: true,
+    });
+    const ok = shape.ok && S.validateGuestMediaFileSignalMessage(message).ok && S.GUEST_MEDIA_SIGNAL_T_TAG[message.type] === shape.tTag;
+    if (ok) guestPeers.add(String(event.pubkey).toLowerCase());
+    return ok;
+  }
+
+  /** The content of a private message, or null when it may not be used. */
+  async function openSignal(event) {
+    if (getEffectiveKeys().isGuest) {
+      const message = await guestVault().decryptPublicMediaFileSignal(event, sharingGroupOf(event));
+      return { message, encrypted: true, legacy: false };
+    }
+    const extracted = await extractSignalContent(event.content, event.pubkey);
+    if (!extracted || typeof extracted.plaintext !== 'string') return null;
+    const message = JSON.parse(extracted.plaintext);
+    if (isGuestSignal(event) && !acceptGuestMediaSignal(event, message)) return null;
+    return { message, encrypted: extracted.encrypted === true, legacy: extracted.legacy === true };
+  }
+
   async function sendSignal(peerPubkey, type, data) {
     try {
       const keys = getEffectiveKeys();
+      if (keys.isGuest) {
+        await sendGuestMediaSignal(peerPubkey, type, data, keys);
+        return;
+      }
       // Mesh relay: intermediary peers must only ever see a recipient-bound P2pSecureV2 envelope.
       const tryRelay = async () => {
         if (!App.PeerExchange || typeof App.PeerExchange.sendRelaySignal !== 'function') return false;
@@ -3109,8 +3252,8 @@
           ['p', peerPubkey],
           ['t', `p2p-${signalType}`], // סוג הסיגנל
           ['enc', 'nip44'],
-          keys.isGuest ? ['guest', 'true'] : null
-        ].filter(Boolean),
+          ['network', resolveP2pNetworkTag()],
+        ],
         content: wireContent,
       };
 
@@ -3326,7 +3469,8 @@
           try {
             const signalSender = String(event.pubkey || '').toLowerCase();
             const signalSelf = String((getEffectiveKeys() && getEffectiveKeys().publicKey) || '').toLowerCase();
-            if (signalSender && signalSender !== signalSelf) {
+            // Messages of guests carry no account; openSignal() accepts only requests about public media files.
+            if (signalSender && signalSender !== signalSelf && !getEffectiveKeys().isGuest && !isGuestSignal(event)) {
               const Session = window.SosAccountSession;
               if (!Session || typeof Session.classifyP2pSignalAuthor !== 'function') return;
               const binding = await Session.classifyP2pSignalAuthor(signalSender);
@@ -3335,9 +3479,9 @@
                 return;
               }
             }
-            const extracted = await extractSignalContent(event.content, event.pubkey);
-            if (!extracted || typeof extracted.plaintext !== 'string') return;
-            const message = JSON.parse(extracted.plaintext);
+            const extracted = await openSignal(event);
+            if (!extracted) return;
+            const { message } = extracted;
             if (!validatePrivateP2pSignalMessage(message)) {
               try {
                 console.warn(
@@ -3514,17 +3658,19 @@
         log('peer', `📡 קיבלתי data channel`, { connectionId });
 
         // One file at a time; a request that comes meanwhile waits for its turn.
+        let asked = false;
         let sendingNow = '';
         let sendQueue = Promise.resolve();
-        const sendFileToChannel = (requestedHash) => {
-          if (!requestedHash || requestedHash === sendingNow) return sendQueue;
+        const sendFileToChannel = (request) => {
+          const id = request.hash + ':' + (Number.isInteger(request.from) ? request.from : '');
+          if (!request.hash || id === sendingNow) return sendQueue;
           sendQueue = sendQueue.then(() => {
-            sendingNow = requestedHash;
-            return sendOneFile(requestedHash);
+            sendingNow = id;
+            return sendOneFile(request.hash, request);
           }).catch(() => {}).then(() => { sendingNow = ''; });
           return sendQueue;
         };
-        const sendOneFile = async (hash) => {
+        const sendOneFile = async (hash, request) => {
           const fileData = await resolveAvailableFile(hash);
           if (!fileData || !fileData.blob) {
             if (channel && channel.readyState === 'open') {
@@ -3548,6 +3694,8 @@
               metadataMsg = App.MetadataTransfer.extendMetadataMessage(metadataMsg, hash, fileData.eventId);
             }
             
+            const piece = pieceOf(request, fileData.blob);
+            if (piece) Object.assign(metadataMsg, { from: piece.from, to: piece.to });
             channel.send(JSON.stringify(metadataMsg));
 
             log('upload', `📊 שלחתי metadata`, {
@@ -3557,7 +3705,7 @@
             });
 
             // שליחת הקובץ ב-chunks
-            const blob = fileData.blob;
+            const blob = piece ? piece.blob : fileData.blob;
             let offset = 0;
             let chunkNum = 0;
             const totalChunks = Math.ceil(blob.size / CHUNK_SIZE);
@@ -3664,7 +3812,9 @@
 
         channel.onopen = async () => {
           log('success', `✅ data channel נפתח - מתחיל שליחה!`);
-          await sendFileToChannel(hash);
+          // The request that follows says which part is wanted.
+          await sleep(1500);
+          if (!asked) await sendFileToChannel({ hash });
         };
 
         channel.onerror = (err) => {
@@ -3688,7 +3838,8 @@
 
               if (msg.type === 'request' && msg.hash) {
                 log('request', `📥 peer ביקש את הקובץ`, { hash: msg.hash.slice(0, 16) + '...' });
-                await sendFileToChannel(msg.hash);
+                asked = true;
+                await sendFileToChannel(msg);
                 return;
               }
 
@@ -3795,11 +3946,121 @@
 
   // חלק P2P (p2p-video-sharing.js) – הורדת וידאו עם fallback ואסטרטגיית Network Tiers | HYPER CORE TECH
   /** Only from other users: the file, or null when nobody connected has it. The caller goes to the server. */
+  const PIECE_BYTES = 1024 * 1024;
+  const wholeOnly = new Set();   // files whose pieces did not make the right file; taken from one user at a time
+
+  /**
+   * One file from several users at the same time, a megabyte from each; whoever is faster sends more.
+   * The others join when the first one answers that he can send pieces. Returns { file, by: Map(user → bytes) } or null.
+   */
+  async function takePieces(peers, key, mimeType) {
+    const queue = [0];
+    const done = new Map();
+    const running = new Map();   // piece -> how many users are sending it
+    const by = new Map();
+    const first = { from: 0, to: PIECE_BYTES };
+    let size = 0;
+    let type = '';
+    let whole = null;
+    let stopped = false;
+    const count = () => Math.ceil(size / PIECE_BYTES);
+    const complete = () => !!whole || (size > 0 && done.size === count());
+    received.delete(key);
+
+    const worker = async (peer) => {
+      reservePeerInflight(peer);
+      try {
+        while (!stopped && !complete()) {
+          let i = queue.shift();
+          // Nothing is left to start: a piece that a slower user is still sending is taken too.
+          if (i === undefined) i = Array.from(running.keys()).find((n) => running.get(n) < 2 && !done.has(n));
+          if (i === undefined) {
+            if (!running.size) return;
+            await sleep(60);
+            continue;
+          }
+          const part = i === 0 ? first : { from: i * PIECE_BYTES, to: (i + 1) * PIECE_BYTES };
+          running.set(i, (running.get(i) || 0) + 1);
+          try {
+            const { blob, mimeType: sentType } = await awaitPeerDownload(peer, key, INITIAL_LOAD_TIMEOUT, part);
+            const meta = part.meta || {};
+            type = type || sentType || '';
+            if (!Number.isInteger(meta.from)) {
+              whole = { blob, peer }; // a site that was not updated sends the whole file
+            } else {
+              if (!size) {
+                if (!(meta.size > 0) || meta.size > 1024 * 1024 * 1024) throw new Error('bad size');
+                size = meta.size;
+                for (let n = 1; n < count(); n += 1) queue.push(n);
+              }
+              if (meta.size !== size || meta.from !== part.from || blob.size !== Math.min(PIECE_BYTES, size - part.from)) throw new Error('bad piece');
+              if (!done.has(i)) {
+                done.set(i, blob);
+                by.set(peer, (by.get(peer) || 0) + blob.size);
+              }
+            }
+          } catch (err) {
+            if (!done.has(i) && !queue.includes(i)) queue.unshift(i);
+            if (/timeout/i.test(err.message) && !received.get(key)) gone.set(peer, Date.now() / 1000);
+            log('info', 'הורדה ממשתמש לא הצליחה', { peer: peer.slice(0, 8), error: err.message });
+            return;
+          } finally {
+            const left = running.get(i) - 1;
+            if (left > 0) running.set(i, left);
+            else running.delete(i);
+          }
+        }
+      } finally {
+        releasePeerInflight(peer);
+      }
+    };
+
+    const workers = [];
+    for (const peer of peers) {
+      if (complete()) break;
+      let working = true;
+      workers.push(worker(peer).finally(() => { working = false; }));
+      // The next user joins when the first sends pieces of a larger file, or when nothing arrives within a second.
+      for (let ms = 0; working && !complete(); ms += 50) {
+        await sleep(50);
+        const meta = first.meta;
+        if (size > PIECE_BYTES || (meta && Number.isInteger(meta.from) && meta.size > PIECE_BYTES)) break;
+        if (ms >= 1000 && !received.get(key)) break;
+      }
+    }
+    const all = Promise.all(workers);
+    let ended = false;
+    all.then(() => { ended = true; });
+    while (!ended && !complete()) await sleep(30);
+    stopped = true;
+    if (!complete()) return null;
+    if (whole) by.clear();
+    if (whole) by.set(whole.peer, whole.blob.size);
+    const file = new Blob(whole ? [whole.blob] : Array.from({ length: count() }, (_, n) => done.get(n)), { type: type || mimeType });
+    if (await matchesHash(file, key)) return { file, by };
+    if (by.size === 1) wrongFiles.add(String(Array.from(by.keys())[0]).toLowerCase() + ':' + key);
+    else wholeOnly.add(key);
+    log('warn', 'קובץ שהתקבל לא תואם למקור ונזרק', { hash: key.slice(0, 12), from: by.size });
+    return null;
+  }
+
   function downloadFromUsers(hash, mimeType, url = '') {
     const key = String(hash || '').trim().toLowerCase();
-    if (!isFileHash(key) || getEffectiveKeys().isGuest || shouldDeferFeedMedia()) return Promise.resolve(null);
+    if (!isFileHash(key) || (getEffectiveKeys().isGuest && !guestCanTransfer()) || shouldDeferFeedMedia()) return Promise.resolve(null);
     return runExclusiveDownload('users:' + key, async () => {
+      const keep = async (file, by) => {
+        if (typeof App.cacheMedia === 'function') await App.cacheMedia(url, key, file, file.type || mimeType, { pinned: true });
+        await registerFileAvailability(key, file, file.type || mimeType);
+        recordP2PDownload('p2p', key);
+        by.forEach((bytes, peer) => recordPeerDownloadUsage(peer, bytes));
+        return file;
+      };
       const peers = rankPeersForFairDownload(await findPeersWithFile(key).catch(() => [])).slice(0, 3);
+      if (peers.length > 1 && !wholeOnly.has(key)) {
+        const together = await takePieces(peers, key, mimeType);
+        if (together) return keep(together.file, together.by);
+        if (!wholeOnly.has(key)) return null;
+      }
       const take = async (peer) => {
         reservePeerInflight(peer);
         try {
@@ -3827,12 +4088,7 @@
       }
       won = won || await Promise.any(tries).catch(() => null);
       if (won) {
-        const { file, peer } = won;
-        if (typeof App.cacheMedia === 'function') await App.cacheMedia(url, key, file, file.type || mimeType, { pinned: true });
-        await registerFileAvailability(key, file, file.type || mimeType);
-        recordP2PDownload('p2p', key);
-        recordPeerDownloadUsage(peer, file.size);
-        return file;
+        return keep(won.file, new Map([[won.peer, won.file.size]]));
       }
       return null;
     });
@@ -3875,8 +4131,7 @@
       const isGuest = keys.isGuest;
       
       // first-paint בלבד מ-Blossom; השאר P2P קודם | HYPER CORE TECH
-      // A guest has no key to ask another user for a file with.
-      const forceBlossom = isGuest || shouldUseBlossom(postIndex, tier);
+      const forceBlossom = (isGuest && !guestCanTransfer()) || shouldUseBlossom(postIndex, tier);
 
       log('download', `🎬 מתחיל הורדת וידאו`, {
         url: url.slice(0, 50) + '...',
@@ -4470,6 +4725,7 @@
     },
     // חלק סטטיסטיקות – API לקבלת סטטיסטיקות P2P | HYPER CORE TECH
     getP2PStats,                         // קבלת כל הסטטיסטיקות לממשק
+    lookUpHolders,
     recordP2PDownload,                   // רישום cache/blossom/p2p מנתיבים חיצוניים
     shouldPipelineNextFeedDownload,      // רמז לפיד: לפתוח קובץ נוסף כשאיטי | HYPER CORE TECH
     isActiveDownloadSlow,                // האם ההורדה הפעילה מתחת ל־50KB/s | HYPER CORE TECH

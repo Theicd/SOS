@@ -993,7 +993,7 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
   const isDeprioritized = (u) => DEPRIORITIZED_MEDIA_HOSTS.includes(mediaUrlHost(u));
   const isPreferredBlossom = (u) => hasHash(u) && PREFERRED_HASH_BLOSSOM_HOSTS.includes(mediaUrlHost(u));
   const isGenericHashHost = (u) => hasHash(u) && PUBLIC_MEDIA_HASH_HOSTS.includes(mediaUrlHost(u));
-  // sovbit לעולם לא ראשון כשיש חלופת hash — מוצהרים, Blossom מועדף, מראות, מקור, ואז sovbit | HYPER CORE TECH
+  // The address it was uploaded to, declared mirrors, then servers that may have a copy; sovbit is always last.
   const taken = new Set();
   const pick = (pred) => all.filter((u) => {
     if (taken.has(u) || isDeprioritized(u) || !pred(u)) return false;
@@ -1001,10 +1001,10 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
     return true;
   });
   const groups = [
-    pick((u) => u !== original && hasHash(u) && !isGenericHashHost(u)),
-    pick(isPreferredBlossom),
-    pick((u) => u !== original && !isGenericHashHost(u)),
     pick((u) => u === original),
+    pick((u) => hasHash(u) && !isGenericHashHost(u)),
+    pick(isPreferredBlossom),
+    pick((u) => !isGenericHashHost(u)),
   ];
   groups.push(all.filter((u) => !taken.has(u)));
   const ordered = [].concat(...groups);
@@ -1012,13 +1012,19 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
   return ordered.filter((u) => !isMediaHostPenalized(u)).concat(ordered.filter((u) => isMediaHostPenalized(u)));
 }
 
+/** Addresses that answered "no such file" in this visit. */
+const missingMediaUrls = new Set();
+
 function probePublicMediaStatus(url) {
   if (typeof fetch !== 'function' || typeof AbortController === 'undefined') return Promise.resolve('transient');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 2000);
   return fetch(url, { method: 'HEAD', mode: 'cors', cache: 'no-store', signal: ctrl.signal })
     .then((res) => {
-      if (res.status === 404 || res.status === 410) return 'missing';
+      if (res.status === 404 || res.status === 410) {
+        missingMediaUrls.add(url);
+        return 'missing';
+      }
       if (res.ok) return 'invalid';
       return 'transient';
     })
@@ -1064,6 +1070,10 @@ async function resolvePublicFeedMedia(videoEl, url, hash, mirrors) {
   try {
     for (let idx = 0; idx < candidates.length; idx += 1) {
       const candidate = candidates[idx];
+      if (missingMediaUrls.has(candidate)) {
+        outcomes.push(Promise.resolve('missing'));
+        continue;
+      }
       let ref = '';
       try {
         const u = new URL(candidate);
@@ -1100,6 +1110,101 @@ async function resolvePublicFeedMedia(videoEl, url, hash, mirrors) {
   } catch (_) {}
   try { videoEl.dispatchEvent(new Event('error')); } catch (_) {}
   return false;
+}
+
+const SERVER_FILE_MAX_BYTES = 25 * 1024 * 1024;
+const streamOnlyHosts = new Set();   // servers that do not let the page keep the file
+let slowUntil = 0;                   // on a slow connection videos are streamed, so that they are ready to watch sooner
+const SLOW_MS = 60000;
+const streamedForSpeed = new Set();  // files that were too slow to wait for; not downloaded a second time
+
+/**
+ * The whole file from the server, once: the same copy is played, kept and shared with other users.
+ * When it is not about to finish — on the first screen (`quick`) or on a slow connection — null, and the video is streamed.
+ */
+async function downloadServerFileOnce(url, hash, mirrors, quick) {
+  if (!hash || !window.crypto?.subtle || typeof App.cacheMedia !== 'function' || isSaveDataRequested()) return null;
+  if (Date.now() < slowUntil) {
+    streamedForSpeed.add(hash);
+    return null;
+  }
+  for (const candidate of buildPublicMediaCandidates(url, hash, mirrors)) {
+    if (missingMediaUrls.has(candidate)) continue;
+    const host = mediaUrlHost(candidate);
+    if (/primal\.net$/i.test(host) || streamOnlyHosts.has(host)) return null;
+    const ctrl = new AbortController();
+    let timer = setTimeout(() => ctrl.abort(), quick ? 1200 : 12000);
+    try {
+      const res = await fetch(candidate, { mode: 'cors', signal: ctrl.signal });
+      if (res.status === 404 || res.status === 410) {
+        missingMediaUrls.add(candidate);
+        continue;
+      }
+      if (!res.ok || !res.body) {
+        penalizeMediaHost(candidate);
+        continue;
+      }
+      const size = Number(res.headers.get('content-length') || 0);
+      if (size > SERVER_FILE_MAX_BYTES) {
+        ctrl.abort();
+        return null;
+      }
+      const reader = res.body.getReader();
+      const parts = [];
+      const startedAt = Date.now();
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        clearTimeout(timer);
+        timer = setTimeout(() => ctrl.abort(), 12000);
+        const spent = Date.now() - startedAt;
+        if (got > SERVER_FILE_MAX_BYTES || (spent > (quick ? 400 : 800) && (!size || (spent * (size - got)) / got > (quick ? 900 : 6000)))) {
+          ctrl.abort();
+          if (got <= SERVER_FILE_MAX_BYTES) {
+            slowUntil = Date.now() + SLOW_MS;
+            streamedForSpeed.add(hash);
+          }
+          return null;
+        }
+      }
+      const type = res.headers.get('content-type') || '';
+      const blob = new Blob(parts, { type: /^video\//i.test(type) ? type : /\.webm(\?|$)/i.test(candidate) ? 'video/webm' : 'video/mp4' });
+      const digest = await window.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      if (Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('') !== hash) continue;
+      await App.cacheMedia(candidate, hash, blob, blob.type, { pinned: true });
+      Promise.resolve(App.registerFileAvailability?.(hash, blob, blob.type)).catch(() => {});
+      App.recordP2PDownload?.('blossom', hash);
+      return blob;
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        if (quick) {
+          slowUntil = Date.now() + SLOW_MS;
+          streamedForSpeed.add(hash);
+        } else penalizeMediaHost(candidate);
+      } else {
+        streamOnlyHosts.add(host);
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+/** Plays a downloaded file; false when this browser refuses it, and then it is streamed. */
+async function playDownloadedFile(videoEl, hash, blob) {
+  videoEl.dataset.sosResolving = '1';
+  try {
+    const ok = (await tryPublicMediaCandidate(videoEl, URL.createObjectURL(blob), 8000)) === 'ok';
+    if (ok) videoEl.dataset.attachedHash = hash;
+    return ok;
+  } finally {
+    delete videoEl.dataset.sosResolving;
+  }
 }
 
 // שמירה קבועה רק לסרטון שנצפה (ממורכז ומתנגן), עם אימות SHA-256 לפני כתיבה למטמון | HYPER CORE TECH
@@ -1178,6 +1283,7 @@ async function pumpBackgroundMediaPersist() {
       if (isVideoHashCached({ hash })) continue;
       backgroundPersistActiveHash = hash;
       if (await App.downloadFromUsers?.(hash, 'video/mp4', url).catch(() => null)) continue;
+      if (streamedForSpeed.has(hash)) continue;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 60000);
       try {
@@ -1243,7 +1349,10 @@ async function processVideoDownloadQueue() {
         feedFilesStarted += 1;
         const key = videoMediaHash({ hash, mirrors: [url] });
         const file = bootGate.released || feedFilesStarted > 2 ? await takeFileFromUsers(key, 'video/mp4', url) : null;
-        if (!file || !(await tryAttachVideoFromLocalCache(videoEl, key, file))) await resolvePublicFeedMedia(videoEl, url, hash, mirrors);
+        if (!file || !(await tryAttachVideoFromLocalCache(videoEl, key, file))) {
+          const own = await downloadServerFileOnce(url, key, mirrors, !bootGate.released);
+          if (!own || !(await playDownloadedFile(videoEl, key, own))) await resolvePublicFeedMedia(videoEl, url, hash, mirrors);
+        }
       } catch (err) {
         console.warn('[videos] public media resolve failed', err);
       }
@@ -2388,6 +2497,21 @@ async function fetchNetworkNotes(authors = [], limit = 100, sinceOverride = unde
 }
 
 const App = window.NostrApp || (window.NostrApp = {});
+
+App.feedFileHash = videoMediaHash;
+
+/** The files of the next posts that are not on this device yet: other users are asked about all of them together. */
+App.upcomingFeedFiles = () => {
+  const list = getDisplayVideos();
+  const cards = selectors.stream ? Array.from(selectors.stream.querySelectorAll('.videos-feed__card[data-event-id]')) : [];
+  const viewport = document.querySelector('.videos-feed__viewport');
+  const current = viewport && cards.length ? cards[getCenteredFeedCardIndex(viewport, cards)]?.getAttribute('data-event-id') : '';
+  const from = Math.max(0, list.findIndex((v) => v?.id === current));
+  const here = App.mediaCacheHashSet;
+  return list.slice(from, from + 60)
+    .flatMap((v) => (v?.videoUrl ? [videoMediaHash(v)] : (v?.imageUrls?.length ? v.imageUrls : [v?.imageUrl]).map((u) => videoMediaHash({ mirrors: [u] }))))
+    .filter((h) => h && !here?.has?.(h));
+};
 
 // חלק שיחות (videos.js) – חשיפת פונקציה לעצירת וידיאו בפיד | HYPER CORE TECH
 App.pauseAllFeedVideos = pauseAllFeedVideos;
@@ -5848,6 +5972,39 @@ function resetIncrementalRender() {
 const FEED_CARD_MEDIA_WAIT_MS = 20000;
 const feedCardOutcome = new Map();
 
+// Only the next posts are loaded; the others when the viewer gets close to them.
+const FEED_LOAD_AHEAD = 5;
+
+function isFeedPostSoon(video) {
+  if (state.feedMode === 'games' || state.feedMode === 'live-tv') return true;
+  const order = getDisplayVideos();
+  const pos = order.findIndex((v) => v?.id === video?.id);
+  if (pos < 0) return true;
+  const shown = new Set();
+  selectors.stream?.querySelectorAll('.videos-feed__card[data-event-id]').forEach((c) => shown.add(c.getAttribute('data-event-id')));
+  const viewport = document.querySelector('.videos-feed__viewport');
+  const currentId = shown.size && viewport ? getCenteredFeedCard(viewport)?.getAttribute('data-event-id') : '';
+  const current = Math.max(0, order.findIndex((v) => v?.id === currentId));
+  if (pos <= current) return true;
+  let ahead = 0;
+  for (let i = current + 1; i < pos; i += 1) {
+    const id = order[i]?.id;
+    if (shown.has(id) || feedCardOutcome.get(id) === 'pending' || feedWarmingIds.has(id)) ahead += 1;
+  }
+  return ahead < FEED_LOAD_AHEAD;
+}
+
+/** Posts that are known but wait until the viewer gets closer. */
+function feedPostsWaiting() {
+  const c = state.incrementalRender;
+  return !!(c && !c.cancelled && c.nextIndex < (c.videosToRender || state.videos).length) || feedWarmQueue.length > 0;
+}
+
+function loadFeedAhead() {
+  appendNextVideoCard();
+  pumpFeedWarmQueue();
+}
+
 function appendNextVideoCard() {
   const controller = state.incrementalRender;
   if (!controller || controller.cancelled) {
@@ -5860,12 +6017,13 @@ function appendNextVideoCard() {
 
   while (controller.active < INITIAL_NATIVE_MEDIA_WARM_CONCURRENCY && controller.nextIndex < videos.length) {
     const video = videos[controller.nextIndex];
+    if (video?.id && !isMediaUnavailable(video) && !isFeedPostSoon(video)) break;
     controller.nextIndex += 1;
     if (!video?.id || isMediaUnavailable(video)) continue;
     controller.active += 1;
     renderFeedCardWhenReady(controller, video).finally(() => {
       controller.active -= 1;
-      if (!controller.cancelled) appendNextVideoCard();
+      if (!controller.cancelled) loadFeedAhead();
     });
   }
 
@@ -5875,8 +6033,9 @@ function appendNextVideoCard() {
     preloadNextMedia(upcoming);
   }
 
-  if (controller.active === 0 && controller.nextIndex >= videos.length) {
-    finalizeIncrementalRender();
+  if (controller.active === 0) {
+    const waiting = controller.nextIndex < videos.length;
+    if (!waiting || !controller.settled) finalizeIncrementalRender(waiting);
   }
 }
 
@@ -5960,13 +6119,16 @@ function mountCardInOrder(card, videoId) {
 }
 
 // חלק יאללה וידאו (videos.js) – סיום סדרת הרינדור ההדרגתית | HYPER CORE TECH
-function finalizeIncrementalRender() {
+function finalizeIncrementalRender(waiting = false) {
   if (!state.incrementalRender) return;
   if (state.incrementalRender.timer) {
     clearTimeout(state.incrementalRender.timer);
   }
-  state.incrementalRender.cancelled = true;
-  state.incrementalRender = null;
+  state.incrementalRender.settled = true;
+  if (!waiting) {
+    state.incrementalRender.cancelled = true;
+    state.incrementalRender = null;
+  }
   updateLoadMoreTrigger();
 
   // אחרי הוספת כרטיסים חדשים — מסדרים את כל ה-DOM לפי createdAt | HYPER CORE TECH
@@ -8131,6 +8293,10 @@ function setupLoadMoreObserver() {
       entries.forEach((entry) => {
         if (entry.isIntersecting && !isLoadingMore) {
           if (bootGate.active && !bootGate.released) return;
+          if (feedPostsWaiting()) {
+            loadFeedAhead();
+            return;
+          }
           if (!canStartOlderPagination()) return;
           console.log('[videos] Near end of feed, loading more...');
           loadMoreVideos();
@@ -8148,8 +8314,15 @@ function setupLoadMoreObserver() {
   if (!viewport.dataset.loadMoreScrollBound) {
     viewport.dataset.loadMoreScrollBound = '1';
     let scrollTicking = false;
+    let aheadTimer = null;
     viewport.addEventListener('scroll', () => {
-      if (scrollTicking || isLoadingMore) return;
+      if (!aheadTimer) {
+        aheadTimer = setTimeout(() => {
+          aheadTimer = null;
+          loadFeedAhead();
+        }, 120);
+      }
+      if (scrollTicking || isLoadingMore || feedPostsWaiting()) return;
       if (!canStartOlderPagination()) return;
       scrollTicking = true;
       requestAnimationFrame(() => {
@@ -8230,6 +8403,8 @@ async function loadMoreVideos() {
   if (!canStartOlderPagination()) return;
   isLoadingMore = true;
   
+  // While the list is still short, one large request instead of many small ones; only the next posts are downloaded anyway.
+  const batchSize = state.videos.length < FEED_HEALTHY_MIN ? RECOVER_FETCH_LIMIT : LOAD_MORE_BATCH;
   const currentApp = window.NostrApp;
   const networkTag = getNetworkTag();
   
@@ -8262,7 +8437,7 @@ async function loadMoreVideos() {
       let moreEvents = [];
 
       // קודם until מהריליי – לא since (שזה רק החדשים ביותר) | HYPER CORE TECH
-      const fetched = await fetchRecentNotes(LOAD_MORE_BATCH, undefined, untilTime);
+      const fetched = await fetchRecentNotes(batchSize, undefined, untilTime);
       const olderFromRelay = (fetched || []).filter(ev =>
         ev &&
         ev.id &&
@@ -8270,7 +8445,7 @@ async function loadMoreVideos() {
       );
       let filtered = filterEventsByNetwork(olderFromRelay, networkTag);
       filtered.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
-      moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, LOAD_MORE_BATCH);
+      moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, batchSize);
 
       if (moreEvents.length === 0 && currentApp?.postsById?.size > 0) {
         const fromApp = Array.from(currentApp.postsById.values());
@@ -8281,7 +8456,7 @@ async function loadMoreVideos() {
         );
         filtered = filterEventsByNetwork(olderEvents, networkTag);
         filtered.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
-        moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, LOAD_MORE_BATCH);
+        moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, batchSize);
       }
 
       const gapSync = applyFeedOlderPaginationDecision(feedOlderPag, {
@@ -8298,7 +8473,7 @@ async function loadMoreVideos() {
         const gapNew = (gapFetched || []).filter((ev) => ev && ev.id && (ev.created_at || 0) < untilTime);
         filtered = filterEventsByNetwork(gapNew, networkTag);
         filtered.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
-        moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, LOAD_MORE_BATCH);
+        moreEvents = dropKnownDeletedAndSeen(filtered, existingIds, currentApp).slice(0, batchSize);
         if (moreEvents.length) {
           console.log('[videos] loadMoreVideos: gap fill', { added: moreEvents.length, have: state.videos.length });
         }
@@ -8469,6 +8644,7 @@ const MEDIA_WARM_CONCURRENCY = 3;
 let feedWarmActive = 0;
 const feedWarmQueue = [];
 const feedWarmQueuedIds = new Set();
+const feedWarmingIds = new Set();
 
 function enqueueWarmAndMount(video) {
   if (!video?.id || isMediaUnavailable(video)) return;
@@ -8485,14 +8661,18 @@ function pumpFeedWarmQueue() {
   const stream = selectors.stream;
   if (!stream) return;
   while (feedWarmActive < MEDIA_WARM_CONCURRENCY && feedWarmQueue.length) {
-    const video = feedWarmQueue.shift();
+    const next = feedWarmQueue.findIndex(isFeedPostSoon);
+    if (next < 0) return;
+    const [video] = feedWarmQueue.splice(next, 1);
     feedWarmActive += 1;
+    feedWarmingIds.add(video.id);
     Promise.resolve(warmAndMountFeedCard(video, stream))
       .catch(() => {})
       .finally(() => {
         feedWarmQueuedIds.delete(video.id);
+        feedWarmingIds.delete(video.id);
         feedWarmActive -= 1;
-        pumpFeedWarmQueue();
+        loadFeedAhead();
       });
   }
 }
@@ -8636,7 +8816,7 @@ function setupInfiniteLoop() {
       if (currentIndex >= cardCount) currentIndex = cardCount - 1;
       
       // לולאה אינסופית - כשמגיעים לסוף, חוזרים להתחלה
-      if (scrollingDown && viewportTop >= maxScroll - 5) {
+      if (scrollingDown && viewportTop >= maxScroll - 5 && !feedPostsWaiting()) {
         setTimeout(jumpToStart, 30); /* מהיר יותר - 30ms במקום 150ms | HYPER CORE TECH */
       }
     }, 16); /* מהיר יותר - 16ms (~60fps) במקום 100ms | HYPER CORE TECH */
@@ -8652,6 +8832,7 @@ function setupInfiniteLoop() {
     
     if (e.key === 'ArrowDown' || e.key === 'j') {
       e.preventDefault();
+      if (currentIndex >= cardCount - 1 && feedPostsWaiting()) return;
       currentIndex = (currentIndex + 1) % cardCount;
       cards[currentIndex]?.scrollIntoView({ behavior: 'auto', block: 'start' });
     } else if (e.key === 'ArrowUp' || e.key === 'k') {
@@ -8666,7 +8847,16 @@ function setupInfiniteLoop() {
 }
 
 // חלק יאללה וידאו (videos.js) – שאילת פוסטים מהרילאים (fallback ללא הפיד הראשי)
-async function fetchRecentNotes(limit = 100, sinceOverride = undefined, untilOverride = undefined) {
+let feedReadAt = 0;
+let feedWholeReadAt = 0;
+const FEED_WHOLE_READ_MS = 30 * 60 * 1000;
+const FEED_LATE_POSTS_SEC = 15 * 60;
+window.addEventListener('online', () => { feedReadAt = 0; });
+
+let feedRefreshTurn = 0;
+
+/** `onlyNew`: one relay is asked, in turn, because new posts also arrive by themselves; an empty answer means nothing new. */
+async function fetchRecentNotes(limit = 100, sinceOverride = undefined, untilOverride = undefined, onlyNew = false) {
   const app = window.NostrApp;
   if (!app || !app.pool || !Array.isArray(app.relayUrls) || app.relayUrls.length === 0) {
     console.warn('[videos] fetchRecentNotes: pool/relays not ready');
@@ -8723,12 +8913,14 @@ async function fetchRecentNotes(limit = 100, sinceOverride = undefined, untilOve
     }
     if (typeof app.pool.querySync === 'function') {
       console.log('[videos] fetchRecentNotes: trying querySync');
-      const res = await app.pool.querySync(app.relayUrls, filters[0]);
+      const ready = onlyNew ? App.connectedRelays?.(app.relayUrls) || [] : [];
+      const res = await app.pool.querySync(ready.length ? [ready[feedRefreshTurn++ % ready.length]] : app.relayUrls, filters[0]);
       const events = Array.isArray(res) ? res : (Array.isArray(res?.events) ? res.events : []);
       if (events.length > 0) {
         console.log('[videos] fetchRecentNotes: querySync returned', events.length);
         return events;
       }
+      if (onlyNew) return [];
       const res2 = await app.pool.querySync(app.relayUrls, filtersFallback[0]);
       const events2 = Array.isArray(res2) ? res2 : (Array.isArray(res2?.events) ? res2.events : []);
       if (events2.length > 0) {
@@ -8768,9 +8960,10 @@ async function fetchRecentNotes(limit = 100, sinceOverride = undefined, untilOve
 // חלק יאללה וידאו (videos.js) – טעינת לייקים ותגובות לפוסטי וידאו
 // חלק באצ'ים (videos.js) – פיצול שאילתות לבאצ'ים קטנים למניעת עומס על relays | HYPER CORE TECH
 // חלק חלון מעורבות (videos.js) – מתזמן יחיד: רק הכרטיס הנוכחי והשכנים הקרובים נטענים מהריליים | HYPER CORE TECH
-const ENGAGEMENT_WINDOW_AHEAD = 5;
+const ENGAGEMENT_NEAR = 2;           // when one of the next two posts has no numbers yet…
+const ENGAGEMENT_WINDOW_AHEAD = 12;  // …the numbers of the next twelve are read together
 const ENGAGEMENT_WINDOW_BEHIND = 1;
-const ENGAGEMENT_BATCH_SIZE = 8;
+const ENGAGEMENT_BATCH_SIZE = 14;
 const ENGAGEMENT_MAX_CONCURRENT_BATCHES = 2;
 const ENGAGEMENT_MAX_ATTEMPTS = 3;
 const ENGAGEMENT_RETRY_DELAYS_MS = [3000, 10000];
@@ -8903,6 +9096,15 @@ async function queryEngagementBatch(batch) {
       () => app.pool.list(app.relayUrls, [likesFilter, sharesFilter, commentsFilter]),
       'list'
     )];
+  } else if (typeof app.pool.subscribeManyEose === 'function') {
+    results = [await boundedEngagementQuery(() => new Promise((resolve) => {
+      const found = [];
+      app.pool.subscribeManyEose(app.relayUrls, [likesFilter, sharesFilter, commentsFilter], {
+        maxWait: ENGAGEMENT_QUERY_MAX_WAIT_MS,
+        onevent: (event) => found.push(event),
+        onclose: () => resolve(found),
+      });
+    }), 'likes, shares and comments')];
   } else if (typeof app.pool.querySync === 'function') {
     const opts = { maxWait: ENGAGEMENT_QUERY_MAX_WAIT_MS };
     results = await Promise.all([
@@ -9039,8 +9241,11 @@ function getEngagementWindowIds() {
     if (video?.id && !ids.includes(video.id)) ids.push(video.id);
   };
   add(display[index]);
-  for (let k = 1; k <= ENGAGEMENT_WINDOW_AHEAD; k += 1) add(display[index + k]);
+  for (let k = 1; k <= ENGAGEMENT_NEAR; k += 1) add(display[index + k]);
   for (let k = 1; k <= ENGAGEMENT_WINDOW_BEHIND; k += 1) add(display[index - k]);
+  const now = Date.now();
+  if (!ids.some((id) => isEngagementRequestable(id, now))) return ids;
+  for (let k = ENGAGEMENT_NEAR + 1; k <= ENGAGEMENT_WINDOW_AHEAD; k += 1) add(display[index + k]);
   return ids;
 }
 
@@ -9253,9 +9458,14 @@ async function loadVideos() {
   const skipIds = displayedIds;
   // פיד דל / מחורר — מושכים בלי since ובלי תקרת 50 | HYPER CORE TECH
   const recoverMode = displayedIds.size < FEED_HEALTHY_MIN;
-  const sinceMergeTime = recoverMode
-    ? 0
-    : Math.max(newestCachedTime || 0, newestDisplayedTime || 0);
+  // Once the whole list was read, only what is new since the last look (with room for late posts) is asked for.
+  const wholeListRead = feedReadAt > 0 && Date.now() - feedWholeReadAt < FEED_WHOLE_READ_MS;
+  const readStartedAt = Date.now();
+  const sinceMergeTime = wholeListRead
+    ? Math.floor(feedReadAt / 1000) - FEED_LATE_POSTS_SEC
+    : recoverMode
+      ? 0
+      : Math.max(newestCachedTime || 0, newestDisplayedTime || 0);
   const fetchLimit = recoverMode ? RECOVER_FETCH_LIMIT : INITIAL_LOAD_LIMIT;
   
   setLoadingProgress(10);
@@ -9296,8 +9506,12 @@ async function loadVideos() {
   const warmRefresh = bootGate.released && state.firstCardRendered;
   if (!sourceEvents.length || recoverMode || warmRefresh) {
     setLoadingStatus('מוריד פוסטים מהרשת...');
-    const sinceTime = recoverMode ? 0 : (sinceMergeTime > 0 ? sinceMergeTime : undefined);
-    const fetched = await fetchRecentNotes(fetchLimit, sinceTime);
+    const sinceTime = recoverMode ? sinceMergeTime : (sinceMergeTime > 0 ? sinceMergeTime : undefined);
+    const fetched = await fetchRecentNotes(fetchLimit, sinceTime, undefined, wholeListRead);
+    if (wholeListRead || fetched?.length) {
+      feedReadAt = readStartedAt;
+      if (!wholeListRead) feedWholeReadAt = readStartedAt;
+    }
     setLoadingProgress(40);
     const seenSrc = new Set(sourceEvents.map((ev) => ev && ev.id).filter(Boolean));
     const newFetched = (fetched || []).filter((ev) => ev && ev.id && !skipIds.has(ev.id) && !seenSrc.has(ev.id));
@@ -9317,8 +9531,9 @@ async function loadVideos() {
     : [];
   if (Array.isArray(followedAuthors) && followedAuthors.length) authors.push(...followedAuthors);
   if (currentApp?.publicKey) authors.push(currentApp.publicKey);
-  if (authors.length) {
-    const sinceTime = recoverMode ? 0 : (sinceMergeTime > 0 ? sinceMergeTime : undefined);
+  // The posts of followed people are part of the group's posts, which were just asked for.
+  if (authors.length && !wholeListRead) {
+    const sinceTime = recoverMode ? sinceMergeTime : (sinceMergeTime > 0 ? sinceMergeTime : undefined);
     const netNotes = await fetchNetworkNotes(authors.slice(0, 100), recoverMode ? RECOVER_FETCH_LIMIT : LOAD_MORE_BATCH, sinceTime);
     if (Array.isArray(netNotes) && netNotes.length) {
       // סינון פוסטים שכבר יש בתצוגה

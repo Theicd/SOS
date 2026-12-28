@@ -2049,6 +2049,7 @@
           return;
         }
         if (last && (now - last) > 90000) {
+          if (App.CallSignalE2ee?.subscriptionsServed?.()) return;
           forceResubscribeSignals('keepalive');
         }
       } catch (err) {

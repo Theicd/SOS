@@ -42,7 +42,62 @@
     };
 
     App._eventSyncPoolHooked = true;
+    restDeadRelays(pool);
   }
+
+  /** A relay that keeps failing to connect is asked again after 10 seconds, then 20, 40… up to 5 minutes, while others work. */
+  function restDeadRelays(pool) {
+    if (typeof pool.ensureRelay !== 'function' || !pool.relays) return;
+    const connect = pool.ensureRelay.bind(pool);
+    const resting = new Map(); // url -> { fails, until }
+    const connecting = new Map();
+    const others = (url) => Array.from(pool.relays.entries()).some(([u, r]) => sameRelay(u) !== url && r && r.connected === true);
+    window.addEventListener('online', () => resting.clear());
+    pool.ensureRelay = (url, params) => {
+      const key = sameRelay(url);
+      const rest = resting.get(key);
+      if (rest && Date.now() < rest.until && others(key)) return Promise.reject(new Error('relay resting'));
+      const attempt = connect(url, params);
+      if (!connecting.has(key)) {
+        connecting.set(key, attempt.then(() => { resting.delete(key); }, () => {
+          const fails = ((resting.get(key) || {}).fails || 0) + 1;
+          resting.set(key, { fails, until: Date.now() + Math.min(300000, 5000 * Math.pow(2, fails)) });
+          // The library keeps the failed attempt for ever; without this the relay would never be tried again.
+          pool.relays.forEach((r, u) => { if (sameRelay(u) === key && r && r.connected !== true) pool.relays.delete(u); });
+        }).then(() => { connecting.delete(key); }));
+      }
+      return attempt;
+    };
+  }
+
+  const sameRelay = (url) => String(url || '').replace(/\/+$/, '');
+
+  /** The relays of the list that are connected now. */
+  App.connectedRelays = (urls) => {
+    const open = new Set();
+    try { App.pool.relays.forEach((r, u) => { if (r && r.connected === true) open.add(sameRelay(u)); }); } catch (_) {}
+    return (Array.isArray(urls) ? urls : []).filter((u) => open.has(sameRelay(u)));
+  };
+
+  /** Connects again to the relays of the list that dropped the connection (a resting one is left alone). No request is sent. */
+  App.reconnectRelays = (urls) => {
+    const open = App.connectedRelays(urls);
+    (Array.isArray(urls) ? urls : []).filter((u) => open.indexOf(u) === -1).forEach((u) => {
+      try { App.pool.ensureRelay(u).catch(() => {}); } catch (_) {}
+    });
+  };
+
+  /** True when every connected relay of the list still serves the subscription that was opened with this `filters` array. */
+  App.relaysServe = (filters, urls) => {
+    try {
+      const wanted = new Set(App.connectedRelays(urls).map(sameRelay));
+      const connected = Array.from(App.pool.relays.entries()).filter(([u]) => wanted.has(sameRelay(u)));
+      return !!filters && connected.length > 0
+        && connected.every(([, r]) => Array.from(r.openSubs.values()).some((s) => s.filters === filters && !s.closed));
+    } catch (_) {
+      return false;
+    }
+  };
   const LOGIN_METRIC_KIND = 1050; // חלק מדדי שימוש (app.js) – kind עבור רישום כניסות למערכת | HYPER CORE TECH
   let loginMetricRetryHandle = null;
 

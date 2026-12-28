@@ -27,6 +27,8 @@
   const CONNECT_TIMEOUT_MS = 4000;
   /** New approvals arrive through the live subscription; this only repairs a subscription that died silently. */
   const POLL_INTERVAL_MS = 60000;
+  /** While the live subscription is open on every connected relay. */
+  const LIVE_POLL_INTERVAL_MS = 5 * 60000;
   /** Until the first good answer, and after a failed one, it is tried again sooner. */
   const RETRY_INTERVAL_MS = 15000;
   /** Re-asked on every answer / on the first answer of a visit: covers late events and devices with a wrong clock. */
@@ -524,27 +526,28 @@
     }, LIVE_DEBOUNCE_MS);
   }
 
+  let liveFilters = null;
+  /** New rules and approvals arrive by themselves on every connected relay. */
+  const liveServed = () => !!liveSub && typeof App.relaysServe === 'function' && App.relaysServe(liveFilters, relayList());
+
   function startLive() {
     if (liveSub || !App.pool || typeof App.pool.subscribeMany !== 'function') return;
     try {
-      liveSub = App.pool.subscribeMany(
-        relayList(),
-        [
-          {
-            kinds: admin2faActive() ? [KIND_CONTROL, KIND_MEMBERSHIP, KIND_ATTESTATION] : [KIND_CONTROL, KIND_MEMBERSHIP],
-            '#t': [GROUP_ID],
-            since: Math.floor(Date.now() / 1000) - 5,
-          },
-        ],
+      const filters = (liveFilters = [
         {
-          onevent(ev) {
-            onLiveEvent(ev);
-          },
-          onclose() {
-            liveSub = null;
-          },
-        }
-      );
+          kinds: admin2faActive() ? [KIND_CONTROL, KIND_MEMBERSHIP, KIND_ATTESTATION] : [KIND_CONTROL, KIND_MEMBERSHIP],
+          '#t': [GROUP_ID],
+          since: Math.floor(Date.now() / 1000) - 5,
+        },
+      ]);
+      liveSub = App.pool.subscribeMany(relayList(), filters, {
+        onevent(ev) {
+          onLiveEvent(ev);
+        },
+        onclose() {
+          if (filters === liveFilters) liveSub = null;
+        },
+      });
     } catch (_e) {
       liveSub = null;
     }
@@ -611,9 +614,13 @@
       });
       pollTimer = setInterval(() => {
         const waiting = !state.everSynced || state.status === 'FAILED';
-        if (!waiting && Date.now() - lastPollAt < POLL_INTERVAL_MS) return;
+        if (!waiting && Date.now() - lastPollAt < (liveServed() ? LIVE_POLL_INTERVAL_MS : POLL_INTERVAL_MS)) return;
         if (!isV2() || document.visibilityState === 'hidden') return;
         lastPollAt = Date.now();
+        if (liveSub && !liveServed()) {
+          stopLive();
+          startLive();
+        }
         reconcile('poll');
       }, RETRY_INTERVAL_MS);
     }

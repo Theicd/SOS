@@ -877,6 +877,9 @@
     return secureDispatchChain;
   }
 
+  let secureFilters = null;
+  let secureRelays = [];
+
   function currentAccountPubkey() {
     const pk = String(App.publicKey || '').toLowerCase();
     return /^[0-9a-f]{64}$/.test(pk) ? pk : '';
@@ -984,6 +987,7 @@
       } catch (_e2) {}
     }
     const callRelays = getCallSignalRelays();
+    secureRelays = callRelays;
     const listen = [me];
     const linked = typeof App.getAccountSession === 'function' ? App.getAccountSession() : null;
     if (linked && linked.role === 'LINKED_DEVICE' && linked.verified && linked.deviceSignPub && linked.deviceSignPub !== me) {
@@ -1005,6 +1009,7 @@
       const token = secureSubToken;
       secureSubHealthy = false;
       secureSubPubkey = me;
+      secureFilters = filters;
       const sub = App.pool.subscribeMany(callRelays, filters, {
         onevent: (ev) => {
           if (token !== secureSubToken) return;
@@ -1056,6 +1061,13 @@
       scheduleSecureSubRetry('subscribe-failed');
       return null;
     }
+  }
+
+  /** A relay that came back does not know this page any more; incoming calls are listened to there again. */
+  function repairSecureSubscription() {
+    if (!secureSub || typeof App.relaysServe !== 'function' || Date.now() - lastForcedSubscribeAt < 60000) return;
+    if (App.relaysServe(secureFilters, secureRelays)) return;
+    ensureSecureCallSubscription({ force: true, reason: 'relay-returned' });
   }
 
   /** Identity became ready, changed, or was cleared — converge the single shared receiver. */
@@ -2339,6 +2351,14 @@
   let legacySubOpenedAt = 0;
   let legacySubEose = false;
   let legacyOpenTimer = null;
+  let legacyFilters = null;
+
+  /** Both call subscriptions are open on every connected relay, and were opened less than 10 minutes ago. */
+  function subscriptionsServed() {
+    return !!legacySub && isSecureCallReceiverReady() && legacySubIdentity === String(App.publicKey || '')
+      && Date.now() - legacySubOpenedAt < 10 * 60 * 1000 && typeof App.relaysServe === 'function'
+      && App.relaysServe(legacyFilters, App.relayUrls) && App.relaysServe(secureFilters, secureRelays);
+  }
 
   function closeLegacySub() {
     const sub = legacySub;
@@ -2362,9 +2382,8 @@
     legacySubOpenedAt = Date.now();
     legacyStats.opens += 1;
     try {
-      legacySub = App.pool.subscribeMany(Array.isArray(App.relayUrls) ? App.relayUrls : [], [
-        { kinds: [25050], '#p': [App.publicKey], since },
-      ], {
+      legacyFilters = [{ kinds: [25050], '#p': [App.publicKey], since }];
+      legacySub = App.pool.subscribeMany(Array.isArray(App.relayUrls) ? App.relayUrls : [], legacyFilters, {
         onevent: (ev) => {
           if (App.ChatConsent && !App.ChatConsent.allows(ev && ev.pubkey)) return;
           legacyListeners.forEach((l) => { try { l.onevent(ev); } catch (_e) {} });
@@ -2413,6 +2432,8 @@
   Object.assign(App, {
     CallSignalE2ee: {
       subscribeLegacyCallSignals,
+      subscriptionsServed,
+      repairSecureSubscription,
       getLegacySubscriptionStats,
       FAMILY: CALL_SIGNAL_FAMILY,
       VERSION: CALL_SIGNAL_VERSION,

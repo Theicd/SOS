@@ -276,9 +276,9 @@ const path = require('path');
       && /async function forceConnect[\s\S]{0,120}await connect\(peer\)/.test(chatSrc);
   });
 
-  test('HYBRID_BLOSSOM_POSTS is 1 and a guest loads from the server', () => {
+  test('HYBRID_BLOSSOM_POSTS is 1 and a guest takes files from other users', () => {
     return /HYBRID_BLOSSOM_POSTS = 1/.test(videoShareSrc)
-      && /forceBlossom = isGuest \|\|/.test(videoShareSrc);
+      && /forceBlossom = \(isGuest && !guestCanTransfer\(\)\) \|\|/.test(videoShareSrc);
   });
 
   test('Home from chat runs second Home tap without cold LoadNug', () => {

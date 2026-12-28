@@ -1514,6 +1514,7 @@
         }
         // חלק שיחות וידאו (chat-video-call.js) – ריענון תקופתי כדי למנוע מצב תקוע אחרי idle (בעיקר במובייל) | HYPER CORE TECH
         if (last && (now - last) > 90000) {
+          if (App.CallSignalE2ee?.subscriptionsServed?.()) return;
           forceResubscribeSignals('keepalive');
         }
       } catch (err) {

@@ -2411,7 +2411,28 @@
   let lastAccountChatPullAt = 0;
   let accountPullCursor = 0;
   const accountPullSeen = new Set();
-  async function pullRecentAccountChat() {
+  let accountPullTurn = 0;
+  let accountPulledAll = false;
+  const accountPullCursors = new Map();
+
+  /**
+   * Between full pulls one relay at a time is asked, in turn: every message is sent to all of them.
+   * A relay that does not answer is disconnected there, so the live subscriptions are opened again.
+   */
+  async function pullFromNextRelay() {
+    const net = App.FirstGroupNetworkAuthority;
+    const relays = typeof App.connectedRelays === 'function' ? App.connectedRelays(App.relayUrls) : [];
+    if (!relays.length || !net || typeof net.queryRelay !== 'function' || !accountPulledAll) return pullRecentAccountChat();
+    const url = relays[accountPullTurn++ % relays.length];
+    return pullRecentAccountChat(async (_relays, filter) => {
+      const since = accountPullCursors.get(url) || filter.since;
+      const r = await net.queryRelay(url, [Object.assign({}, filter, { since })], 5000);
+      if (r.ok) accountPullCursors.set(url, r.events.reduce((m, ev) => Math.max(m, (Number(ev && ev.created_at) || 0) - 5), since));
+      return r.events;
+    });
+  }
+
+  async function pullRecentAccountChat(ask) {
     const now = Date.now();
     if (now - lastAccountChatPullAt < 4000) return { ok: false, code: 'DEBOUNCED' };
     if (typeof App.isSecureChatReady === 'function' && !App.isSecureChatReady()) return { ok: false, code: 'EPOCH' };
@@ -2427,7 +2448,8 @@
     let events = [];
     try {
       const since = Math.max(getChatRetentionFloorTs(), accountPullCursor > 0 ? accountPullCursor - 5 : 0);
-      const result = await pool.querySync(relays, {
+      const query = typeof ask === 'function' ? ask : pool.querySync.bind(pool);
+      const result = await query(relays, {
         kinds: [CHAT_KIND],
         '#p': pubs,
         '#t': [CHAT_TAG],
@@ -2435,6 +2457,7 @@
         since: since,
       });
       events = Array.isArray(result && result.events) ? result.events : (Array.isArray(result) ? result : []);
+      if (typeof ask !== 'function') accountPulledAll = true;
     } catch (_e) {
       lastAccountChatPullAt = 0;
       return { ok: false, code: 'QUERY_FAILED' };
@@ -2517,6 +2540,7 @@
       );
     }
 
+    activeFilters = filters;
     activeSubscription = App.pool.subscribeMany(App.relayUrls, filters, {
       onevent: (event) => {
         ingestIncomingChatRelayEvent(event);
@@ -2542,6 +2566,8 @@
   // חלק צ'אט (chat-service.js) – רענון חיבור לאחר חזרה מפוקוס/רשת או idle | HYPER CORE TECH
   // חלק debounce (chat-service.js) – מונע re-subscribe אגרסיבי (שלב 3: 12 שנ׳) | HYPER CORE TECH
   let _lastResubAt = 0;
+  let activeFilters = null;
+  const SUBSCRIPTION_MAX_AGE_MS = 10 * 60 * 1000;
   const RESUB_DEBOUNCE_MS = 12000;
   function forceResubscribeChat(reason) {
     if (!ensurePoolReady()) return;
@@ -2582,8 +2608,12 @@
           subscribeToChatEvents();
           return;
         }
-        try { pullRecentAccountChat(); } catch (_pull) {}
-        if (last && (now - last) > 90000) {
+        try { App.reconnectRelays?.(App.relayUrls); } catch (_rc) {}
+        try { App.CallSignalE2ee?.repairSecureSubscription?.(); } catch (_calls) {}
+        try { pullFromNextRelay(); } catch (_pull) {}
+        const served = App.relaysServe?.(activeFilters, App.relayUrls);
+        if (served && now - Math.max(_lastResubAt, last) < SUBSCRIPTION_MAX_AGE_MS) return;
+        if ((last && (now - last) > 90000) || (served === false && now - _lastResubAt > 90000)) {
           forceResubscribeChat('keepalive');
         }
       } catch (err) {
