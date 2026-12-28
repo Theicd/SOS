@@ -17,7 +17,12 @@
   const REPLAY_SS_KEY = 'sos_guest_p2p_replay_v1';
   const MAX_REPLAY_ENTRIES = 400;
 
+  /** The list of files one user holds (up to 50 in a message), renewed twice a day. */
+  const LIST_TTL_SEC = 26 * 60 * 60;
+  const MAX_LIST_FILES = 50;
+
   const EVENT_TYPE = Object.freeze({
+    FILE_LIST: 'FILE_LIST',
     HEARTBEAT: 'HEARTBEAT',
     FILE_AVAILABILITY: 'FILE_AVAILABILITY',
   });
@@ -100,6 +105,9 @@
     if (tVals.indexOf('p2p-heartbeat') !== -1) {
       return { type: EVENT_TYPE.HEARTBEAT, reason: null };
     }
+    if (tVals.indexOf('p2p-files') !== -1) {
+      return { type: EVENT_TYPE.FILE_LIST, reason: null };
+    }
     if (tVals.indexOf('p2p-file') !== -1) {
       return { type: EVENT_TYPE.FILE_AVAILABILITY, reason: null };
     }
@@ -148,7 +156,9 @@
   }
 
   function validateHeartbeat(draft, opts) {
-    const tagCheck = validateTagsExact(draft.tags, TAG_KEYS_HEARTBEAT);
+    // Registered users and linked devices add these; a guest does not.
+    const receiving = opts.direction === 'receive';
+    const tagCheck = validateTagsExact(draft.tags, receiving ? TAG_KEYS_HEARTBEAT.concat('account') : TAG_KEYS_HEARTBEAT);
     if (!tagCheck.ok) return tagCheck;
     const tm = tagMap(draft.tags);
     if (!tm.d || tm.d[0] !== 'p2p-heartbeat') return reject('BAD_D_TAG');
@@ -175,7 +185,7 @@
       return reject('CONTENT_PRIVILEGED_REJECTED');
     }
     const keys = Object.keys(parsed);
-    const allowed = new Set(['online', 'files', 'isGuest']);
+    const allowed = new Set(['online', 'files', 'isGuest'].concat(receiving ? 'linkedDevice' : []));
     for (let i = 0; i < keys.length; i++) {
       if (!allowed.has(keys[i])) return reject('EXTRA_CONTENT_FIELD', keys[i]);
     }
@@ -225,6 +235,20 @@
     });
   }
 
+  /** Published by registered users only: a guest cannot answer a request for a file. */
+  function validateFileList(draft, opts) {
+    if (opts.direction === 'sign') return reject('GUEST_FILE_LIST_DENIED');
+    const tagCheck = validateTagsExact(draft.tags, ['d', 't', 'x', 'network']);
+    if (!tagCheck.ok) return tagCheck;
+    const tm = tagMap(draft.tags);
+    if (!tm.d || tm.d.length !== 1 || !/^sos-p2p-video:files:\d$/.test(tm.d[0])) return reject('BAD_D_TAG');
+    if (!tm.x || tm.x.length > MAX_LIST_FILES || !tm.x.every((h) => /^[0-9a-f]{64}$/.test(h))) return reject('BAD_X_HASH');
+    if (draft.content !== '') return reject('FILE_CONTENT_MUST_BE_EMPTY');
+    const net = validateNetworkBinding(tm, opts);
+    if (!net.ok) return net;
+    return okResult({ eventType: EVENT_TYPE.FILE_LIST, signalClass: 'PUBLIC_AVAILABILITY', networkTag: net.networkTag, legacyNoNetwork: false });
+  }
+
   /**
    * Canonical validator — used for sign and receive.
    * opts: { direction: 'sign'|'receive', networkTag?, allowLegacyNoNetwork?, nowSec? }
@@ -254,10 +278,11 @@
         return reject('BAD_CREATED_AT');
       }
       if (created > nowSec + 120) return reject('CREATED_IN_FUTURE');
-      if (nowSec - created > SIGNAL_TTL_SEC) return reject('EXPIRED_TTL');
     }
 
     const classified = classifyGuestDraft(draft);
+    const ttl = classified.type === EVENT_TYPE.FILE_LIST ? LIST_TTL_SEC : SIGNAL_TTL_SEC;
+    if (draft.created_at != null && nowSec - Number(draft.created_at) > ttl) return reject('EXPIRED_TTL');
     if (!classified.type) {
       return reject(classified.reason || 'UNKNOWN_TYPE');
     }
@@ -288,6 +313,9 @@
     }
     if (classified.type === EVENT_TYPE.FILE_AVAILABILITY) {
       return validateFileAvailability(draft, bindOpts);
+    }
+    if (classified.type === EVENT_TYPE.FILE_LIST) {
+      return validateFileList(draft, bindOpts);
     }
     return reject('UNKNOWN_TYPE');
   }

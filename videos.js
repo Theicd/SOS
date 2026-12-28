@@ -856,13 +856,13 @@ function addToVideoDownloadQueue(videoEl, url, hash, mirrors, fallbackFn) {
 }
 
 // חלק קאש מקומי (videos.js) – הצמדה מיידית מ-IndexedDB בלי רשת | HYPER CORE TECH
-async function tryAttachVideoFromLocalCache(videoEl, hash) {
+async function tryAttachVideoFromLocalCache(videoEl, hash, blob) {
   if (!videoEl || !hash || typeof App.getCachedMedia !== 'function') return false;
   try {
     if (typeof App.whenMediaCacheReady === 'function') {
       await App.whenMediaCacheReady();
     }
-    const cached = await App.getCachedMedia(hash);
+    const cached = blob ? { blob } : await App.getCachedMedia(hash);
     if (!cached || !cached.blob) return false;
     const key = String(hash || '').trim().toLowerCase();
     const alreadyPlaying = !videoEl.paused && isFinite(videoEl.currentTime) && videoEl.currentTime > 0.25;
@@ -884,6 +884,7 @@ async function tryAttachVideoFromLocalCache(videoEl, hash) {
     }
     try { videoEl.load(); } catch (_) {}
     try {
+      if (blob) return true;
       if (typeof App.recordP2PDownload === 'function') {
         App.recordP2PDownload('cache', hash);
       } else if (typeof window.updateP2PStatsUI === 'function') {
@@ -895,6 +896,65 @@ async function tryAttachVideoFromLocalCache(videoEl, hash) {
     console.warn('[videos] local cache attach failed', err);
     return false;
   }
+}
+
+// The file from other users, if it starts to arrive soon. A slow one goes on in the background and is kept for sharing.
+let feedFilesStarted = 0;
+const USERS_START_MS = 2500;
+const USERS_TOTAL_MS = 8000;
+
+async function takeFileFromUsers(hash, mimeType, url) {
+  if (!hash || typeof App.downloadFromUsers !== 'function') return null;
+  let file;
+  App.downloadFromUsers(hash, mimeType, url).then((f) => { file = f; }, () => { file = null; });
+  const t0 = Date.now();
+  while (file === undefined && Date.now() - t0 < (App.receivedFromUsers(hash) ? USERS_TOTAL_MS : USERS_START_MS)) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  return file || null;
+}
+
+/** A picture of a post: from this device, from other users, and only then from the server. */
+async function fillFeedImage(img, url) {
+  const show = (src) => {
+    if (img.src) return;
+    img.src = src;
+    img.alt = img.dataset.alt || '';
+  };
+  const hash = videoMediaHash({ mirrors: [url] });
+  if (!hash) return show(url);
+  const late = setTimeout(() => show(url), 4000);
+  try {
+    let file = (await App.getCachedMedia?.(hash))?.blob;
+    if (!file && bootGate.released) file = await takeFileFromUsers(hash, 'image/webp', url);
+    if (!file) {
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      file = await res.blob();
+      App.registerFileAvailability?.(hash, file, file.type || 'image/webp')?.catch(() => {});
+    }
+    show(URL.createObjectURL(file));
+  } catch (_) {
+    show(url);
+  }
+  clearTimeout(late);
+}
+
+let feedImageObserver = null;
+
+/** Starts when the post is up to two screens away. */
+function loadFeedImage(img, url, alt) {
+  img.dataset.alt = alt || '';
+  if (!feedImageObserver) {
+    feedImageObserver = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting).forEach(({ target }) => {
+        feedImageObserver.unobserve(target);
+        fillFeedImage(target, target.__sosUrl);
+      });
+    }, { root: document.querySelector('.videos-feed__viewport'), rootMargin: '200% 0px' });
+  }
+  img.__sosUrl = url;
+  feedImageObserver.observe(img);
 }
 
 // חלק מדיה ציבורית (videos.js) – סדר מועמדים קנוני, בלי ניסיון כפול לאותו URL | HYPER CORE TECH
@@ -1117,6 +1177,7 @@ async function pumpBackgroundMediaPersist() {
       const { url, hash } = backgroundPersistQueue.shift();
       if (isVideoHashCached({ hash })) continue;
       backgroundPersistActiveHash = hash;
+      if (await App.downloadFromUsers?.(hash, 'video/mp4', url).catch(() => null)) continue;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 60000);
       try {
@@ -1178,7 +1239,11 @@ async function processVideoDownloadQueue() {
     const loadedFromCache = await tryAttachVideoFromLocalCache(videoEl, hash);
     if (!loadedFromCache) {
       try {
-        await resolvePublicFeedMedia(videoEl, url, hash, mirrors);
+        // The first two files of a visit come straight from the server; the next ones are loaded ahead, so users come first.
+        feedFilesStarted += 1;
+        const key = videoMediaHash({ hash, mirrors: [url] });
+        const file = bootGate.released || feedFilesStarted > 2 ? await takeFileFromUsers(key, 'video/mp4', url) : null;
+        if (!file || !(await tryAttachVideoFromLocalCache(videoEl, key, file))) await resolvePublicFeedMedia(videoEl, url, hash, mirrors);
       } catch (err) {
         console.warn('[videos] public media resolve failed', err);
       }
@@ -2398,7 +2463,7 @@ const FEED_CACHE_MIN_KEEP = 40; // מינימום לשמור גם אחרי quota
 try { window.FEED_CACHE_LIMIT = FEED_CACHE_LIMIT; } catch (_) {}
 
 // פוסטים עם מדיה מתה (404/Blossom) — לא מציגים שוב כרטיסיה ריקה | HYPER CORE TECH
-const FAILED_MEDIA_CACHE_KEY = 'videos_failed_media_v3';
+const FAILED_MEDIA_CACHE_KEY = 'videos_failed_media_v4'; // v3 also listed picture posts that were looked for as videos
 const FAILED_MEDIA_MAX = 800;
 const failedMediaIds = new Set();
 const failedMediaHashes = new Set();
@@ -3431,8 +3496,7 @@ function mountFeedAlbum(mediaDiv, urls, seconds) {
   stack.className = 'videos-feed__album';
   const frames = urls.map((url, index) => {
     const img = document.createElement('img');
-    img.src = url;
-    img.alt = '';
+    loadFeedImage(img, url);
     img.className = 'videos-feed__album-img' + (index === 0 ? ' is-on' : '');
     img.draggable = false;
     stack.appendChild(img);
@@ -3563,7 +3627,7 @@ function parseEventToVideoItem(event, currentApp) {
     imageUrl,
     imageUrls: albumInfo.imageUrls,
     albumSeconds: albumInfo.albumSeconds,
-    hash: mediaHash || extractMediaHashFromEvent(event) || '',
+    hash: mediaHash || (imageUrl && !videoUrl ? '' : extractMediaHashFromEvent(event)) || '',
     mirrors: mediaMirrors,
     fx: resolveFxValue(event, imageUrl),
     captions: (window.SosCaptionsFeed && typeof window.SosCaptionsFeed.parseFromEvent === 'function')
@@ -4943,7 +5007,7 @@ function renderVideoCard(video) {
         failReady(err || new Error('youtube-ready-failed'));
       }
     })();
-  } else if (video.videoUrl || video.hash || video.fromDeepLink) {
+  } else if (video.videoUrl || ((video.hash || video.fromDeepLink) && !video.imageUrl)) {
     try { enrichVideoMediaSources(video); } catch (_) {}
     if (!video.videoUrl) {
       // אין מקור מדיה — נכשל מיד | HYPER CORE TECH
@@ -5348,10 +5412,8 @@ function renderVideoCard(video) {
       bindDesktopImageCard(mediaDiv, mediaDiv.querySelector('.videos-feed__album-img'));
     } else {
       const imgEl = document.createElement('img');
-      imgEl.src = video.imageUrl;
-      imgEl.alt = video.authorName || 'פוסט תמונה';
+      loadFeedImage(imgEl, video.imageUrl, video.authorName || 'פוסט תמונה');
       imgEl.className = 'videos-feed__media-image';
-      imgEl.loading = 'lazy';
       mediaDiv.appendChild(imgEl);
       bindDesktopImageCard(mediaDiv, imgEl);
     }
@@ -8353,7 +8415,8 @@ async function processEventsToVideos(events, currentApp) {
     const gameUrl = mediaLinks.find(isPlayableGameLink) || null;
     const videoUrl = mediaLinks.find(isVideoLink);
     
-    if (!videoUrl && !gameUrl) return;
+    const imageUrl = mediaLinks.find(isImageLink) || null;
+    if (!videoUrl && !gameUrl && !imageUrl) return;
     
     const profileData = currentApp?.profileCache?.get(event.pubkey) || {};
     const mirrorsFn =
@@ -8369,6 +8432,8 @@ async function processEventsToVideos(events, currentApp) {
       liveUrl: null,
       gameUrl: gameUrl || null,
       videoUrl: gameUrl ? null : (videoUrl || null),
+      imageUrl,
+      ...collectAlbumFromEvent(event, mediaLinks),
       youtubeId: null,
       text: textLines.join('\n'),
       likes: 0,
@@ -9378,7 +9443,7 @@ async function loadVideos() {
         imageUrl: imageUrl || null,
         imageUrls: albumInfo.imageUrls,
         albumSeconds: albumInfo.albumSeconds,
-        hash: mediaHash || extractMediaHashFromEvent(event) || '',
+        hash: mediaHash || (imageUrl && !videoUrl ? '' : extractMediaHashFromEvent(event)) || '',
         mirrors: mediaMirrors,
         fx: resolveFxValue(event, imageUrl),
         captions: (window.SosCaptionsFeed && typeof window.SosCaptionsFeed.parseFromEvent === 'function')
