@@ -233,3 +233,5 @@ main.policy {
 
 .policy__lang{margin:0 0 6px;text-align:left}
 .policy__lang a{display:inline-block;padding:8px 4px;font-weight:700}
+
+.sos010{white-space:nowrap;unicode-bidi:isolate}.sos010 b{font-weight:inherit;color:#ff2d55}.sos010 b+b{color:#22c55e}.sos010 b+b+b{color:#2d88ff}.sos010 i{font-style:normal;font-size:.72em;line-height:0;vertical-align:.38em;margin-inline-start:.06em;color:#fff}

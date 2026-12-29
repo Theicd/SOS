@@ -812,4 +812,20 @@
       }
       start();
     });
+
+  // The name SOS010 in its brand colours, after the sentence was translated.
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.note, .wait').forEach((p) => {
+      Array.from(p.childNodes).forEach((n) => {
+        if (n.nodeType !== 3 || !n.data.includes('SOS010')) return;
+        const at = n.splitText(n.data.indexOf('SOS010'));
+        at.splitText(6);
+        const name = document.createElement('span');
+        name.className = 'sos010';
+        name.dir = 'ltr';
+        ['S', 'O', 'S', '010'].forEach((x, i) => { name.appendChild(document.createElement(i < 3 ? 'b' : 'i')).textContent = x; });
+        at.replaceWith(name);
+      });
+    });
+  });
 })();

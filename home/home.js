@@ -90,12 +90,20 @@
   }
   $$('[data-device]').forEach((b) => b.addEventListener('click', () => setDevice(b.dataset.device)));
 
+  /** Text in which the name SOS010 has its brand colours. */
+  function named(node, text) {
+    node.textContent = '';
+    text.split('SOS010').forEach((part, i) => {
+      if (i) node.append($('.brand .sos010').cloneNode(true));
+      node.append(part);
+    });
+  }
   function show(what) {
     audio.pause();
     const film = what === 'movie';
     dialog.classList.toggle('film', film);
-    $('#modalTitle').textContent = { movie: t.intro, privacy: t.privacyTitle, download: t.devices }[what];
-    $('#info').textContent = what === 'privacy' ? t.privacyText : '';
+    named($('#modalTitle'), { movie: t.intro, privacy: t.privacyTitle, download: t.devices }[what]);
+    named($('#info'), what === 'privacy' ? t.privacyText : '');
     $('#film').hidden = !film;
     $('#devices').hidden = what !== 'download';
     $('#controls').hidden = film;
