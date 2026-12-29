@@ -13,11 +13,11 @@
 
   // The language of this page is the choice for everything that is opened from it.
   const other = lang === 'he' ? 'en' : 'he';
-  $('#lang').addEventListener('click', () => { try { localStorage.setItem('sos-ui-lang', other); } catch (_e) {} });
+  $$('.lang').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem('sos-ui-lang', other); } catch (_e) {} }));
   const keepChoice = () => { try { localStorage.setItem('sos-ui-lang', lang); } catch (_e) {} };
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
-    if (!a || a.id === 'lang' || a.getAttribute('href').startsWith('#')) return;
+    if (!a || a.classList.contains('lang') || a.getAttribute('href').startsWith('#')) return;
     keepChoice();
     if (a.classList.contains('community') && a.origin !== location.origin) {
       const u = new URL(a.href);
