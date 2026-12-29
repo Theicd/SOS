@@ -109,7 +109,7 @@ html[dir=rtl] .watch small{flex-direction:row-reverse}
 .tag{font-size:11px;font-weight:700;gap:5px}
 .mark{display:grid;place-items:center;color:#fff;flex:none;width:60px;height:60px;border-radius:18px;box-shadow:inset 0 1px 2px #ffffff5e,0 6px 18px #01081236}
 .mark svg{width:100%;height:100%}
-.mark.s{background:linear-gradient(147deg,#6dffe8,#23d9cd 56%,#20b3c1);color:#062b36}
+.mark.s{background:none}
 .mark.l{background:linear-gradient(138deg,#e55dff,#8644f8 60%,#4720af)}
 .tag .mark{width:20px;height:20px;border-radius:6px}
 .tabbar{position:absolute;inset:auto 0 0;height:53px;padding:0 19px 8px;justify-content:space-between;background:#07070dee}
@@ -461,7 +461,7 @@ details p a,.end a.code{color:var(--hi);text-decoration:underline;text-underline
 
 html[lang=en] h1{font-size:clamp(33px,3.95vw,56px);line-height:1.13;letter-spacing:-.05em}
 img.mark{object-fit:cover;background:#15161a}
-.tag .mark.l,.network .mark.l,.switch .mark.l{box-shadow:none}
+.mark.s,.tag .mark.l,.network .mark.l,.switch .mark.l{box-shadow:none}
 a.login{display:flex;align-items:center;gap:8px;font-weight:700;border:1px solid #ffffff38;background:#ffffff04;min-height:42px;border-radius:30px;padding:0 22px}
 #lang{display:flex;align-items:center;gap:8px;min-height:44px}#lang:hover{color:var(--hi)}
 .community{text-decoration:none}

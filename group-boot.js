@@ -3,33 +3,38 @@
  * הגדרה פגומה לא נופלת בשקט ל-SOS010: הקבוצה מקבלת תג חסום ומוצגת הודעה.
  *
  * המיתוג (שם ולוגו) מגיע משני מקורות: מה שנבחר בפתיחת הקבוצה, ומעליו מה שהמנהל שמר
- * בלוח הבקרה (הגדרות חתומות שמגיעות מהרשת). ב-SOS010 עצמו שום דבר כאן לא משתנה.
+ * בלוח הבקרה (הגדרות חתומות שמגיעות מהרשת).
+ *
+ * הכיכר (הקהילה הראשית) מקבלת כאן שם ולוגו לתצוגה בלבד: SOS_GROUP נשאר null, וכל קוד שמזהה
+ * לפיו את הקהילה הראשית (כתובת, הרשאות, PIN, פתיחת קהילות) עובד בדיוק כמו קודם.
  */
 (function initSosGroup(root) {
   'use strict';
 
   const raw = root.SOS_GROUP;
-  if (!raw) {
+  const square = !raw;
+  if (square) {
     root.SOS_GROUP = null;
-    return;
+    if (typeof root.document === 'undefined' || !/\/(videos|profile|profile-viewer)(\.html)?$/.test(root.location.pathname)) return;
   }
 
   const cleanName = (v) => String(v || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 40);
-  const tag = String(raw.networkTag || '').trim();
-  const admin = String(raw.adminPubkey || '').trim().toLowerCase();
-  const name = cleanName(raw.name);
-  const url = String(raw.admissionUrl || '').trim();
-  const logo = /^\.\/group-logo\.(png|webp)$/.test(String(raw.logo || '')) ? String(raw.logo) : '';
-  const about = String(raw.about || '').replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  const category = /^[a-z]{2,20}$/.test(String(raw.category || '')) ? String(raw.category) : '';
-  const repo = /^[\w-]{1,39}\/[\w.-]{1,100}$/.test(String(raw.repo || '')) ? String(raw.repo) : '';
+  const given = raw || { name: 'הכיכר', networkTag: 'israel-network' };
+  const tag = String(given.networkTag || '').trim();
+  const admin = String(given.adminPubkey || '').trim().toLowerCase();
+  const name = cleanName(given.name);
+  const url = String(given.admissionUrl || '').trim();
+  const logo = square ? './icons/square-logo.png' : /^\.\/group-logo\.(png|webp)$/.test(String(given.logo || '')) ? String(given.logo) : '';
+  const about = String(given.about || '').replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const category = /^[a-z]{2,20}$/.test(String(given.category || '')) ? String(given.category) : '';
+  const repo = /^[\w-]{1,39}\/[\w.-]{1,100}$/.test(String(given.repo || '')) ? String(given.repo) : '';
   const valid =
     /^sos-[a-z0-9-]{4,48}$/.test(tag) &&
     /^[0-9a-f]{64}$/.test(admin) &&
     !!name &&
     (url === '' || /^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(url));
 
-  root.SOS_GROUP = Object.freeze({
+  if (!square) root.SOS_GROUP = Object.freeze({
     valid,
     networkTag: valid ? tag : 'sos-invalid-group-config',
     name: valid ? name : 'הגדרת קהילה שגויה',
@@ -44,7 +49,7 @@
   if (typeof root.document === 'undefined') return;
   const doc = root.document;
 
-  if (!valid) {
+  if (!square && !valid) {
     doc.addEventListener('DOMContentLoaded', () => {
       const box = doc.createElement('div');
       box.textContent = 'קובץ הגדרות הקהילה (group-config.js) שגוי. צרו אותו מחדש בעמוד open-group.html.';
@@ -58,7 +63,9 @@
   const CACHE_KEY = 'sos_group_brand_v1_' + tag;
   const IMG = 'icons/sos-logo';
   /** SO CALL is one shared chat: its name and logo are the same in every group. */
-  const SOCALL = '.chat-panel';
+  /** In הכיכר the installed app and its windows also stay SOS010: that is the platform's app. */
+  const WIDE = './icons/square-logo-desktop.webp';
+  const SOCALL = '.chat-panel' + (square ? ',[class*="pwa"],.ppm-logo' : '');
 
   function safeLogo(ref) {
     const s = String(ref || '');
@@ -75,7 +82,7 @@
   }
 
   let brand = resolve();
-  try {
+  if (!square) try {
     brand = resolve(JSON.parse(root.localStorage.getItem(CACHE_KEY) || 'null'));
   } catch (_e) {}
 
@@ -87,6 +94,9 @@
       '<rect width="128" height="128" rx="30" fill="url(#g)"/><text x="64" y="67" fill="#fff" font-family="Rubik,Assistant,Arial,sans-serif" font-size="70" font-weight="700" text-anchor="middle" dominant-baseline="middle">' + letter + '</text></svg>'
     );
   }
+
+  /** The name in the language of the user: only הכיכר has one, other names are never translated. */
+  const shown = () => (square && root.SosLang ? root.SosLang.t(brand.name) : brand.name);
 
   function el(tagName, className, text) {
     const n = doc.createElement(tagName);
@@ -125,7 +135,7 @@
     const box = el('span', 'sgb-lockup');
     if (withLogo !== false) box.appendChild(logoImg('sgb-lockup__logo'));
     const len = Array.from(brand.name).length;
-    const title = el('span', 'sgb-lockup__name sgb-lockup__name--' + (len <= 9 ? 'l' : len <= 18 ? 'm' : 's'), brand.name);
+    const title = el('span', 'sgb-lockup__name sgb-lockup__name--' + (len <= 9 ? 'l' : len <= 18 ? 'm' : 's'), shown());
     title.dir = 'auto';
     box.appendChild(title);
     box.appendChild(bySos(false));
@@ -148,14 +158,19 @@
     at.querySelectorAll('.sos-loadnug__logo').forEach((n) => {
       n.textContent = '';
       n.dataset.sosBrand = 'lockup';
-      n.setAttribute('aria-label', brand.name + ' by SOS');
+      n.setAttribute('aria-label', shown() + ' by SOS');
       n.appendChild(lockup());
     });
     at.querySelectorAll('.primary-nav__desktop-logo').forEach((n) => {
       n.textContent = '';
       n.dataset.sosBrand = 'nav';
-      n.setAttribute('aria-label', brand.name + ' by SOS');
-      if (brand.logo) n.appendChild(logoImg('sgb-nav__logo'));
+      n.setAttribute('aria-label', shown() + ' by SOS');
+      if (square) {
+        const wide = el('img', 'sgb-nav__wide');
+        wide.src = WIDE;
+        wide.alt = '';
+        n.appendChild(wide);
+      } else if (brand.logo) n.appendChild(logoImg('sgb-nav__logo'));
       else {
         const t = el('span', 'sgb-nav__name', brand.name);
         t.dir = 'auto';
@@ -163,8 +178,11 @@
       }
       n.appendChild(bySos(true));
     });
+    if (square) at.querySelectorAll('h2').forEach((n) => {
+      if (/^(התחברות ל־|Log ?in to |Sign in to )SOS010$/i.test(n.textContent.trim())) n.textContent = n.textContent.replace('SOS010', shown());
+    });
     if (at === doc) {
-      doc.title = brand.name + ' · by SOS';
+      doc.title = shown() + ' · by SOS';
       doc.querySelectorAll('link[rel~="icon"]').forEach((l) => {
         l.removeAttribute('type');
         l.removeAttribute('sizes');
@@ -175,6 +193,7 @@
 
   /** Takes the name and logo from the verified, signed group settings. */
   function sync() {
+    if (square) return;
     const App = root.NostrApp || {};
     const store = App.GroupControlState || root.SosGroupControlState;
     if (!store || typeof store.getGroupSettings !== 'function') return;
@@ -207,11 +226,11 @@
   const css = el('style');
   css.id = 'sosGroupBrandCss';
   css.textContent = [
-    '.sos-group ' + SOCALL + ' img[src*="' + IMG + '"]{visibility:inherit!important}',
+    SOCALL.split(',').map((s) => '.sos-group ' + s + ' img[src*="' + IMG + '"],.sos-group img' + s + '[src*="' + IMG + '"]').join(',') + '{visibility:inherit!important}',
     '.sos-group img[src*="' + IMG + '"],.sos-group .sos-loadnug__logo:not([data-sos-brand]),.sos-group .primary-nav__desktop-logo:not([data-sos-brand])>*{visibility:hidden}',
     '.sgb-by{display:inline-flex;align-items:center;gap:.5em;direction:ltr;font:700 13px/1 Orbitron,Assistant,Rubik,system-ui,sans-serif;letter-spacing:.16em;color:#aeb9cc;text-decoration:none;filter:none;text-shadow:none;white-space:nowrap}',
     '.sgb-by__sos{display:inline-flex;font-weight:900;font-size:1.25em;letter-spacing:.06em}',
-    '.sgb-by__s1{color:#ff4d6f}.sgb-by__o{color:#34d071}.sgb-by__s2{color:#4c9bff}',
+    '.sgb-by__s1{color:#51a6ff}.sgb-by__o{color:#54f9c4}.sgb-by__s2{color:#ff4969}',
     'a.sgb-by:hover,a.sgb-by:focus-visible{color:#fff}',
     '.sos-group .sos-loadnug__logo{filter:none!important;letter-spacing:normal!important;display:block!important;width:100%;margin-bottom:clamp(8px,2.4vh,20px)}',
     '.sgb-lockup{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;direction:ltr}',
@@ -225,6 +244,9 @@
     '.sgb-nav__name{display:flex;flex:1 1 0;min-height:0;align-items:center;font:800 24px/1.12 Assistant,Rubik,system-ui,sans-serif;color:#fff;text-align:center;text-wrap:balance;overflow-wrap:anywhere;overflow:hidden}',
     '.primary-nav__desktop-logo .sgb-by{flex:0 0 auto;font-size:11px}',
     '.sos-group .top-bar__logo-img{border-radius:10px}',
+    // The wide logo of הכיכר fills the logo area of the side menu; BY SOS stands on its dark lower edge.
+    '.sgb-nav__wide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.sgb-nav__wide+.sgb-by{position:absolute;bottom:7px;left:0;right:0;justify-content:center}',
+    square ? 'html.sos-group body:has(.videos-feed) .top-bar .app-logo img.top-bar__logo-img{object-fit:contain!important;border-radius:0!important}' : '',
     '@media (max-height:720px){.sgb-lockup{gap:8px}.sgb-lockup__logo{width:60px;height:60px;border-radius:16px}.sgb-lockup__name--l{font-size:2.2rem}.sgb-lockup__name--m{font-size:1.7rem}.sgb-lockup__name--s{font-size:1.35rem}}',
   ].join('\n');
   (doc.head || doc.documentElement).appendChild(css);
@@ -244,7 +266,7 @@
   root.addEventListener('sos-first-group-state-changed', sync);
   // The same admin may have the site open in another tab.
   root.addEventListener('storage', (e) => {
-    if (e.key !== CACHE_KEY) return;
+    if (square || e.key !== CACHE_KEY) return;
     try {
       brand = resolve(JSON.parse(e.newValue || 'null'));
       apply();
