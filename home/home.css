@@ -259,7 +259,7 @@ dialog[open]{animation:show .21s ease-out both}
 }
 @media(max-width:760px){
  :root{--g:clamp(18px,5vw,29px)}
- .bar{height:68px;gap:10px}
+ .bar{height:68px;gap:10px;direction:ltr}html[dir=rtl] .bar nav{direction:rtl}
  .brand{font-size:24px;gap:6px}.brand img{width:36px;height:36px}
  .hero{display:flex;flex-direction:column;text-align:center;padding-block:39px 22px}
  .lead{width:100%;max-width:540px;padding:0}
