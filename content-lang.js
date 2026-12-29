@@ -149,7 +149,7 @@
     box.append(...nodes, doc.createTextNode(' '), toggle);
     el.replaceChildren(box, ...buttons);
     st.now = textOf(el);
-    el.dir = translated ? (RTL.test(target) ? 'rtl' : 'ltr') : 'auto';
+    box.dir = translated ? (RTL.test(target) ? 'rtl' : 'ltr') : 'auto';
   }
 
   async function handle(el) {

@@ -1111,7 +1111,7 @@ html.sos-live-veil .videos-feed__media[data-media-type="p2p-live"] video {
 }
 
 html.sos-live-veil .videos-feed__media[data-media-type="p2p-live"]:not(.videos-p2p-live--ended)::after {
-  content: 'בודקים את התוכן…';
+  content: var(--sos-t-checking, 'בודקים את התוכן…');
   position: absolute;
   inset: 0;
   z-index: 3;

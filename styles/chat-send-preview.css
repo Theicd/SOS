@@ -128,7 +128,7 @@
 }
 
 .chat-conversation.chat-send-preview-open .chat-composer__icon--file.chat-composer__icon--trash::after {
-  content: 'בטל';
+  content: var(--sos-t-cancel, 'בטל');
 }
 
 .chat-send-preview__hint {

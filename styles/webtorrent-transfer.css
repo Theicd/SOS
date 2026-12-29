@@ -545,7 +545,7 @@
 /* טולטיפ בדסקטופ */
 @media (min-width: 769px) {
   .chat-composer__icon--file::after {
-    content: 'צרף קובץ';
+    content: var(--sos-t-attach, 'צרף קובץ');
     position: absolute;
     bottom: 100%;
     left: 50%;

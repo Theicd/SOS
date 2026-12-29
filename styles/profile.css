@@ -2635,7 +2635,7 @@
   }
   
   .profile-cover__name:empty::before {
-    content: 'טוען...';
+    content: var(--sos-t-loading, 'טוען...');
     color: rgba(255,255,255,0.5);
   }
 }

@@ -2,7 +2,8 @@
  * שפת הממשק: שייכת למשתמש ולא לקהילה. נטען ראשון בכל דף, לפני כל טקסט.
  *
  * עברית היא שפת הקוד. כשהמשתמש בעברית הקובץ הזה לא נוגע בדף. בשפה אחרת הוא טוען מילון (lang/<שפה>.js),
- * מחליף כל טקסט ממשק ברגע שהוא נכנס לדף (לפני הציור על המסך), והופך את כיוון הדף.
+ * מחליף כל טקסט ממשק ברגע שהוא נכנס לדף (לפני הציור על המסך). רק המילים מתחלפות: סידור המסך, מיקום
+ * הכפתורים והעיצוב זהים לעברית. דף שכולו טקסט לקריאה (פתיחת קהילה) מבקש היפוך כיוון בעצמו עם data-flip.
  * טקסט שכתבו אנשים (פוסטים, תגובות, הודעות) לא מתורגם כאן: ראו content-lang.js. הודעות SO-CALL לא מתורגמות בכלל.
  *
  * הבחירה: ידנית (נשמרת ועוברת בקישור לקהילות אחרות עם ?lang=), אחרת לפי שפת הדפדפן ואזור הזמן. אין איתור מיקום.
@@ -13,7 +14,7 @@
   const KEY = 'sos-ui-lang';
   const UI = ['he', 'en'];
   const RTL = ['he', 'ar', 'fa', 'yi', 'ur'];
-  const VERSION = '20261230b';
+  const VERSION = '20261230c';
   const doc = root.document;
   const nav = root.navigator || {};
   const HE = /[\u0590-\u05FF]/;
@@ -48,6 +49,7 @@
   /** A page that is written in one language, such as the English policy pages, says so itself. */
   const page = (doc && doc.currentScript && doc.currentScript.getAttribute('data-page')) || '';
   const lang = page || chosen || automatic();
+  const flip = !!(doc && doc.currentScript && doc.currentScript.hasAttribute('data-flip')) && RTL.indexOf(lang) === -1;
   /** The language people's posts and comments are shown in: the same choice, or the language of the browser. */
   const content = chosen || (lang === 'he' ? 'he' : two((nav.languages && nav.languages[0]) || nav.language) || 'en');
 
@@ -267,10 +269,10 @@
 
   // ---------------------------------------------------------------- a language other than Hebrew
 
-  html.dir = api.rtl ? 'rtl' : 'ltr';
+  if (flip) html.dir = 'ltr';
   html.classList.add('sos-lang-' + lang);
   root.SosLangDict = function (dict) { prepare(dict); };
-  if (!api.rtl) {
+  if (flip) {
     const turn = doc.createElement('style');
     turn.setAttribute('data-ltr', '1');
     turn.textContent = ['fa-arrow-right', 'fa-arrow-left', 'fa-arrow-right-long', 'fa-arrow-left-long', 'fa-chevron-right', 'fa-chevron-left', 'fa-angle-right', 'fa-angle-left'].map((c) => '.' + c).join(',') + '{transform:scaleX(-1)}';
@@ -286,6 +288,55 @@
   /** Sent by the program in someone's name when a first contact is made. */
   const PROGRAM_LINES = ['רוצה לשלוח לך הודעה. אפשר לענות לי כאן.', 'אישרתי. אפשר לכתוב לי.'];
   const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'aria-description', 'data-tooltip', 'data-title', 'data-label', 'label'];
+  const NUMBER_FIRST = /^\d[\d:.,/ ]*\s?[A-Za-z]/;
+
+  // ---- the page keeps the direction of the Hebrew one, so a sentence has to say that it runs from left to right.
+  const rtlPage = !flip && !api.rtl;
+  const SENTENCE = /^(A|B|STRONG|EM|I|U|SMALL|CODE|BR|SPAN|BDI|LABEL|TIME)$/;
+  const PLAIN = /^[A-Za-z][^\u0590-\u05FF]*[A-Za-z0-9]$/;
+  let waiting = new Set();
+  function order(node) { if (rtlPage) waiting.add(node); }
+  /** Reads everything first and writes after it, so the browser calculates the page once. */
+  function settle() {
+    if (parsing || !waiting.size) return;
+    const list = waiting;
+    waiting = new Set();
+    const plan = new Map();
+    const isolate = [];
+    list.forEach((node) => {
+      let box = node.parentElement;
+      if (!box || !box.isConnected || !box.style || box.nodeName === 'OPTION') return;
+      let cs = root.getComputedStyle(box);
+      while (/^(inline|contents)$/.test(cs.display) && box.parentElement) { box = box.parentElement; cs = root.getComputedStyle(box); }
+      if (cs.direction !== 'rtl') return;
+      if (!plan.has(box)) {
+        const words = /^(block|inline-block|table-cell)$/.test(cs.display) && Array.from(box.children).every((c) => SENTENCE.test(c.nodeName) && c.textContent.trim() + (c.nodeName === 'BR' ? '1' : '') !== '' && root.getComputedStyle(c).display === 'inline');
+        const even = cs.paddingLeft === cs.paddingRight && cs.marginLeft === cs.marginRight && cs.borderLeftWidth === cs.borderRightWidth && !/absolute|fixed/.test(cs.position);
+        plan.set(box, words ? { mode: even ? 'ltr' : 'auto', right: /^(start|-webkit-auto|auto)$/.test(cs.textAlign) } : null);
+      }
+      if (!plan.get(box) && !PLAIN.test(node.data.trim())) isolate.push(node);
+    });
+    plan.forEach((p, box) => { if (p) box.setAttribute('data-words', p.mode + (p.right ? ' right' : '')); });
+    isolate.forEach((node) => {
+      const v = node.data;
+      if (v.indexOf('\u2066') !== -1) return;
+      const s = v.trim();
+      node.data = v.replace(s, () => '\u2066' + s + '\u2069');
+    });
+  }
+  if (rtlPage) {
+    const css = doc.createElement('style');
+    css.textContent = '[data-words^="ltr"]{direction:ltr!important}[data-words^="auto"]{unicode-bidi:plaintext}:where([data-words$="right"]){text-align:right}'
+      + 'input::placeholder,textarea::placeholder{unicode-bidi:plaintext;text-align:right}'
+      // What people wrote keeps its place, and an English sentence ends on its own side.
+      + '.videos-feed__content,.videos-comment-text,.feed-comment__text,.feed-post__content,.explore-card__text,.chat-message__text{unicode-bidi:plaintext}:where(.videos-feed__content,.videos-comment-text,.feed-comment__text,.feed-post__content,.explore-card__text,.chat-message__text){text-align:right}'
+      // The buttons of the bottom bar are as wide as with the Hebrew words, so each stays in its place.
+      + '@media (max-width:768px){'
+        + [['[data-nav="videos"]', 44], ['#notificationsToggle', 58.4], ['#messagesToggle', 49.8], ['[data-nav="profile"]', 73.5]].map((x) => 'body .primary-nav>.nav-item' + x[0] + '{width:' + x[1] + 'px!important;min-width:0!important;flex:none!important}').join('')
+        + '.primary-nav>.nav-item>span:not(.nav-item__badge){white-space:nowrap}}'
+      + ':root{--sos-t-cancel:"Cancel";--sos-t-attach:"Attach file";--sos-t-loading:"Loading...";--sos-t-checking:"Checking the content…"}';
+    (doc.head || html).appendChild(css);
+  }
   const BACK = { '→': '←', '←': '→' };
   let parsing = true;
 
@@ -294,13 +345,14 @@
     if (!v || !entries) return;
     const p = node.parentElement;
     if (!p) return;
-    if (!HE.test(v)) {
-      const k = v.trim();
-      if (BACK[k] && p.closest('button,a')) { if (!p.__sosArrow) { p.__sosArrow = 1; node.data = v.replace(k, BACK[k]); } }
-      return;
-    }
     const tag = p.nodeName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return;
+    if (!HE.test(v)) {
+      const k = v.trim();
+      if (flip && BACK[k] && p.closest('button,a')) { if (!p.__sosArrow) { p.__sosArrow = 1; node.data = v.replace(k, BACK[k]); } }
+      else if (NUMBER_FIRST.test(k) && !p.closest(PEOPLE)) order(node);
+      return;
+    }
     if (p.closest('[data-lang-switch]')) return;
     if (p.closest(PEOPLE) && !p.closest('button') && !SYSTEM_LINE.test(v.trim())) {
       // The last line of a chat in the list is either a message or a remark of the program ("no messages yet").
@@ -309,7 +361,7 @@
     }
     if (v.trim() === 'על' && /initials/.test(p.className)) { node.data = 'N'; return; }
     const out = t(v);
-    if (out !== v) node.data = out;
+    if (out !== v) { node.data = out; order(node); }
   }
 
   function attributes(el) {
@@ -320,7 +372,7 @@
         if (out !== v) el.setAttribute(a, out);
       }
     }
-    if (el.getAttribute('dir') === 'rtl' && !api.rtl && !el.closest(PEOPLE)) el.setAttribute('dir', 'ltr');
+    if (flip && el.getAttribute('dir') === 'rtl' && !el.closest(PEOPLE)) el.setAttribute('dir', 'ltr');
     if ((el.type === 'button' || el.type === 'submit') && el.nodeName === 'INPUT' && HE.test(el.value)) el.value = t(el.value);
   }
 
@@ -330,11 +382,11 @@
     if (name === 'LINK') {
       const href = el.getAttribute('href') || '';
       const m = el.rel === 'stylesheet' && LOCAL_CSS.exec(href);
-      if (m && !api.rtl && m[1].indexOf('styles/ltr/') !== 0) el.setAttribute('href', './styles/ltr/' + m[1].replace(/\//g, '__') + '.css' + (m[2] || ''));
+      if (m && flip && m[1].indexOf('styles/ltr/') !== 0) el.setAttribute('href', './styles/ltr/' + m[1].replace(/\//g, '__') + '.css' + (m[2] || ''));
       return;
     }
     if (name === 'STYLE') {
-      if (!api.rtl && !el.__sosLtr && el.textContent && !el.hasAttribute('data-ltr')) {
+      if (flip && !el.__sosLtr && el.textContent && !el.hasAttribute('data-ltr')) {
         el.__sosLtr = 1;
         const css = mirrorCss(el.textContent);
         if (css !== el.textContent) el.textContent = css;
@@ -343,7 +395,7 @@
     }
     if (el.hasAttributes()) {
       attributes(el);
-      const st = !api.rtl && el.getAttribute('style');
+      const st = flip && el.getAttribute('style');
       if (st && !el.closest(PEOPLE)) {
         if (parsing) {
           const out = mirrorBlock(st, '');
@@ -375,13 +427,16 @@
       } else if (r.type === 'characterData') text(r.target);
       else if (HE.test(r.target.getAttribute(r.attributeName) || '') || r.attributeName === 'dir') attributes(r.target);
     }
+    settle();
   }).observe(doc, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS.concat('dir') });
 
   function sweep() {
     walk(html);
     doc.title = t(doc.title);
+    parsing = false;
+    settle();
   }
-  doc.addEventListener('DOMContentLoaded', () => { sweep(); parsing = false; });
+  doc.addEventListener('DOMContentLoaded', () => { sweep(); });
 
   // Browser dialogs, system notifications and dates do not pass through the page.
   ['alert', 'confirm', 'prompt'].forEach((k) => {
