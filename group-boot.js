@@ -19,7 +19,7 @@
   }
 
   const cleanName = (v) => String(v || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 40);
-  const given = raw || { name: 'הכיכר', networkTag: 'israel-network' };
+  const given = raw || { name: 'The Square', networkTag: 'israel-network' };
   const tag = String(given.networkTag || '').trim();
   const admin = String(given.adminPubkey || '').trim().toLowerCase();
   const name = cleanName(given.name);
@@ -95,8 +95,8 @@
     );
   }
 
-  /** The name in the language of the user: only הכיכר has one, other names are never translated. */
-  const shown = () => (square && root.SosLang ? root.SosLang.t(brand.name) : brand.name);
+  /** The name of a community is the same in every language. */
+  const shown = () => brand.name;
 
   function el(tagName, className, text) {
     const n = doc.createElement(tagName);
