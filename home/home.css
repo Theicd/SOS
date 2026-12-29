@@ -480,3 +480,6 @@ a.login{display:flex;align-items:center;gap:8px;font-weight:700;border:1px solid
 nav .lang-row{display:none}
 @media(max-width:850px){html[dir=rtl] nav [dir=ltr]{justify-content:flex-end}#lang{display:none}nav .lang-row{display:flex;gap:9px}nav .lang-row *{border:0}nav .lang-row .i{width:18px;height:18px}}
 :lang(en) .over span{white-space:nowrap}@media(max-width:980px){:lang(en) .over{letter-spacing:.035em}}@media(max-width:350px){:lang(en) .over{font-size:10px;letter-spacing:.02em}}
+html[lang=he] h1{font-size:clamp(33px,4.05vw,58px)}html[lang=en] h1{font-size:clamp(28px,3.3vw,47px)}
+@media(max-width:980px){html[lang=he] h1{font-size:4vw}html[lang=en] h1{font-size:3.25vw}}
+@media(max-width:760px){html[lang=he] h1{font-size:clamp(27px,9.1vw,55px)}html[lang=en] h1{font-size:clamp(21px,6.75vw,42px)}}
