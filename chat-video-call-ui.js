@@ -1239,7 +1239,7 @@
     closeIncomingVideoNotification();
     invalidateToneSession();
     hideIncomingFx();
-    setStatus('מחובר');
+    setStatus(window.SosLang && window.SosLang.lang !== 'he' ? window.SosLang.t('השיחה מחוברת') : 'מחובר');
     showControls();
     startTimer();
     try {

@@ -3,29 +3,33 @@
 <head>
     <meta charset="UTF-8" />
     <script src="./group-config.js"></script>
-    <script src="./group-boot.js?v=3"></script>
+    <script src="./group-boot.js?v=20261230b"></script>
+    <script src="./sos-lang.js?v=20261230b"></script>
     <!-- Open Graph קודם לכל – וואטסאפ קורא רק את תחילת ה-head | HYPER CORE TECH -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="SOS" />
+    <meta property="og:site_name" content="SOS010" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="SOS010 – נשארים מחוברים לקהילה" />
-    <meta property="og:description" content="אותו ממשק מלא בשגרה ובחירום. בחירום נמשכות הודעות טקסט, הודעות קוליות ופוסט וידאו לכולם ברשת. התמונות נדחסות יותר והתעבורה מוגבלת." />
+    <meta property="og:title" content="Your own social network. Connected to the world." />
+    <meta property="og:description" content="A platform for independent communities: your own social network with your name, logo and address, plus SO-CALL for encrypted messages and calls. Connected to every other community." />
     <meta property="og:url" content="https://sos010.com/" />
-    <meta property="og:image" content="https://sos010.com/icons/sos-og.jpg" />
-    <meta property="og:image:secure_url" content="https://sos010.com/icons/sos-og.jpg" />
+    <meta property="og:image" content="https://sos010.com/home/share-en.jpg" />
+    <meta property="og:image:secure_url" content="https://sos010.com/home/share-en.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="SOS010 – נשארים מחוברים לקהילה" />
-    <meta name="twitter:description" content="במצבי חירום קיצוניים ובשגרה. חיבור מקומי בין מכשירים כשהרשת כבויה, ובשגרה ממשק קהילתי מוצפן." />
-    <meta name="twitter:image" content="https://sos010.com/icons/sos-og.jpg" />
+    <meta name="twitter:title" content="Your own social network. Connected to the world." />
+    <meta name="twitter:description" content="A platform for independent communities: your own social network with your name, logo and address, plus SO-CALL for encrypted messages and calls. Connected to every other community." />
+    <meta name="twitter:image" content="https://sos010.com/home/share-en.jpg" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta http-equiv="Permissions-Policy" content="interest-cohort=(), geolocation=(), payment=(), usb=(), bluetooth=()" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light">
-    <title>SOS010 – נשארים מחוברים לקהילה</title>
-    <meta name="description" content="נשארים מחוברים לקהילה במצבי חירום קיצוניים ובשגרה. אותו ממשק ממשיך בחירום: הודעות טקסט, הודעות קוליות, ופוסט וידאו שכולם ברשת רואים. התמונות נדחסות יותר והתעבורה מוגבלת." />
+    <title>SOS010 | Your own social network. Connected to the world.</title>
+    <link rel="alternate" hreflang="en" href="https://sos010.com/en/" />
+    <link rel="alternate" hreflang="he" href="https://sos010.com/he/" />
+    <link rel="alternate" hreflang="x-default" href="https://sos010.com/en/" />
+    <meta name="description" content="A platform for independent communities: your own social network with your name, logo and address, plus SO-CALL for encrypted messages and calls. Connected to every other community." />
     <!-- חלק PWA (index.html) – קישור ל-manifest והגדרות iOS | HYPER CORE TECH -->
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/sos-app-icon-180.png?v=20260726e" />
@@ -58,6 +62,26 @@
             ['/', `/${repoSegmentLower}`, `/${repoSegmentLower}/`].filter(Boolean)
           );
           const isRootPath = hasRepoSegment ? rootCandidates.has(lowerPath) : lowerPath === '/';
+
+          /**
+           * דף הבית (/he/ או /en/) מוצג רק למי שמגיע לכתובת הראשית של SOS010 בפעם הראשונה.
+           * מי שכבר נכנס פעם, קהילות אחרות, האפליקציה, קישורים עם פרמטרים וכפתורים בתוך האתר ממשיכים לפיד כמו תמיד.
+           */
+          const isFirstVisit = () => {
+            if (window.SOS_GROUP || !isRootPath || isIndexFile || window.location.hash) return false;
+            if (!/^(www\.)?sos010\.com$|^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return false;
+            if (/SOSNativeShell\//i.test(navigator.userAgent) || window.AndroidBridge || navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) return false;
+            // Parameters that social networks add to a shared link do not count.
+            if ([...new URLSearchParams(window.location.search).keys()].some((k) => !/^(fbclid|gclid|igshid|igsh|ttclid|mibextid|utm_\w+|ref|si)$/i.test(k))) return false;
+            const own = /^(sos-ui-lang|sos_groups_v\d|sos_group_names_v1|sos_group_(grant|opened|flow|resume)_v1|nostr_relay_urls|nostr_p2p_relays|nostr_blocked_relays)$/;
+            return !Object.keys(localStorage).some((k) => /^(nostr|sos)/i.test(k) && !own.test(k));
+          };
+          let first = false;
+          try { first = isFirstVisit(); } catch (e) {}
+          if (first) {
+            window.location.replace(window.location.origin + '/' + (window.SosLang ? window.SosLang.lang : 'en') + '/');
+            return;
+          }
 
           if (!isVideosFile && (isRootPath || isIndexFile)) {
             const basePath = hasRepoSegment ? `/${repoSegmentOriginal}/` : '/';
@@ -622,7 +646,7 @@
     <script src="./utils.js?v=20261224e1"></script>
     <script src="./nostr-event-integrity.js?v=20261226a"></script>
     <script src="./keys.js?pkg=889&k=1"></script>
-    <script src="./f5b6w-handoff-client.js?pkg=899i"></script>
+    <script src="./f5b6w-handoff-client.js?v=20261230b&pkg=899i"></script>
     <script src="./identity-lifecycle.js?v=20261224c1"></script>
     <script src="./nsfw-check.js?v=20261227nsfw6"></script>
     <script src="./profile.js?v=20261227b"></script>
@@ -684,10 +708,10 @@
     <script src="./call-signal-e2ee.js?v=20261228b"></script>
     <script src="./chat-voice-call.js?v=20261228b"></script>
     <script src="./sw-register.js?pkg=889"></script>
-    <script src="./chat-voice-call-ui.js?v=20260929bg1&x=1"></script>
+    <script src="./chat-voice-call-ui.js?v=20261230b&x=1"></script>
     <!-- חלק שיחות וידאו (index.html) – טעינת מודולי וידאו לאחר הקול -->
     <script src="./chat-video-call.js?v=20261228b"></script>
-    <script src="./chat-video-call-ui.js?v=20260929bg1&x=1"></script>
+    <script src="./chat-video-call-ui.js?v=20261230b&x=1"></script>
     <!-- חלק שידור חי (index.html) – טעינת מודולי שידור חי -->
     <script src="./live-stream.js?v=20261227f"></script>
     <script src="./live-guard.js?v=1"></script>
@@ -704,7 +728,7 @@
     <script src="./follow-service.js"></script>
     <script src="./admin-2fa-protocol.js?v=20261226a"></script>
     <script src="./feed-seal.js?v=20261206vid4"></script>
-    <script src="./approval-gate.js?v=20261229a"></script>
+    <script src="./approval-gate.js?v=20261230b"></script>
     <script src="./feed.js?v=20261229a"></script>
 <script src="./app.js?v=20261228b&pkg=889&k=1"></script>
     <script src="./sos-crypto-signer.js?pkg=889"></script>

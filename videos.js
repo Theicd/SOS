@@ -7642,12 +7642,13 @@ async function copyPostShareLink(eventId) {
 
 function openExternalShare(eventId, network) {
   const link = buildPostShareUrl(eventId);
-  const text = `סרטון ב-SOS: ${link}`;
+  const say = (s) => (window.SosLang ? window.SosLang.t(s) : s);
+  const text = say(`סרטון ב-SOS: ${link}`);
   let target = '';
   if (network === 'whatsapp') {
     target = `https://wa.me/?text=${encodeURIComponent(text)}`;
   } else if (network === 'telegram') {
-    target = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('סרטון ב-SOS')}`;
+    target = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(say('סרטון ב-SOS'))}`;
   }
   if (!target) return;
   try {

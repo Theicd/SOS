@@ -1,5 +1,6 @@
 /*
- * פתיחת קבוצה חדשה בשלושה שלבים: שם, מפתח, והקמה אוטומטית ב-GitHub של פותח הקבוצה.
+ * פתיחת קהילה חדשה, בלי בקשה מראש: שם ולוגו, חיבור GitHub, מפתח, והקמה אוטומטית ב-GitHub של פותח הקהילה.
+ * הקהילה עולה מיד. לאינדקס של SOS היא נכנסת אחרי שהמנהל שלה נכנס אליה והמנהל הראשי אישר (group-requests.js).
  * open-group.html?update=<חשבון>/<מאגר> — עדכון קבוצה קיימת לגרסה האחרונה, באותו חיבור. לכאן שולחת הכרטיסייה באתר הקבוצה.
  * מפתח המנהל נוצר בדפדפן ואינו נשמר ואינו נשלח. אסימון GitHub נשאר בזיכרון הדף בלבד ומבוטל בסוף.
  */
@@ -30,22 +31,26 @@
   let logo = '';
   let secretText = '';
   let config = null;
+  let browserNeeded = false;
 
+  const tr = (s) => (window.SosLang ? window.SosLang.t(s) : s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const cleanName = (v) => String(v || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 40);
+  const cleanAbout = (v) => String(v || '').replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
   const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
   const say = (text, busy) => {
     $('status').textContent = text || '';
     $('status').className = busy ? 'busy' : '';
   };
-  /** Which of the five opening stages each screen belongs to. */
-  const STAGE = { stepResume: 2, stepName: 1, stepKey: 3, stepRun: 4, stepDone: 5 };
+  /** Which of the four opening stages each screen belongs to. */
+  const STAGE = { stepName: 0, stepGithub: 1, stepResume: 1, stepKey: 2, stepRun: 3, stepDone: 4 };
   const show = (id) => {
-    ['stepBlocked', 'stepResume', 'stepName', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
+    ['stepBlocked', 'stepResume', 'stepIntro', 'stepName', 'stepGithub', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
     $('journey').hidden = !(id in STAGE);
     if (id in STAGE) stage(STAGE[id]);
-    if (id !== 'stepName' && id !== 'stepUpdateStart' && id !== 'stepResume') $('inApp').hidden = true;
+    $('inApp').hidden = !(browserNeeded && ['stepIntro', 'stepGithub', 'stepUpdateStart', 'stepResume'].indexOf(id) !== -1);
     document.body.classList.toggle('update', id.indexOf('stepUpdat') === 0);
+    document.body.classList.toggle('open', id.indexOf('stepUpdat') !== 0);
     document.body.classList.toggle('busy', id === 'stepUpdating');
     window.scrollTo(0, 0);
   };
@@ -120,16 +125,18 @@
     const target = new URLSearchParams(location.search).get('update');
     if (target) url.searchParams.set('update', target);
     else if (grant && grant.root) url.searchParams.set('go', 'root');
-    else if (grant && grant.requestId) {
-      url.searchParams.set('go', grant.requestId);
-      url.searchParams.set('name', cleanName($('groupName').value) || grant.name || '');
+    else {
+      if (grant && grant.requestId) url.searchParams.set('go', grant.requestId);
+      const name = cleanName($('groupName').value) || (grant && grant.name) || '';
+      if (name) url.searchParams.set('name', name);
     }
     return url;
   }
 
   function offerBrowser() {
     if (testServer || !insideApp()) return;
-    $('inApp').hidden = false;
+    browserNeeded = true;
+    if (!$('stepIntro').hidden || !$('stepUpdateStart').hidden || !$('stepResume').hidden || !$('stepGithub').hidden) $('inApp').hidden = false;
     if (/Android/i.test(navigator.userAgent)) {
       const u = linkHere();
       $('openChrome').href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=com.android.chrome;end';
@@ -171,7 +178,28 @@
     });
   }
 
-  $('groupName').addEventListener('input', () => { $('connect').disabled = !cleanName($('groupName').value); });
+  /** The name decides everything else, so a taken one is said right away. */
+  function checkName() {
+    const name = cleanName($('groupName').value);
+    const taken = !!name && !$('groupName').readOnly && window.SosGroupNames.rememberedAsTaken(name);
+    $('nameNote').textContent = taken ? 'השם הזה כבר תפוס. בחר שם אחר' : '';
+    $('nameNote').hidden = !taken;
+    $('toGithub').disabled = !name || taken || checkingLogo;
+    return !!name && !taken;
+  }
+  let checkingLogo = false;
+  $('groupName').addEventListener('input', checkName);
+  $('groupCategory').append(...window.SosGroupNames.CATEGORIES.map((c) => new Option(c.label, c.id)));
+  $('groupCategory').value = 'community';
+  $('begin').addEventListener('click', askName);
+  $('backToName').addEventListener('click', () => { say(''); show('stepName'); });
+  $('toGithub').addEventListener('click', () => {
+    if (!checkName()) return;
+    say('');
+    if (testServer) return askKey(cleanName($('groupName').value));
+    offerBrowser();
+    show('stepGithub');
+  });
   $('logoFile').addEventListener('change', async () => {
     const file = $('logoFile').files[0];
     logo = '';
@@ -179,10 +207,12 @@
     say('');
     if (!file) return;
     const Check = window.SosNsfwCheck;
-    $('connect').disabled = true;
+    checkingLogo = true;
+    checkName();
     say(Check.CHECKING_MESSAGE);
     const verdict = await Check.checkMedia(file);
-    $('connect').disabled = !cleanName($('groupName').value);
+    checkingLogo = false;
+    checkName();
     if (!verdict.ok) {
       $('logoFile').value = '';
       say(Check.messageFor(verdict));
@@ -200,11 +230,9 @@
 
   $('connect').addEventListener('click', async () => {
     const name = cleanName($('groupName').value);
-    if (!name) return;
-    if (testServer) return askKey(name);
-    if (!$('groupName').readOnly && window.SosGroupNames.rememberedAsTaken(name)) return say('השם הזה כבר תפוס. בחר שם אחר');
+    if (!checkName()) return show('stepName');
     $('connect').disabled = true;
-    if (!(await connectGitHub({ name, logo }))) $('connect').disabled = false;
+    if (!(await connectGitHub({ name, logo, about: cleanAbout($('groupAbout').value), category: $('groupCategory').value }))) $('connect').disabled = false;
   });
 
   /** Leaves to GitHub and comes back to this page; `extra` is what to continue with. */
@@ -305,10 +333,13 @@
 
   // ---------------------------------------------------------------- שלב 2: מפתח
 
-  function askKey(name) {
+  function askKey(name, extra) {
+    const more = extra || { about: cleanAbout($('groupAbout').value), category: $('groupCategory').value };
     const sk = NT.generateSecretKey();
     config = { name, networkTag: 'sos-' + hex(8), adminPubkey: NT.getPublicKey(sk), admissionUrl: '' };
     if (logo) config.logo = './' + LOGO_FILE;
+    config.category = window.SosGroupNames.category(more.category);
+    if (cleanAbout(more.about)) config.about = cleanAbout(more.about);
     secretText = NT.nip19.nsecEncode(sk);
     sk.fill(0);
     $('keyGroupName').textContent = name;
@@ -322,7 +353,7 @@
   $('keySaved').addEventListener('change', () => { $('create').disabled = !$('keySaved').checked; });
   $('saveKey').addEventListener('click', () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['מפתח המנהל של הקבוצה: ' + config.name + '\n' + secretText + '\n'], { type: 'text/plain;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([tr('מפתח המנהל של הקהילה: ' + config.name + ' ').trim() + '\n' + secretText + '\n'], { type: 'text/plain;charset=utf-8' }));
     a.download = 'SOS-group-admin-key.txt';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -330,7 +361,7 @@
   if (typeof navigator.share === 'function') {
     $('shareKey').hidden = false;
     $('shareKey').addEventListener('click', () => {
-      navigator.share({ title: 'מפתח המנהל', text: 'מפתח המנהל של הקבוצה ' + config.name + ' (סודי):\n' + secretText }).catch(() => {});
+      navigator.share({ title: 'מפתח המנהל', text: tr('מפתח המנהל של הקהילה ' + config.name + ' (סודי):') + '\n' + secretText }).catch(() => {});
     });
   }
   async function copy(text, field, done) {
@@ -343,6 +374,7 @@
     }
   }
   $('copyKey').addEventListener('click', () => copy(secretText, $('keyText')));
+  $('copyKeyAgain').addEventListener('click', () => copy(secretText, null, 'המפתח הועתק'));
   $('copyUrl').addEventListener('click', () => copy($('siteUrl').href));
 
   // ---------------------------------------------------------------- שלב 3: הקמה
@@ -380,7 +412,7 @@
     const base = '/repos/' + login + '/' + repo;
     const current = await readConfig(repo);
     if (current.indexOf(config.networkTag) !== -1) return; // ניסיון חוזר אחרי שההגדרה כבר נשמרה
-    if (/networkTag/.test(current)) throw new Stop('בחשבון הזה כבר יש קבוצה. רענן את הדף כדי לעדכן אותה');
+    if (/networkTag/.test(current)) throw new Stop('בחשבון הזה כבר יש קהילה. רענן את הדף כדי לעדכן אותה');
     const head = (await gh('GET', base + '/git/ref/heads/main')).data.object.sha;
     const root = (await gh('GET', base + '/git/commits/' + head)).data.tree.sha;
     const names = (await gh('GET', base + '/git/trees/' + root)).data.tree.map((t) => t.path);
@@ -412,10 +444,14 @@
   }
 
   function finish(url, ready) {
-    $('doneTitle').textContent = ready ? 'הקבוצה מוכנה' : 'הקבוצה הוקמה, והאתר יעלה בדקות הקרובות';
+    $('doneTitle').textContent = ready ? 'הקהילה באוויר' : 'הקהילה הוקמה, והאתר יעלה בדקות הקרובות';
     $('siteUrl').textContent = url;
     $('siteUrl').href = url;
-    $('siteOpen').href = url;
+    // The new site opens on the sign-in window, in the language that was chosen here.
+    const enter = new URL(url);
+    enter.searchParams.set('owner', '1');
+    $('siteOpen').href = window.SosLang ? window.SosLang.carry(enter.href) : enter.href;
+    $('copyKeyAgain').hidden = !secretText;
     say('');
     show('stepDone');
   }
@@ -464,7 +500,7 @@
       body: JSON.stringify(plain),
     }).catch(() => null);
     if (!res || !res.ok) {
-      say('יצירת הקבוצה נכשלה. ודא שחלון השרת פתוח ונסה שוב');
+      say('יצירת הקהילה נכשלה. ודא שחלון השרת פתוח ונסה שוב');
       $('create').disabled = false;
       return;
     }
@@ -502,7 +538,7 @@
       try { g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (_e) {}
       const title = g ? cleanName(g.name) : '';
       if (title) {
-        $('updateName').textContent = (/^[\u0590-\u05ff]/.test(title) ? '' : '-') + title;
+        $('updateName').textContent = (/^[\u0590-\u05ff]/.test(title) || document.documentElement.lang !== 'he' ? '' : '-') + title;
         $('updatingName').textContent = title;
         $('brandLogo').src = monogram(title);
       }
@@ -516,7 +552,7 @@
     $('pageTitle').textContent = 'עדכון גרסה';
     document.title = 'עדכון גרסה · SOS';
     if (!m) {
-      $('blockedText').textContent = 'הקישור לעדכון לא תקין. פתח שוב את האתר של הקבוצה ולחץ על "עדכן את הקבוצה".';
+      $('blockedText').textContent = 'הקישור לעדכון לא תקין. פתח שוב את האתר של הקהילה ולחץ על "עדכן את הקהילה".';
       return show('stepBlocked');
     }
     login = m[1];
@@ -545,7 +581,7 @@
       now = 'upCheck'; mark(now, 'run'); upMeter.step(2, 12, 'שלב 1 מתוך 3', 3);
       const info = await gh('GET', base, null, [404]);
       if (info.status === 404 || !isFork(info.data)) throw new Stop('המאגר ' + login + '/' + repo + ' הוא לא עותק של SOS, ולכן אי אפשר לעדכן אותו מכאן');
-      if (!/networkTag/.test(await readConfig(repo))) throw new Stop('לא מצאנו קבוצה במאגר ' + login + '/' + repo);
+      if (!/networkTag/.test(await readConfig(repo))) throw new Stop('לא מצאנו קהילה במאגר ' + login + '/' + repo);
       const branch = info.data.default_branch || 'main';
       const page = await gh('GET', base + '/pages', null, [404]);
       const site = page.data && /^https:\/\/[^\s"'<>]+$/.test(page.data.html_url || '') ? page.data.html_url : siteFor(repo);
@@ -553,7 +589,7 @@
 
       now = 'upMerge'; mark(now, 'run'); upMeter.step(12, 30, 'שלב 2 מתוך 3', 5);
       const r = await gh('POST', base + '/merge-upstream', { branch }, [409, 422]);
-      if (r.status !== 200) throw new Stop('באתר של הקבוצה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקבוצה ממשיכה לעבוד');
+      if (r.status !== 200) throw new Stop('באתר של הקהילה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקהילה ממשיכה לעבוד');
       const none = !!(r.data && r.data.merge_type === 'none');
       mark(now, 'done');
 
@@ -565,8 +601,8 @@
       const back = new URL(site);
       back.searchParams.set('updated', String(Date.now()));
       $('updatedBack').href = back.href;
-      $('updatedTitle').textContent = none ? 'הקבוצה כבר בגרסה האחרונה' : live ? 'הקבוצה עודכנה' : 'העדכון נשמר, והאתר יעלה בדקות הקרובות';
-      $('updatedText').textContent = live ? 'חוזרים לקבוצה…' : '';
+      $('updatedTitle').textContent = none ? 'הקהילה כבר בגרסה האחרונה' : live ? 'הקהילה עודכנה' : 'העדכון נשמר, והאתר יעלה בדקות הקרובות';
+      $('updatedText').textContent = live ? 'חוזרים לקהילה…' : '';
       show('stepUpdated');
       if (live) setTimeout(() => location.assign(back.href), 3000);
     } catch (e) {
@@ -617,7 +653,7 @@
       await exchangeCode(params.get('code'), flow.verifier);
       const who = String((await gh('GET', '/user')).data.login || '');
       if (who.toLowerCase() !== m[1].toLowerCase()) {
-        throw new Stop('התחברת ל-GitHub עם החשבון ' + who + ', אבל הקבוצה שייכת לחשבון ' + m[1] + '. התנתק מ-GitHub, התחבר עם החשבון הנכון ולחץ שוב "עדכן עכשיו"');
+        throw new Stop('התחברת ל-GitHub עם החשבון ' + who + ', אבל הקהילה שייכת לחשבון ' + m[1] + '. התנתק מ-GitHub, התחבר עם החשבון הנכון ולחץ שוב "עדכן עכשיו"');
       }
       login = who;
       repo = m[2];
@@ -634,28 +670,29 @@
     store.del('localStorage', FLOW_KEY);
     history.replaceState(null, '', location.pathname);
     if (!flow || !flow.state || params.get('state') !== flow.state || Date.now() - flow.at > 60 * 60000) {
-      say('החיבור ל-GitHub לא הושלם. נסה שוב');
-      return show('stepName');
+      askName();
+      return say('החיבור ל-GitHub לא הושלם. נסה שוב');
     }
     if (flow.update) return backToUpdate(params, flow);
     if (flow.resume) return backToResume(params, flow);
     $('groupName').value = flow.name;
+    $('groupAbout').value = flow.about || '';
+    if (flow.category) $('groupCategory').value = flow.category;
     $('connect').disabled = false;
     logo = flow.logo || '';
     if (logo) { $('logoPreview').src = logo; $('logoPreview').hidden = false; }
     if (!params.get('code')) {
       say('לא אישרת את החיבור ל-GitHub. בלי האישור אי אפשר להקים את האתר');
-      return show('stepName');
+      return show('stepGithub');
     }
-    show('stepName');
-    stage(2);
+    show('stepGithub');
     $('connect').disabled = true;
     say('מתחבר ל-GitHub…', true);
     try {
       await exchangeCode(params.get('code'), flow.verifier);
       login = String((await gh('GET', '/user')).data.login || '');
       if (login.toLowerCase() === String(HOSTING.sourceOwner).toLowerCase()) {
-        throw new Stop('החשבון ' + login + ' הוא החשבון הראשי של SOS. לקבוצה חדשה צריך חשבון GitHub אחר. התנתק מ-GitHub, התחבר עם החשבון השני ונסה שוב');
+        throw new Stop('החשבון ' + login + ' הוא החשבון הראשי של SOS. לקהילה חדשה צריך חשבון GitHub אחר. התנתק מ-GitHub, התחבר עם החשבון השני ונסה שוב');
       }
       const found = await findRepo();
       if (found.exists && /networkTag/.test(await readConfig(found.name))) {
@@ -664,10 +701,10 @@
         say('');
         return show('stepUpdate');
       }
-      askKey(flow.name);
+      askKey(flow.name, flow);
     } catch (e) {
       revokeToken();
-      show('stepName');
+      show('stepGithub');
       $('connect').disabled = false;
       say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
     }
@@ -723,12 +760,10 @@
   function start() {
     const params = new URLSearchParams(location.search);
     if (testServer) {
-      $('githubIntro').hidden = true;
-      $('connect').textContent = 'המשך';
       return show('stepName');
     }
     if (!HOSTING.githubClientId || !/^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(HOSTING.connectUrl || '')) {
-      $('blockedText').textContent = 'פתיחת קבוצות עדיין לא הופעלה. מנהל SOS צריך להשלים את החיבור החד-פעמי ל-GitHub.';
+      $('blockedText').textContent = 'פתיחת קהילות עדיין לא הופעלה. מנהל SOS צריך להשלים את החיבור החד-פעמי ל-GitHub.';
       return show('stepBlocked');
     }
     if (params.has('state')) return backFromGitHub(params);
@@ -739,24 +774,30 @@
       askResume(open);
       return offerBrowser();
     }
-    if (!store.get('localStorage', GRANT_KEY)) {
-      $('blockedText').textContent = 'קודם שולחים בקשה: היכנס ל-SOS, לחץ על תמונת הפרופיל ובחר "פתיחת קבוצה משלך". אחרי שמנהל SOS יאשר, תוכל להמשיך לכאן.';
-      return show('stepBlocked');
+    const grant = store.get('localStorage', GRANT_KEY);
+    if (params.get('name')) {
+      $('groupName').value = cleanName(params.get('name'));
+      history.replaceState(null, '', location.pathname);
     }
-    askName();
     offerBrowser();
+    if (grant && grant.requestId) return askName();
+    $('pageSub').textContent = 'ארבעה שלבים קצרים, ובסוף יש לך רשת עם קישור משלך.';
+    show('stepIntro');
   }
 
   function askName() {
     const grant = store.get('localStorage', GRANT_KEY) || {};
-    $('connect').textContent = 'המשך ל-GitHub';
-    $('pageSub').textContent = grant.requestId ? 'הבקשה אושרה. נשארו כמה שלבים קצרים.' : '';
-    if (grant.name) { $('groupName').value = cleanName(grant.name); $('connect').disabled = false; }
+    $('pageSub').textContent = '';
+    if (grant.name) $('groupName').value = cleanName(grant.name);
     // The name was approved and is kept for this request.
     $('groupName').readOnly = !!(grant.requestId && grant.name);
     say('');
     show('stepName');
+    checkName();
   }
+
+  // Names that are in use, so a taken one is caught here and not after the site is up.
+  if (window.SosCommunityIndex) window.SosCommunityIndex.load().then(() => { if (!$('stepName').hidden) checkName(); }).catch(() => {});
 
   fetch(TEST_ENDPOINT, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))

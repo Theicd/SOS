@@ -22,23 +22,23 @@
   const VIEW = {
     guest: {
       title: 'כאן עוד שקט',
-      text: 'עדיין אין פוסטים בקבוצה.',
-      actions: [['signup', 'הרשמה לקבוצה'], ['login', 'כבר יש לי חשבון']],
+      text: 'עדיין אין פוסטים בקהילה.',
+      actions: [['signup', 'הרשמה לקהילה'], ['login', 'כבר יש לי חשבון']],
     },
     pending: {
       title: 'עוד רגע מתחילים',
-      text: 'עדיין אין פוסטים בקבוצה, והחשבון שלך מחכה לאישור מנהל. אחרי האישור אפשר לפרסם ראשון.',
+      text: 'עדיין אין פוסטים בקהילה, והחשבון שלך מחכה לאישור מנהל. אחרי האישור אפשר לפרסם ראשון.',
       actions: [['approval', 'בדיקת האישור שלי']],
     },
     member: {
       title: 'הבמה פנויה',
-      text: 'עדיין אין פוסטים בקבוצה. סרטון קצר או תמונה, והפיד מתעורר.',
+      text: 'עדיין אין פוסטים בקהילה. סרטון קצר או תמונה, והפיד מתעורר.',
       actions: [['post', 'פרסום הפוסט הראשון']],
     },
     admin: {
-      title: 'הקבוצה שלך באוויר',
+      title: 'הקהילה שלך באוויר',
       text: 'חסר רק הפוסט הראשון. פרסמו סרטון או תמונה, ושתפו את הקישור כדי שחברים יצטרפו.',
-      actions: [['post', 'פרסום הפוסט הראשון'], ['share', 'שיתוף הקישור לקבוצה']],
+      actions: [['post', 'פרסום הפוסט הראשון'], ['share', 'שיתוף הקישור לקהילה']],
     },
     offline: {
       title: 'אין חיבור לרשת כרגע',
@@ -69,10 +69,11 @@
     '@media (prefers-reduced-motion:reduce){#sosFeedEmpty .sfe-signal i{animation:none;opacity:.35;transform:scale(1.25)}#sosFeedEmpty .sfe-signal i:nth-of-type(2){transform:scale(1.5)}#sosFeedEmpty .sfe-signal i:nth-of-type(3){transform:scale(1.75)}}';
 
   async function share(button) {
-    const url = new URL('./', window.location.href).href;
-    const name = window.SosGroupBrand ? window.SosGroupBrand.name() : 'SOS010';
+    // The main address of SOS010 is the home page; its community is one step further.
+    const url = new URL(window.SOS_GROUP ? './' : './videos.html', window.location.href).href;
+    const name = window.SosGroupBrand ? window.SosGroupBrand.name() : 'הכיכר';
     try {
-      if (navigator.share) await navigator.share({ title: name, text: 'הצטרפו לקבוצה ' + name, url });
+      if (navigator.share) await navigator.share({ title: name, text: 'הצטרפו לקהילה ' + name, url });
       else {
         await navigator.clipboard.writeText(url);
         button.textContent = 'הקישור הועתק';

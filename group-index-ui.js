@@ -57,7 +57,7 @@
         .map(([c, n]) => '<option value="' + c.id + '">' + e(c.label) + ' (' + n + ')</option>').join('');
     pick.value = view.category;
 
-    drawPage(shown, '<p class="gap-empty">' + (loadedOnce ? 'אין קבוצות להצגה' : 'טוען…') + '</p>');
+    drawPage(shown, '<p class="gap-empty">' + (loadedOnce ? 'אין קהילות להצגה' : 'טוען…') + '</p>');
   }
 
   function onClick(ev) {
@@ -74,7 +74,7 @@
     return tools.run(
       g.on ? 'הסרה מהאינדקס' : 'החזרה לאינדקס',
       () => App.GroupDirectory.update(g.id, { on: !g.on }),
-      g.on ? 'להסיר את "' + g.name + '" מהאינדקס? משתמשים בקבוצות אחרות לא יראו את הקבוצה הזו.' : null
+      g.on ? 'להסיר את "' + g.name + '" מהאינדקס? משתמשים בקהילות אחרות לא יראו את הקהילה הזו.' : null
     );
   }
 
@@ -93,9 +93,9 @@
     tools = helpers;
     body.innerHTML =
       '<div id="sosGapIndex"><div class="gap-toolbar"><div class="gap-search">' + tools.iconSvg('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4') +
-      '<input type="search" data-role="search" autocomplete="off" maxlength="60" placeholder="חיפוש קבוצה" aria-label="חיפוש קבוצה"></div>' +
+      '<input type="search" data-role="search" autocomplete="off" maxlength="60" placeholder="חיפוש קהילה" aria-label="חיפוש קהילה"></div>' +
       '<select data-role="pick" aria-label="קטגוריה"></select></div>' +
-      '<div class="gap-filters" data-role="states" role="group" aria-label="סינון קבוצות"></div>' +
+      '<div class="gap-filters" data-role="states" role="group" aria-label="סינון קהילות"></div>' +
       tools.pagedHtml('') + '</div>';
     root = body.firstElementChild;
     // On a phone the category stands under the name, so a row is higher.

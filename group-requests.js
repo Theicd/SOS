@@ -1,6 +1,8 @@
 /**
- * בקשות לפתיחת קבוצה: משתמש מאושר ב-SOS010 מבקש, המנהל הראשי מאשר, והמשתמש ממשיך ל-open-group.html.
- * הכול עובר מוצפן בערוץ הפרטי של group-reports.js. אישור תקף רק אם נחתם במפתח הראשי.
+ * קהילה חדשה נפתחת לבד בדף open-group.html, בלי בקשה מראש. כשהמנהל שלה נכנס לאתר החדש ומפעיל את הניהול,
+ * האתר עצמו שולח בקשת הצטרפות (JOIN) למנהל הראשי של SOS010. אחרי בדיקה ואישור הקהילה נכנסת לאינדקס.
+ * המנהל הראשי רואה רק בקשות שהאתר שלהן קיים ושייך לשולח (group-config.js). קהילה שנדחתה ממשיכה לפעול לבד.
+ * בקשות מהגרסה הקודמת (REQUEST, OPENED) ממשיכות להיקרא. הכול עובר מוצפן בערוץ של group-reports.js.
  */
 (function initGroupRequests(window) {
   'use strict';
@@ -13,7 +15,7 @@
   const REQUEST_ID = /^[0-9a-f]{32}$/;
   const DESC_MAX = 200;
   const PAGE = './open-group.html';
-  const STATUS = Object.freeze({ PENDING: 'ממתינה', APPROVED: 'אושרה', REJECTED: 'נדחתה', OPENED: 'הקבוצה נפתחה' });
+  const STATUS = Object.freeze({ PENDING: 'ממתינה', APPROVED: 'אושרה', REJECTED: 'נדחתה', OPENED: 'הקהילה נפתחה' });
 
   const me = () => {
     const pk = String(App.publicKey || '').toLowerCase();
@@ -24,7 +26,10 @@
     return HEX64.test(pk) ? pk : '';
   };
   const clean = (v, n) => String(v == null ? '' : v).replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
-  let latest = null;
+  const TAG = /^sos-[a-z0-9-]{4,48}$/;
+  const JOIN_KEY = 'sos_group_join_v1';
+  const JOIN_AGAIN_MS = 7 * 864e5;
+  const VERIFY_MAX = 40;
   let all = [];
   const N = window.SosGroupNames;
   const channel = () => App.GroupReports || window.SosGroupReports || null;
@@ -51,6 +56,54 @@
     return res.ok && res.deliveredTo.indexOf(to) === -1 ? { ok: false, code: 'PUBLISH_FAILED' } : res;
   }
 
+  // ---------------------------------------------------------------- קהילה שנפתחה לבד
+
+  /** One request per community: the id comes from its network tag. */
+  function joinId(tag) {
+    const NT = window.NostrTools;
+    return String(NT.getEventHash({ kind: 1, pubkey: '0'.repeat(64), created_at: 0, tags: [], content: 'sos-join:' + tag })).slice(0, 32);
+  }
+
+  const verified = new Map(); // address -> { at, group }
+  /** What the site itself says it is. null: not a community, or the site did not answer. */
+  async function siteOf(url) {
+    const have = verified.get(url);
+    if (have && (have.group || Date.now() - have.at < 60000)) return have.group;
+    const text = await fetch(url + 'group-config.js', { cache: 'no-store', credentials: 'omit' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+    let g = null;
+    try {
+      g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    } catch (_e) {}
+    if (!g || !HEX64.test(String(g.adminPubkey)) || !TAG.test(String(g.networkTag)) || !clean(g.name, 40)) g = null;
+    verified.set(url, { at: Date.now(), group: g });
+    return g;
+  }
+
+  async function joinRows(items, rows) {
+    const out = [];
+    const known = new Set(Array.from(rows.values()).filter((x) => x.group).map((x) => x.group.networkTag));
+    const asked = new Map();
+    items.forEach(({ from, createdAt, body }) => {
+      const g = body.group || {};
+      if (body.type !== 'JOIN' || from !== g.adminPubkey || !safeUrl(g.url) || !TAG.test(String(g.networkTag)) || known.has(g.networkTag)) return;
+      if (body.requestId !== joinId(g.networkTag)) return;
+      // By sender too: someone who claims the address of another community never replaces its real request.
+      const key = from + g.networkTag;
+      asked.set(key, { from, createdAt: (asked.get(key) || { createdAt }).createdAt, body });
+    });
+    const list = Array.from(asked.values()).slice(-VERIFY_MAX);
+    await Promise.all(list.map(async ({ from, createdAt, body }) => {
+      const g = await siteOf(body.group.url);
+      if (!g || g.adminPubkey !== from || g.networkTag !== body.group.networkTag) return;
+      out.push({
+        requestId: body.requestId, from, createdAt, direct: true, status: 'PENDING', name: clean(g.name, 40),
+        description: clean(g.about, DESC_MAX), category: N.category(g.category),
+        group: { name: clean(g.name, 40), url: body.group.url, adminPubkey: from, networkTag: g.networkTag },
+      });
+    }));
+    return out;
+  }
+
   /** Every request visible to this key, newest first. For a requester: only their own. */
   async function load() {
     const c = channel();
@@ -68,6 +121,7 @@
         });
       }
     });
+    if (self === admin) (await joinRows(items, rows)).forEach((row) => rows.set(row.requestId, row));
     items.forEach(({ from, createdAt, body }) => {
       const row = rows.get(body.requestId);
       if (!row) return;
@@ -84,12 +138,14 @@
       row.status = 'OPENED';
       row.group = { name: clean(g.name, 40), url: safeUrl(g.url), adminPubkey: g.adminPubkey, networkTag: g.networkTag };
     });
+    const D = App.GroupDirectory;
+    rows.forEach((row) => {
+      if (row.direct && (row.status === 'APPROVED' || (D && D.all().some((g) => g.networkTag === row.group.networkTag)))) row.status = 'OPENED';
+    });
     const list = Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
     // שם שאושר נתפס, וקבוצה שהאתר שלה עלה נכנסת לאינדקס.
     all = list;
     if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.sync(list).catch(() => {});
-    latest = list[0] || null;
-    syncMenu();
     window.dispatchEvent(new CustomEvent('sos-group-requests', { detail: list }));
     return list;
   }
@@ -97,22 +153,9 @@
   /** Someone else already uses this name, or it is kept for an approved request. */
   function nameTaken(name, requestId) {
     const D = App.GroupDirectory;
-    if (D && D.nameOwner(name, requestId ? ['req:' + requestId] : null)) return true;
+    const row = requestId && all.find((r) => r.requestId === requestId);
+    if (D && D.nameOwner(name, requestId ? ['req:' + requestId, (row && row.group && row.group.networkTag) || ''] : null)) return true;
     return all.some((r) => r.requestId !== requestId && (r.status === 'APPROVED' || r.status === 'OPENED') && N.key(r.name) === N.key(name));
-  }
-
-  async function submit(name, description, category) {
-    const n = clean(name, 40);
-    if (!isSos010()) return { ok: false, code: 'NOT_SOS010' };
-    if (!me()) return { ok: false, code: 'NO_IDENTITY' };
-    if (!isApprovedMember()) return { ok: false, code: 'PENDING_APPROVAL' };
-    if (!n) return { ok: false, code: 'NO_NAME' };
-    if (!N.key(n)) return { ok: false, code: 'NO_NAME' };
-    await App.GroupDirectory.load(true);
-    if (nameTaken(n)) return { ok: false, code: 'NAME_TAKEN' };
-    const res = await send({ type: 'REQUEST', requestId: randomId(), name: n, description: clean(description, DESC_MAX), category: N.category(category) }, root());
-    if (res.ok) window.dispatchEvent(new CustomEvent('sos-group-request-sent'));
-    return res;
   }
 
   async function decide(row, approve) {
@@ -122,40 +165,79 @@
       await App.GroupDirectory.load(true);
       if (nameTaken(row.name, row.requestId)) return { ok: false, code: 'NAME_TAKEN' };
     }
-    const res = await send({ type: 'DECISION', requestId: row.requestId, status: approve ? 'APPROVED' : 'REJECTED' }, row.from);
-    if (res.ok) await App.GroupDirectory.sync([Object.assign({}, row, { status: approve ? 'APPROVED' : 'REJECTED' })]).catch(() => {});
+    const body = { type: 'DECISION', requestId: row.requestId, status: approve ? 'APPROVED' : 'REJECTED' };
+    const res = await send(body, row.from);
+    if (!res.ok) return res;
+    if (row.direct) {
+      // The site of the community reads only messages of its own network.
+      channel().sendPrivate(Object.assign({ schema: SCHEMA }, body, { groupId: row.group.networkTag }), [row.from]).catch(() => {});
+      if (!approve) return res;
+      const added = await App.GroupDirectory.sync([Object.assign({}, row, { status: 'OPENED' })]).catch(() => null);
+      return added && added.ok ? res : { ok: false, code: (added && added.code) || 'PUBLISH_FAILED' };
+    }
+    await App.GroupDirectory.sync([Object.assign({}, row, { status: approve ? 'APPROVED' : 'REJECTED' })]).catch(() => {});
     return res;
   }
 
   function openPage(grant) {
     try {
-      localStorage.setItem(GRANT_KEY, JSON.stringify(grant));
+      if (grant) localStorage.setItem(GRANT_KEY, JSON.stringify(grant));
+      else localStorage.removeItem(GRANT_KEY);
     } catch (_e) {}
     window.location.assign(PAGE);
   }
 
+  // ---------------------------------------------------------------- באתר של קהילה חדשה
+
   /**
-   * A group that was finished in another browser (a phone app cannot always sign in to GitHub, so the page may move to
-   * Chrome or Safari) is not known here. Its address is enough: the site itself says which group it is.
+   * Where a new community stands with the SOS index, for its main admin only.
+   * '' (not relevant) | ACTIVATE | SENT | REJECTED | LISTED
    */
-  async function claimOpened(row, address) {
-    let url;
+  let join = '';
+  let joining = null;
+
+  function askToJoin() {
+    if (!joining) joining = askOnce().catch(() => '').then((v) => { joining = null; return v; });
+    return joining;
+  }
+
+  async function askOnce() {
+    const G = globalThis.SOS_GROUP;
+    const D = App.GroupDirectory;
+    if (!G || !G.valid || !D || !me() || me() !== G.adminPubkey) return setJoin('');
+    // Without a fresh index there is no telling whether the community is already in it.
+    if (!(await D.load())) return join;
+    if (D.all().some((g) => g.networkTag === G.networkTag)) return setJoin('LISTED');
+    const st = App.GroupControlState && App.GroupControlState.getVerifiedControlState(G.networkTag);
+    if (!st || !st.verified) return setJoin('ACTIVATE');
+    const url = 'https://' + window.location.host + window.location.pathname.replace(/[^/]*$/, '');
+    const c = channel();
+    if (!safeUrl(url) || !c) return setJoin('');
+    const requestId = joinId(G.networkTag);
+    let saved = null;
     try {
-      url = new URL(/^https?:/i.test(address) ? address.trim() : 'https://' + address.trim());
-    } catch (_e) {
-      return { ok: false, code: 'BAD_ADDRESS' };
-    }
-    const base = 'https://' + url.host + url.pathname.replace(/[^/]*\.html$/, '').replace(/\/*$/, '/');
-    if (!safeUrl(base) || url.host === window.location.host) return { ok: false, code: 'BAD_ADDRESS' };
-    const text = await fetch(base + 'group-config.js', { cache: 'no-store', credentials: 'omit' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
-    let g = null;
-    try {
-      g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      saved = JSON.parse(localStorage.getItem(JOIN_KEY) || 'null');
     } catch (_e) {}
-    if (!g || !HEX64.test(String(g.adminPubkey)) || !/^sos-[a-z0-9-]{4,48}$/.test(String(g.networkTag))) return { ok: false, code: 'NOT_A_GROUP' };
-    const group = { name: clean(g.name, 40) || row.name, url: base, adminPubkey: g.adminPubkey, networkTag: g.networkTag };
-    const res = await send({ type: 'OPENED', requestId: row.requestId, group }, root());
-    return res.ok ? { ok: true, group } : res;
+    if (!saved || saved.tag !== G.networkTag || saved.url !== url || Date.now() - saved.at > JOIN_AGAIN_MS) {
+      const res = await c.sendPrivate({ schema: SCHEMA, groupId: D.HOME.networkTag, type: 'JOIN', requestId, group: { name: G.name, url, adminPubkey: G.adminPubkey, networkTag: G.networkTag } }, [D.HOME.admin]);
+      if (!res.ok) return join;
+      try {
+        localStorage.setItem(JOIN_KEY, JSON.stringify({ tag: G.networkTag, url, at: Date.now() }));
+      } catch (_e) {}
+      return setJoin('SENT');
+    }
+    const answer = (await c.listPrivate(SCHEMA))
+      .filter((m) => m.from === D.HOME.admin && m.body.type === 'DECISION' && m.body.requestId === requestId)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return setJoin(answer && answer.body.status === 'REJECTED' ? 'REJECTED' : 'SENT');
+  }
+
+  function setJoin(v) {
+    if (v !== join) {
+      join = v;
+      window.dispatchEvent(new CustomEvent('sos-group-join', { detail: v }));
+    }
+    return v;
   }
 
   /** open-group.html runs without an identity; the finished group is reported to the main admin on the next visit here. */
@@ -185,16 +267,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- חלון המשתמש
-
-  const ERRORS = {
-    NO_IDENTITY: 'צריך להתחבר כדי לשלוח בקשה.',
-    PENDING_APPROVAL: 'החשבון שלך עדיין ממתין לאישור מנהל. אחרי האישור אפשר לבקש קבוצה.',
-    NO_NAME: 'כתבו שם לקבוצה.',
-    NAME_TAKEN: 'השם הזה כבר תפוס. בחרו שם אחר.',
-    BAD_ADDRESS: 'הכתובת לא תקינה. העתיקו אותה מהאתר של הקבוצה.',
-    NOT_A_GROUP: 'לא מצאנו קבוצה בכתובת הזו. אם האתר רק הוקם, נסו שוב בעוד כמה דקות.',
-  };
+  // ---------------------------------------------------------------- כניסה לפתיחה
 
   function el(tag, props, children) {
     const n = Object.assign(document.createElement(tag), props || {});
@@ -202,145 +275,11 @@
     return n;
   }
 
-  const CSS =
-    '#sosGroupRequest{position:fixed;inset:0;z-index:12300;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(3,6,14,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);direction:rtl;font-family:Assistant,Rubik,Heebo,system-ui,sans-serif}' +
-    '#sosGroupRequest .box{position:relative;background:linear-gradient(165deg,#111624,#0a0d16);color:#fff;border:1px solid rgba(35,116,225,.35);border-radius:20px;padding:22px 20px 18px;width:min(420px,100%);max-height:90vh;max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,.6)}' +
-    '#sosGroupRequest .box::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#0a3d6b,#1ee3ff,#0a3d6b)}' +
-    '#sosGroupRequest h3{margin:0 0 4px;font-size:1.25rem;font-weight:700}' +
-    '#sosGroupRequest p{margin:0 0 12px;line-height:1.55;color:#c3cad8}' +
-    '#sosGroupRequest select option{background:#111624;color:#fff}#sosGroupRequest input,#sosGroupRequest select,#sosGroupRequest textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-top:8px}' +
-    '#sosGroupRequest select{appearance:none;padding-left:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2714%27 height=%2714%27 fill=%27none%27 stroke=%27%23b4bccb%27 stroke-width=%272%27%3E%3Cpath d=%27M3 5l4 4 4-4%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 14px center}' +
-    '#sosGroupRequest button{display:block;width:100%;min-height:46px;border:0;border-radius:14px;padding:10px 16px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:10px 0 0}' +
-    '#sosGroupRequest button.primary{background:#2d88ff}#sosGroupRequest button:disabled{opacity:.5}' +
-    '#sosGroupRequest button.link{min-height:0;background:none;color:#8eb6ff;font-weight:600;font-size:.9rem;padding:6px}' +
-    '#sosGroupRequest .msg{min-height:1.3em;margin-top:8px;font-size:.92rem;color:#ffb4b4}#sosGroupRequest .msg.busy{color:#c3cad8}#sosGroupRequest a{color:#8eb6ff;word-break:break-all}' +
-    '#sosGroupRequest ol{list-style:none;margin:14px 0 6px;padding:0}' +
-    '#sosGroupRequest li{position:relative;padding:0 42px 16px 0;min-height:28px;color:#8b94a8}' +
-    '#sosGroupRequest li::before{content:attr(data-n);position:absolute;right:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;font-weight:700;background:#1a2030;border:1px solid rgba(255,255,255,.14);box-sizing:border-box}' +
-    '#sosGroupRequest li:not(:last-child)::after{content:"";position:absolute;right:13px;top:30px;bottom:2px;width:2px;background:rgba(255,255,255,.12)}' +
-    '#sosGroupRequest li b{display:block;line-height:28px;font-weight:700}#sosGroupRequest li span{display:block;font-size:.9rem;line-height:1.45}' +
-    '#sosGroupRequest li.done{color:#c3cad8}#sosGroupRequest li.done::before{content:"✓";background:#0f5fc4;border-color:#2d88ff;color:#fff}#sosGroupRequest li.done::after{background:#2d88ff!important}' +
-    '#sosGroupRequest li.now{color:#fff}#sosGroupRequest li.now::before{background:#2d88ff;border-color:#8cc4ff;color:#fff;box-shadow:0 0 0 5px rgba(45,136,255,.22)}';
-
-  const STAGES = [
-    ['שליחת בקשה', 'שם הקבוצה ועל מה היא'],
-    ['אישור של מנהל SOS', 'תקבלו הודעה בהתראות ברגע שיאושר'],
-    ['חיבור חשבון GitHub', 'שם נשמר האתר של הקבוצה, בחינם. אפשר להיכנס עם Google'],
-    ['שמירת מפתח המנהל', 'המפתח שאיתו מנהלים את הקבוצה'],
-    ['האתר עולה לאוויר', 'אוטומטי, לוקח כמה דקות'],
-  ];
-
-  /** Where the opening stands: everything before `at` is finished. */
-  function stages(at) {
-    return el('ol', {}, STAGES.map(([title, note], i) => {
-      const li = el('li', { className: i < at ? 'done' : i === at ? 'now' : '' }, [el('b', { textContent: title })]);
-      if (i >= at) li.append(el('span', { textContent: note }));
-      li.dataset.n = String(i + 1);
-      if (i === at) li.setAttribute('aria-current', 'step');
-      return li;
-    }));
-  }
-
-  function ensureStyles() {
-    if (document.getElementById('sosGroupRequestStyle')) return;
-    document.head.appendChild(el('style', { id: 'sosGroupRequestStyle', textContent: CSS }));
-  }
-
-  /** `go`: came from the approval notice, so an approved request moves straight to the next stage. */
-  async function openDialog(opts) {
+  /** Straight to the opening page. A request that was approved in the previous version keeps its name. */
+  async function openDialog() {
     if (isMainAdmin()) return openPage({ root: true });
-    ensureStyles();
-    const old = document.getElementById('sosGroupRequest');
-    if (old) old.remove();
-    const body = el('div', {}, [el('p', { textContent: 'טוען…' })]);
-    const msg = el('div', { className: 'msg' });
-    msg.setAttribute('role', 'status');
-    const wrap = el('div', { id: 'sosGroupRequest' });
-    const close = () => wrap.remove();
-    const cancel = el('button', { type: 'button', textContent: 'סגירה', onclick: close });
-    wrap.append(el('div', { className: 'box' }, [el('h3', { textContent: 'פתיחת קבוצה משלך' }), body, msg, cancel]));
-    wrap.setAttribute('role', 'dialog');
-    wrap.setAttribute('aria-modal', 'true');
-    wrap.setAttribute('aria-label', 'פתיחת קבוצה משלך');
-    wrap.addEventListener('click', (ev) => { if (ev.target === wrap) close(); });
-    wrap.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
-    document.body.append(wrap);
-    const say = (text, busy) => { msg.textContent = text || ''; msg.className = busy ? 'msg busy' : 'msg'; };
-    const row = (await load().catch(() => []))[0] || null;
-    if (!wrap.isConnected) return;
-
-    const goOn = (r) => openPage({ requestId: r.requestId, name: r.name });
-
-    function showWaiting(name) {
-      body.replaceChildren(el('p', { textContent: 'הבקשה לקבוצה "' + name + '" נשלחה ומחכה לאישור. אפשר לסגור את החלון ולהמשיך כרגיל.' }), stages(1));
-      const timer = setInterval(async () => {
-        if (!wrap.isConnected) return clearInterval(timer);
-        if (document.hidden) return;
-        const r = (await load().catch(() => []))[0];
-        if (!r || r.status === 'PENDING' || !wrap.isConnected) return;
-        clearInterval(timer);
-        openDialog();
-      }, 12000);
-    }
-
-    if (row && row.status === 'PENDING') return showWaiting(row.name);
-    if (row && row.status === 'APPROVED') {
-      if (opts && opts.go) {
-        body.replaceChildren(el('p', { textContent: 'הקבוצה "' + row.name + '" אושרה. עוברים לשלב הבא…' }), stages(2));
-        setTimeout(() => goOn(row), 1200);
-        return;
-      }
-      const claim = el('button', { type: 'button', className: 'link', textContent: 'כבר הקמתי את האתר בדפדפן אחר' });
-      claim.addEventListener('click', () => {
-        const input = el('input', { id: 'sosGroupRequestUrl', inputMode: 'url', dir: 'ltr', placeholder: 'https://name.github.io/', autocomplete: 'off' });
-        const check = el('button', { type: 'button', textContent: 'שמירת הכתובת' });
-        check.addEventListener('click', async () => {
-          check.disabled = true;
-          say('בודק…', true);
-          const res = await claimOpened(row, input.value).catch(() => ({ ok: false }));
-          check.disabled = false;
-          if (!res.ok) return say(ERRORS[res.code] || 'הבדיקה נכשלה. נסו שוב.');
-          say('');
-          showOpened(res.group);
-        });
-        claim.replaceWith(input, check);
-        input.focus();
-      });
-      body.replaceChildren(
-        el('p', { textContent: 'הקבוצה "' + row.name + '" אושרה. נשארו שלושה שלבים קצרים.' }),
-        stages(2),
-        el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestGo', textContent: 'המשך להקמת הקבוצה', onclick: () => goOn(row) }),
-        claim
-      );
-      return;
-    }
-    function showOpened(group) {
-      body.replaceChildren(el('p', {}, ['הקבוצה שלך באוויר: ', el('a', { href: group.url, target: '_blank', rel: 'noopener', textContent: group.name })]), stages(STAGES.length));
-    }
-    if (row && row.status === 'OPENED') return showOpened(row.group);
-
-    const name = el('input', { id: 'sosGroupRequestName', maxLength: 40, placeholder: 'שם הקבוצה', autocomplete: 'off' });
-    const cat = el('select', { id: 'sosGroupRequestCategory' }, [el('option', { value: '', textContent: 'קטגוריה', disabled: true, selected: true })].concat(N.CATEGORIES.map((c) => el('option', { value: c.id, textContent: c.label }))));
-    cat.setAttribute('aria-label', 'קטגוריה');
-    name.addEventListener('input', () => say(nameTaken(name.value) ? ERRORS.NAME_TAKEN : ''));
-    const desc = el('textarea', { id: 'sosGroupRequestDesc', rows: 2, maxLength: DESC_MAX, placeholder: 'על מה הקבוצה ולמי היא מיועדת? (לא חובה)' });
-    const go = el('button', { type: 'button', className: 'primary', id: 'sosGroupRequestSend', textContent: 'שליחת בקשה' });
-    go.addEventListener('click', async () => {
-      if (!cat.value) return say('בחרו קטגוריה.');
-      go.disabled = true;
-      say('שולח…', true);
-      const res = await submit(name.value, desc.value, cat.value).catch(() => ({ ok: false }));
-      if (res.ok) {
-        say('');
-        return showWaiting(clean(name.value, 40));
-      }
-      say(ERRORS[res.code] || 'השליחה נכשלה. נסו שוב.');
-      go.disabled = false;
-    });
-    body.replaceChildren(
-      el('p', { textContent: row ? 'הבקשה הקודמת ("' + row.name + '") לא אושרה. אפשר לשלוח בקשה חדשה.' : 'קבוצה עם שם, לוגו וכתובת משלך.' }),
-      name, cat, desc, msg, go, stages(0)
-    );
+    const row = me() ? (await load().catch(() => []))[0] : null;
+    return openPage(row && row.status === 'APPROVED' ? { requestId: row.requestId, name: row.name } : null);
   }
 
   function syncMenu() {
@@ -350,7 +289,7 @@
     if (!item) {
       item = el('button', { type: 'button', id: 'sosOpenOwnGroup', className: 'top-bar__dropdown-item' }, [
         el('i', { className: 'fa-solid fa-people-group' }),
-        el('span', { textContent: 'פתיחת קבוצה משלך' }),
+        el('span', { textContent: 'פתיחת קהילה משלך' }),
       ]);
       item.addEventListener('click', () => {
         menu.hidden = true;
@@ -361,19 +300,9 @@
     }
     item.hidden = !(isSos010() && me());
     item.style.display = item.hidden ? 'none' : '';
-    const mark = !isMainAdmin() && latest && latest.from === me() ? { PENDING: 'ממתינה', APPROVED: 'אושרה' }[latest.status] || '' : '';
-    let chip = item.querySelector('.sos-group-state');
-    if (!mark) return chip && chip.remove();
-    if (!chip) {
-      chip = el('span', { className: 'sos-group-state' });
-      chip.style.cssText = 'margin-inline-start:auto;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:700;color:#fff';
-      item.append(chip);
-    }
-    chip.textContent = mark;
-    chip.style.background = latest.status === 'APPROVED' ? '#2d88ff' : 'rgba(255,255,255,.18)';
   }
 
-  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, nameTaken, available: isSos010, load, submit, decide, openDialog, openPage, reportOpened });
+  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, nameTaken, available: isSos010, load, decide, openDialog, openPage, reportOpened, askToJoin, joinState: () => join });
 
   function boot() {
     syncMenu();

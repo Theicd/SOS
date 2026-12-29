@@ -24,8 +24,8 @@
   const REQUEST_ID = /^[0-9a-f]{32}$/;
   const N = window.SosGroupNames;
 
-  const HOME = { networkTag: 'israel-network', name: 'SOS010', url: 'https://sos010.com/', admin: ROOT };
-  const RESERVED = [HOME.name, 'SOS', 'SOS 010', 'SOCALL', 'SO CALL 010'];
+  const HOME = { networkTag: 'israel-network', name: 'הכיכר', url: 'https://sos010.com/videos.html', admin: ROOT };
+  const RESERVED = [HOME.name, 'כיכר', 'The Square', 'Square', 'SOS', 'SOS 010', 'SO CALL', 'SOCALL', 'SO CALL 010'];
   /** Groups that were opened before the signed list existed. */
   const SEED = [{ networkTag: 'sos-fc2da1f5cf81b481', name: 'The Loop', url: 'https://hypercoretech2019-lgtm.github.io/', admin: '23a700fbb59dfdbd554c776b33215f69d95d545731c40112452ad4c811292598' }];
 
@@ -310,7 +310,7 @@
     return ev.kind === 1 && !(ev.tags || []).some((t) => t[0] === 'e');
   }
 
-  App.GroupDirectory = Object.freeze({ groups, all: open, load, sync, add, update, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
+  App.GroupDirectory = Object.freeze({ HOME, groups, all: open, load, sync, add, update, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
 
   readCache();
   function boot(n) {

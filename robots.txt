@@ -3,6 +3,9 @@
 
 User-agent: *
 Allow: /
+Allow: /en/
+Allow: /he/
+Allow: /home/
 Allow: /videos.html
 Allow: /index.html
 Allow: /terms.html

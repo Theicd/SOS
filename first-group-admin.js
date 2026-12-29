@@ -26,7 +26,7 @@
   const CAP_LABELS = Object.freeze({
     MANAGE_ADMINS: 'ניהול מנהלים',
     MANAGE_PERMISSIONS: 'ניהול הרשאות',
-    MANAGE_GROUP_SETTINGS: 'עריכת פרטי הקבוצה',
+    MANAGE_GROUP_SETTINGS: 'עריכת פרטי הקהילה',
     MODERATE_CONTENT: 'מחיקת פוסטים ותגובות',
     INVITE_USERS: 'הזמנת חברים',
     MANAGE_INVITES: 'ניהול כל ההזמנות',

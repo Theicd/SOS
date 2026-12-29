@@ -530,7 +530,8 @@
 
     const statusEl = callDialog.querySelector('.voice-call-dialog__status');
     if (statusEl) {
-      statusEl.textContent = status;
+      const other = status === 'מחובר' && window.SosLang && window.SosLang.lang !== 'he';
+      statusEl.textContent = other ? window.SosLang.t('השיחה מחוברת') : status;
     }
 
     // הסתרת הכותרת העליונה כשהשיחה מתחברת

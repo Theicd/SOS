@@ -31,6 +31,8 @@
     if (what.indexOf('approved') === 0) return App.ApprovalGate && App.ApprovalGate.prompt('APPROVED');
     if (what === 'group:continue') return App.GroupRequests && App.GroupRequests.openDialog({ go: true });
     if (what === 'group:review') return App.GroupAdminProductUi && App.GroupAdminProductUi.open('groups');
+    if (what === 'group:activate') return App.GroupAdminProductUi && App.GroupAdminProductUi.open();
+    if (what === 'group:listed') return undefined;
     return App.GroupRequests && App.GroupRequests.openDialog();
   }
 
@@ -159,14 +161,14 @@
       rows.forEach((r) => {
         if (admin) {
           if (r.status !== 'PENDING') return;
-          post({ id: 'sos-group:' + r.requestId + ':ask', title: 'בקשה חדשה לפתיחת קבוצה', content: 'מחכה לאישור שלך: "' + r.name + '"', action: 'group:review', button: 'לבקשה', createdAt: r.createdAt });
+          post({ id: 'sos-group:' + r.requestId + ':ask', title: r.direct ? 'קהילה חדשה נפתחה' : 'בקשה חדשה לפתיחת קהילה', content: (r.direct ? 'מחכה לאישור שלך כדי להופיע בשאר הקהילות: "' : 'מחכה לאישור שלך: "') + r.name + '"', action: 'group:review', button: 'לבקשה', createdAt: r.createdAt });
           return;
         }
         if (r.status === 'APPROVED') {
-          post({ id: 'sos-group:' + r.requestId + ':yes', title: 'הקבוצה "' + r.name + '" אושרה', content: 'לחצו כדי להמשיך להקמת הקבוצה.', action: 'group:continue', button: 'המשך להקמה', createdAt: r.decidedAt });
+          post({ id: 'sos-group:' + r.requestId + ':yes', title: 'הקהילה "' + r.name + '" אושרה', content: 'לחצו כדי להמשיך להקמת הקהילה.', action: 'group:continue', button: 'המשך להקמה', createdAt: r.decidedAt });
         }
         if (r.status === 'REJECTED' && now() - (r.decidedAt || 0) < DECLINED_SEC) {
-          post({ id: 'sos-group:' + r.requestId + ':no', title: 'הבקשה לקבוצה "' + r.name + '" לא אושרה', content: 'אפשר לשלוח בקשה חדשה.', action: 'declined:group', button: 'פרטים', createdAt: r.decidedAt });
+          post({ id: 'sos-group:' + r.requestId + ':no', title: 'הבקשה לקהילה "' + r.name + '" לא אושרה', content: 'אפשר לשלוח בקשה חדשה.', action: 'declined:group', button: 'פרטים', createdAt: r.decidedAt });
         }
       });
     } catch (_e) {
@@ -174,6 +176,33 @@
     } finally {
       groupsBusy = false;
     }
+  }
+
+  // ---------------------------------------------------------------- a new community and its place in the index
+
+  /** For the main admin of a community: activate it first, then wait for the approval of SOS010. */
+  let joinAt = 0;
+  async function watchJoin() {
+    if (Date.now() < joinAt) return;
+    const G = App.GroupRequests;
+    if (!window.SOS_GROUP || !G || !G.askToJoin || !me() || document.hidden || !App.notificationsRestored) return;
+    const before = G.joinState();
+    if (before === 'LISTED') return;
+    const st = await G.askToJoin();
+    // Waiting for an answer: once in three minutes is enough, and it costs the relays almost nothing.
+    joinAt = st === 'SENT' || st === 'REJECTED' ? Date.now() + 180000 : 0;
+    if (st === 'ACTIVATE' && needsActivation()) {
+      post({ id: 'sos-community:' + TAG + ':activate', title: 'נשאר צעד אחד', content: 'הפעילו את ניהול הקהילה כדי לאשר חברים ולפרסם.', action: 'group:activate', button: 'הפעלה' });
+    }
+    if (st === 'LISTED' && read('sos_group_join_v1')) {
+      post({ id: 'sos-community:' + TAG + ':listed', title: 'הקהילה אושרה', content: 'הפוסטים והשידורים של ' + groupName() + ' מופיעים עכשיו בכל הקהילות.', action: 'group:listed', button: 'מעולה' });
+    }
+  }
+
+  /** The relays answered that there is no control chain yet; while it is still loading nothing is said. */
+  function needsActivation() {
+    const ui = App.GroupAdminProductUi;
+    return !!(ui && ui.needsBootstrap && ui.needsBootstrap());
   }
 
   App.MemberNotices = Object.freeze({ run, checkGroups: () => watchGroups(true) });
@@ -184,6 +213,11 @@
       watchGroups(true);
       setInterval(() => watchGroups(false), 5000);
     }, 9000);
+    if (window.SOS_GROUP) {
+      setTimeout(watchJoin, 6000);
+      setInterval(watchJoin, 15000);
+      window.addEventListener('sos-first-group-state-changed', () => setTimeout(watchJoin, 500));
+    }
     window.addEventListener('sos-identity-ready', () => { groupsAt = 0; });
     window.addEventListener('sos-group-request-sent', () => { follow = true; groupsAt = Date.now(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && follow) watchGroups(true); });

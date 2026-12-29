@@ -20,6 +20,8 @@
   const name = cleanName(raw.name);
   const url = String(raw.admissionUrl || '').trim();
   const logo = /^\.\/group-logo\.(png|webp)$/.test(String(raw.logo || '')) ? String(raw.logo) : '';
+  const about = String(raw.about || '').replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const category = /^[a-z]{2,20}$/.test(String(raw.category || '')) ? String(raw.category) : '';
   const repo = /^[\w-]{1,39}\/[\w.-]{1,100}$/.test(String(raw.repo || '')) ? String(raw.repo) : '';
   const valid =
     /^sos-[a-z0-9-]{4,48}$/.test(tag) &&
@@ -30,11 +32,13 @@
   root.SOS_GROUP = Object.freeze({
     valid,
     networkTag: valid ? tag : 'sos-invalid-group-config',
-    name: valid ? name : 'הגדרת קבוצה שגויה',
+    name: valid ? name : 'הגדרת קהילה שגויה',
     adminPubkey: valid ? admin : '0'.repeat(64),
     admissionUrl: valid ? url : '',
     logo: valid ? logo : '',
     repo: valid ? repo : '',
+    about: valid ? about : '',
+    category: valid ? category : '',
   });
 
   if (typeof root.document === 'undefined') return;
@@ -43,7 +47,7 @@
   if (!valid) {
     doc.addEventListener('DOMContentLoaded', () => {
       const box = doc.createElement('div');
-      box.textContent = 'קובץ הגדרות הקבוצה (group-config.js) שגוי. צרו אותו מחדש בעמוד open-group.html.';
+      box.textContent = 'קובץ הגדרות הקהילה (group-config.js) שגוי. צרו אותו מחדש בעמוד open-group.html.';
       box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#111;color:#fff;font:18px system-ui;text-align:center;direction:rtl';
       doc.body.appendChild(box);
     });
@@ -98,7 +102,7 @@
       n.href = 'https://sos010.com';
       n.target = '_blank';
       n.rel = 'noopener';
-      n.title = 'הקבוצה פועלת על תשתית הקוד הפתוח של SOS';
+      n.title = 'הקהילה פועלת על הפלטפורמה של SOS';
     }
     n.setAttribute('aria-label', 'by SOS');
     n.appendChild(el('span', 'sgb-by__by', 'BY'));

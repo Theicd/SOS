@@ -52,7 +52,7 @@
   const clock = (sec) => {
     const d = new Date(sec * 1000);
     const time = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-    return (d.toDateString() === new Date().toDateString() ? 'היום' : 'מחר') + ' ב-' + time;
+    return (d.toDateString() === new Date().toDateString() ? 'היום בשעה ' : 'מחר בשעה ') + time;
   };
 
   function check(type) {

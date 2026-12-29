@@ -2,12 +2,13 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
+  <script src="./sos-lang.js?v=20261230b"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://*.workers.dev; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://*.workers.dev wss:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#070b19">
-  <title>פתיחת קבוצה חדשה · SOS</title>
+  <title>פתיחת קהילה חדשה · SOS</title>
   <style>
     :root{--blue:#2d88ff;--cyan:#1ee3ff;--pink:#ff2d55;--line:rgba(35,116,225,.35);--soft:#c3cad8;--dim:#8b94a8}
     *{box-sizing:border-box}
@@ -16,6 +17,7 @@
     body::before{content:"";position:fixed;inset:0;z-index:-2;background:url("./icons/chat-desktop-cyber-bg.png?v=20261206logo1") center/cover no-repeat}
     body::after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(70% 55% at 50% 40%,rgba(5,9,20,.88),rgba(5,9,20,.45))}
     [hidden]{display:none !important}
+    #langSwitch{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;width:auto;min-height:44px;margin:0;padding:0 14px;background:none;color:var(--soft);z-index:3}
     main{width:100%;max-width:500px;margin:auto;padding:calc(34px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
 
     .brand{text-align:center;margin-bottom:16px}
@@ -40,7 +42,10 @@
     section::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#0a3d6b,var(--cyan),#0a3d6b)}
     h2{font-size:1.2rem;line-height:1.35;font-weight:700;margin:0 0 6px}
     p{margin:0 0 12px}
-    label.field{display:block;margin:14px 0 6px;color:var(--soft)}
+    label.btn.pick{background:rgba(255,255,255,.12);min-height:48px;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;cursor:pointer;display:block}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .sr:focus-visible+*,label.pick:has(+.sr:focus-visible){outline:2px solid var(--cyan)}
+    label.field,span.field{display:block;margin:14px 0 6px;color:var(--soft)}
     input[type=text],textarea{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:16px}
     input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     input[type=file]{width:100%;color:var(--soft);font:inherit;font-size:.92rem}
@@ -92,23 +97,43 @@
     body.update button,body.update a.btn{border-radius:99px}
     body.update.busy .brand__logo::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid transparent;border-top-color:var(--cyan);border-left-color:var(--blue);animation:spin 1.1s linear infinite}
     .site{direction:ltr;unicode-bidi:isolate;color:#8eb6ff}
+    ul.ticks{list-style:none;margin:0;padding:0}
+    ul.ticks li{position:relative;padding:0 30px 9px 0;color:var(--soft)}
+    ul.ticks li::before{content:"✓";position:absolute;right:2px;top:0;font-weight:700;color:var(--blue)}
+    select{width:100%;padding:13px;min-height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#151a24;color:#fff;font:inherit;font-size:16px}
+    textarea.plain{direction:inherit;font:inherit;font-size:16px}
+    .wait{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35);color:#ffe3a3;font-size:.94rem}
+    body.open{--blue:#52f3d5;--cyan:#52f3d5;--line:rgba(255,255,255,.16);background:#07090e}
+    body.open::before{background:radial-gradient(60% 45% at 20% 0,rgba(18,190,170,.18),transparent),radial-gradient(55% 45% at 95% 20%,rgba(119,75,234,.2),transparent),#07090e}
+    body.open::after{background:none}
+    body.open .brand__logo{background:none;border:0;border-radius:0;width:64px;height:64px;margin-bottom:0}
+    body.open .brand__logo img{width:64px;height:64px;border-radius:0}
+    body.open .brand__logo i{display:none}
+    body.open h1{margin-top:12px;font-size:1.7rem}
+    body.open section::before{display:none}
+    body.open section{background:#11141d;box-shadow:none}
+    body.open button.primary,body.open a.btn.primary{color:#04211b}
+    body.open #journey li.now::before,body.open #journey li.done::before,body.open ol.steps li.done::before{color:#04211b;background:var(--blue);border-color:var(--blue)}
+    body.open #journey li.now::before{box-shadow:0 0 0 5px rgba(82,243,213,.2)}
+    body.open ol.how li::before{color:#a8fbec;background:rgba(82,243,213,.16)}
+    body.open #siteUrl{color:#7deedd}
     @media (prefers-reduced-motion:reduce){*{animation-duration:3s !important;transition:none !important}}
   </style>
 </head>
 <body>
+  <button type="button" id="langSwitch" data-lang-switch></button>
   <main>
     <header class="brand">
       <div class="brand__logo"><i></i><i></i><img id="brandLogo" src="./icons/sos-logo-mobile.png" alt=""></div>
-      <h1 id="pageTitle">פתיחת קבוצה חדשה</h1>
+      <h1 id="pageTitle">פתיחת קהילה חדשה</h1>
       <p id="pageSub"></p>
     </header>
 
     <ol id="journey" hidden aria-label="שלבי הפתיחה">
-      <li data-n="1">אישור</li>
-      <li data-n="2">שם ולוגו</li>
-      <li data-n="3">GitHub</li>
-      <li data-n="4">מפתח</li>
-      <li data-n="5">הקמה</li>
+      <li data-n="1">שם ולוגו</li>
+      <li data-n="2">GitHub</li>
+      <li data-n="3">מפתח</li>
+      <li data-n="4">הקמה</li>
     </ol>
 
     <section id="stepBlocked" hidden>
@@ -117,10 +142,10 @@
     </section>
 
     <section id="existing" hidden>
-      <h2>במחשב הזה כבר מוגדרת קבוצת ניסיון</h2>
+      <h2>במחשב הזה כבר מוגדרת קהילת ניסיון</h2>
       <p id="existingName"></p>
-      <a class="btn primary" href="./videos.html">כניסה לקבוצה</a>
-      <p class="warn">מילוי הטופס למטה יחליף אותה בקבוצה חדשה.</p>
+      <a class="btn primary" href="./videos.html">כניסה לקהילה</a>
+      <p class="warn">מילוי הטופס למטה יחליף אותה בקהילה חדשה.</p>
     </section>
 
     <section id="inApp" hidden>
@@ -139,26 +164,57 @@
       <button type="button" id="restart">התחלה מחדש</button>
     </section>
 
+    <section id="stepIntro" hidden>
+      <h2>מה מקבלים</h2>
+      <ul class="ticks">
+        <li>אתר משלך, עם השם והלוגו שלך</li>
+        <li>פיד סרטונים, שידור חי ו-SO-CALL להודעות ושיחות</li>
+        <li>ניהול מלא: מי מפרסם, מי מגיב ומה נמחק</li>
+      </ul>
+      <h2 style="margin-top:20px">מה צריך</h2>
+      <ul class="ticks">
+        <li>שם לקהילה, ולוגו אם יש</li>
+        <li>חשבון GitHub. הוא בחינם, ואפשר לפתוח אותו עם Google</li>
+        <li>מקום בטוח לשמור בו את מפתח הניהול</li>
+      </ul>
+      <button type="button" id="begin" class="primary">מתחילים</button>
+      <p class="note" style="margin:14px 0 0">לוקח בערך עשר דקות. הקהילה עולה לאוויר מיד, ומופיעה בשאר הקהילות אחרי אישור של SOS010.</p>
+    </section>
+
     <section id="stepName" hidden>
-      <h2>שם ולוגו</h2>
-      <input type="text" id="groupName" maxlength="40" autocomplete="off" placeholder="לדוגמה: שכנים בצפון" aria-label="שם הקבוצה">
-      <label class="field" for="logoFile">לוגו (לא חובה, אפשר גם אחר כך)</label>
-      <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp">
+      <h2>איך קוראים לקהילה?</h2>
+      <label class="field" for="groupName">שם הקהילה</label>
+      <input type="text" id="groupName" maxlength="40" autocomplete="off" dir="auto">
+      <p id="nameNote" class="warn" role="status" hidden></p>
+      <label class="field" for="groupCategory">קטגוריה</label>
+      <select id="groupCategory"></select>
+      <label class="field" for="groupAbout">על מה הקהילה? (לא חובה)</label>
+      <textarea id="groupAbout" class="plain" rows="2" maxlength="200" dir="auto"></textarea>
+      <span class="field">לוגו (לא חובה, אפשר גם אחר כך)</span>
+      <label class="btn pick" for="logoFile">בחירת תמונה</label>
+      <input id="logoFile" class="sr" type="file" accept="image/png,image/jpeg,image/webp">
       <img id="logoPreview" alt="תצוגת הלוגו" hidden>
+      <button type="button" id="toGithub" class="primary" disabled>המשך</button>
+    </section>
+
+    <section id="stepGithub" hidden>
+      <h2>איפה האתר יישמר?</h2>
+      <p>בחשבון GitHub שלך, שירות אחסון חינמי של מיקרוסופט. ככה הקהילה באמת שלך.</p>
       <div id="githubIntro">
-        <h2 style="margin-top:18px">השלב הבא: GitHub</h2>
+        <h2 style="font-size:1.05rem">מה יקרה עכשיו</h2>
         <ol class="how">
-          <li>נכנסים לחשבון GitHub, או פותחים חשבון חדש. אפשר גם עם Google. <b>שם נשמר האתר של הקבוצה, בחינם.</b></li>
+          <li>נפתח דף של GitHub. נכנסים לחשבון, או פותחים חשבון חדש. אפשר גם עם Google.</li>
           <li>לוחצים על הכפתור הירוק <b dir="ltr">Authorize</b>. הגישה משמשת רק להקמה ומתבטלת בסופה.</li>
           <li>חוזרים לכאן לבד. נשארת בדף של GitHub? חזור לכאן ולחץ שוב על הכפתור.</li>
         </ol>
       </div>
-      <button type="button" id="connect" class="primary" disabled>המשך ל-GitHub</button>
+      <button type="button" id="connect" class="primary">המשך ל-GitHub</button>
+      <button type="button" id="backToName">חזרה</button>
     </section>
 
     <section id="stepKey" hidden>
       <h2>שומרים את מפתח המנהל</h2>
-      <p>זה המפתח לניהול הקבוצה "<b id="keyGroupName"></b>". אי אפשר לשחזר אותו, ומי שמחזיק בו שולט בקבוצה.</p>
+      <p>זה המפתח לניהול הקהילה "<b id="keyGroupName"></b>". אי אפשר לשחזר אותו, ומי שמחזיק בו שולט בקהילה.</p>
       <textarea id="keyText" rows="3" readonly aria-label="מפתח המנהל"></textarea>
       <div class="row">
         <button type="button" id="saveKey">הורדה</button>
@@ -166,30 +222,30 @@
         <button type="button" id="shareKey" hidden>שיתוף</button>
       </div>
       <label class="check"><input type="checkbox" id="keySaved"> שמרתי את המפתח במקום בטוח</label>
-      <button type="button" id="create" class="primary" disabled>פתח את הקבוצה</button>
+      <button type="button" id="create" class="primary" disabled>פתח את הקהילה</button>
     </section>
 
     <section id="stepUpdate" hidden>
-      <h2>כבר יש לך קבוצה בחשבון הזה</h2>
-      <p>בכל חשבון GitHub אפשר לפתוח קבוצה אחת.</p>
+      <h2>כבר יש לך קהילה בחשבון הזה</h2>
+      <p>בכל חשבון GitHub אפשר לפתוח קהילה אחת.</p>
       <button type="button" id="update" class="primary">עדכון לגרסה האחרונה</button>
-      <a class="btn" id="existingSite" target="_blank" rel="noopener">כניסה לקבוצה</a>
+      <a class="btn" id="existingSite" target="_blank" rel="noopener">כניסה לקהילה</a>
     </section>
 
     <section id="stepUpdateStart" hidden>
-      <h2>גרסה חדשה ל<span id="updateName">קבוצה</span></h2>
+      <h2>גרסה חדשה ל<span id="updateName">קהילה</span></h2>
       <p class="note"><span id="updateSite" class="site"></span></p>
       <button type="button" id="updateStart" class="primary">עדכן עכשיו</button>
-      <p class="note" style="margin:12px 0 0">מתחברים עם חשבון GitHub של הקבוצה: <b id="updateOwner" dir="ltr" style="white-space:nowrap"></b>. אם GitHub מבקש אישור, לוחצים על <b dir="ltr">Authorize</b> וחוזרים לכאן לבד.</p>
+      <p class="note" style="margin:12px 0 0">מתחברים עם חשבון GitHub של הקהילה: <b id="updateOwner" dir="ltr" style="white-space:nowrap"></b>. אם GitHub מבקש אישור, לוחצים על <b dir="ltr">Authorize</b> וחוזרים לכאן לבד.</p>
     </section>
 
     <section id="stepUpdating" hidden>
-      <h2>מעדכנים את <span id="updatingName">הקבוצה</span></h2>
+      <h2>מעדכנים את <span id="updatingName">הקהילה</span></h2>
       <p class="note">השאר את הדף פתוח.</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות העדכון" id="upMeter"><span></span></div>
       <p class="meter-line"><span id="upLabel"></span><span id="upPct" dir="ltr"></span></p>
       <ol class="steps">
-        <li id="upCheck">בודקים את האתר של הקבוצה</li>
+        <li id="upCheck">בודקים את האתר של הקהילה</li>
         <li id="upMerge">מביאים את הגרסה החדשה</li>
         <li id="upLive">מחכים שהאתר יעלה</li>
       </ol>
@@ -197,13 +253,13 @@
     </section>
 
     <section id="stepUpdated" hidden>
-      <h2 id="updatedTitle">הקבוצה עודכנה</h2>
+      <h2 id="updatedTitle">הקהילה עודכנה</h2>
       <p id="updatedText"></p>
-      <a class="btn primary" id="updatedBack">חזרה לקבוצה</a>
+      <a class="btn primary" id="updatedBack">חזרה לקהילה</a>
     </section>
 
     <section id="stepRun" hidden>
-      <h2>מקימים את הקבוצה</h2>
+      <h2>מקימים את הקהילה</h2>
       <p class="note">לוקח כמה דקות. השאר את הדף פתוח ואת המסך דלוק. אם זה נעצר, אפשר להמשיך מאותו מקום.</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות ההקמה" id="runMeter"><span></span></div>
       <p class="meter-line"><span id="runLabel"></span><span id="runPct" dir="ltr"></span></p>
@@ -217,24 +273,29 @@
     </section>
 
     <section id="stepDone" hidden>
-      <h2 id="doneTitle">הקבוצה מוכנה</h2>
+      <h2 id="doneTitle">הקהילה באוויר</h2>
       <p>הכתובת שלה:<br><a id="siteUrl" target="_blank" rel="noopener"></a></p>
       <h2 style="margin-top:16px">כניסה ראשונה כמנהל</h2>
       <ol class="how">
-        <li>באתר של הקבוצה לוחצים <b>"הירשם"</b> ובוחרים <b>"יש לי כבר קוד אישי"</b>.</li>
+        <li>לוחצים <b>"כניסה לקהילה"</b>. נפתח חלון התחברות.</li>
         <li>מדביקים את מפתח המנהל ששמרת.</li>
-        <li>פותחים <b>"ניהול קבוצה"</b> ולוחצים <b>"הפעלת ניהול הקבוצה"</b>. משם מאשרים משתמשים חדשים.</li>
+        <li>בכרטיס שקופץ לוחצים <b>"הפעלה"</b>, ואז <b>"הפעלת ניהול הקהילה"</b>. משם מאשרים חברים חדשים.</li>
       </ol>
-      <a class="btn primary" id="siteOpen" target="_blank" rel="noopener">כניסה לקבוצה</a>
-      <button type="button" id="copyUrl">העתקת הקישור</button>
+      <button type="button" id="copyKeyAgain" hidden>העתקת מפתח המנהל</button>
+      <a class="btn primary" id="siteOpen" target="_blank" rel="noopener">כניסה לקהילה</a>
+      <button type="button" id="copyUrl">העתקת הקישור לחברים</button>
+      <p class="wait">אחרי ההפעלה הבקשה להופיע בשאר הקהילות נשלחת לבד. עד האישור של SOS010 הקהילה פועלת כרגיל באתר שלה.</p>
     </section>
 
     <p id="status" role="alert"></p>
   </main>
   <script src="./group-hosting-config.js?v=2"></script>
   <script src="./vendor/nostr.bundle.min.js"></script>
+  <script src="./config.js?pkg=899p&ap=2&g=1"></script>
   <script src="./group-names.js?v=1"></script>
+  <script src="./group-directory.js?v=20261230b"></script>
+  <script src="./community-index.js?v=20261230b"></script>
   <script src="./nsfw-check.js?v=20261227nsfw6"></script>
-  <script src="./open-group.js?v=5"></script>
+  <script src="./open-group.js?v=20261230b"></script>
 </body>
 </html>

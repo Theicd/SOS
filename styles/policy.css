@@ -230,3 +230,6 @@ main.policy {
     padding: 15px 16px;
   }
 }
+
+.policy__lang{margin:0 0 6px;text-align:left}
+.policy__lang a{display:inline-block;padding:8px 4px;font-weight:700}

@@ -149,7 +149,7 @@
     modalEl.innerHTML =
       '<div class="sos-admin-panel" role="dialog" aria-modal="true" aria-labelledby="sosAdminTitle">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-      '<h2 id="sosAdminTitle">הגדרות קבוצה / הרשאות</h2>' +
+      '<h2 id="sosAdminTitle">הגדרות קהילה / הרשאות</h2>' +
       '<button type="button" id="sosAdminCloseBtn" aria-label="סגור">סגור</button></div>' +
       '<div id="sosAdminStatusPanel"></div>' +
       '<div id="sosAdminConflictPanel" hidden></div>' +

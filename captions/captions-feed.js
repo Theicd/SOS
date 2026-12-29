@@ -34,6 +34,8 @@
   }
 
   function getViewerCaptionLang() {
+    const own = global.SosLang && normalizeLang(global.SosLang.content);
+    if (own) return own;
     try {
       const stored = normalizeLang(global.localStorage && global.localStorage.getItem('sos-ui-lang'));
       if (stored) return stored;

@@ -453,7 +453,7 @@ window.SOSEmergency = (function() {
             meshReachable: true,
             meshRelation: 'GROUP'
         });
-        if (c && !c.lastMessage) c.lastMessage = 'קבוצת רשת חירום';
+        if (c && !c.lastMessage) c.lastMessage = 'קהילת רשת חירום';
         meshOnly.add(GROUP_PK);
         meshPeerSet.add(GROUP_PK);
     }

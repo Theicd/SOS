@@ -13,6 +13,12 @@
   const LOCAL_SIGNER_ORIGIN = 'http://localhost:8787';
   const STATE_PREFIX = 'sos_recovery_backup_v1:';
   const DESTROY_PHRASE = 'מחק לצמיתות';
+  /** The phrase is shown in the language of the interface, so it is accepted in that language. */
+  const isPhrase = (v) => {
+    const typed = String(v || '').trim();
+    const shown = window.SosLang ? window.SosLang.t(DESTROY_PHRASE) : DESTROY_PHRASE;
+    return typed === DESTROY_PHRASE || typed.toLowerCase() === shown.toLowerCase();
+  };
 
   let active = null;
 
@@ -212,10 +218,10 @@
     const input = el('input', { type: 'text', id: 'sosRecoveryGuardPhrase', autocomplete: 'off', style: 'width:100%;padding:8px;margin-bottom:8px;box-sizing:border-box;' });
     const destroy = el('button', { type: 'button', id: 'sosRecoveryGuardDestroy', disabled: 'disabled', style: 'width:100%;padding:10px;background:#b71c1c;color:#fff;border:none;border-radius:6px;' }, 'התנתק ומחק לצמיתות');
     input.addEventListener('input', () => {
-      destroy.disabled = input.value.trim() !== DESTROY_PHRASE;
+      destroy.disabled = !isPhrase(input.value);
     });
     destroy.addEventListener('click', () => {
-      if (input.value.trim() !== DESTROY_PHRASE) return;
+      if (!isPhrase(input.value)) return;
       closeLogoutGuard();
       if (typeof App.logoutIdentity === 'function') {
         App.logoutIdentity(Object.assign({}, logoutOptions || {}, { destroyIdentityConfirmed: true }));

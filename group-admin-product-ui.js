@@ -15,8 +15,8 @@
     { id: 'admins', label: 'מנהלים', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4' },
     { id: 'reports', label: 'דיווחים', icon: 'M5 21V4h11l-1.5 4L16 12H5' },
     { id: 'activity', label: 'פעילות ניהולית', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
-    { id: 'groups', label: 'בקשות לקבוצות', icon: 'M4 5h16v14H4zM4 13h4l1.5 3h5l1.5-3h4', group: 'קבוצות' },
-    { id: 'index', label: 'אינדקס קבוצות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z' },
+    { id: 'groups', label: 'בקשות לקהילות', icon: 'M4 5h16v14H4zM4 13h4l1.5 3h5l1.5-3h4', group: 'קהילות' },
+    { id: 'index', label: 'אינדקס קהילות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z' },
     { id: 'settings', label: 'הגדרות', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', group: '' },
   ]);
   // Older entry points (menu 'home', deep links) land on the matching section.
@@ -30,10 +30,10 @@
   const CAP_HELP = Object.freeze({
     MODERATE_CONTENT: 'מאפשר להסיר פוסטים ותגובות של משתמשים אחרים.',
     MANAGE_MEMBERS: 'מאפשר לאשר משתמשים ולבטל אישור. לא מאפשר לשנות הרשאות.',
-    MANAGE_BLOCKLIST: 'מאפשר לחסום ולשחרר חסימה של משתמשים בקבוצה.',
+    MANAGE_BLOCKLIST: 'מאפשר לחסום ולשחרר חסימה של משתמשים בקהילה.',
     MANAGE_ADMINS: 'מינוי והסרה של מנהלים.',
     MANAGE_PERMISSIONS: 'שינוי הרשאות של משתמשים.',
-    MANAGE_GROUP_SETTINGS: 'שינוי שם, תיאור ולוגו של הקבוצה.',
+    MANAGE_GROUP_SETTINGS: 'שינוי שם, תיאור ולוגו של הקהילה.',
     VIEW_AUDIT_LOG: 'צפייה ביומן הפעולות הניהוליות.',
   });
   const INACTIVE_STATUS_TEXT = 'מערכת הניהול עדיין לא הופעלה. ניתן לצפות ולהכין הרשאות, אך לא לשמור שינויים.';
@@ -286,7 +286,7 @@
     ROOT_TARGET_FORBIDDEN: 'המנהל הראשי מוגן',
     TARGET_NOT_ACTIVE_MEMBER: 'המשתמש עדיין לא אושר',
     TARGET_NOT_REMOVABLE: 'לא ניתן להסיר משתמש זה',
-    FIRST_GROUP_CONTEXT_MISMATCH: 'הניהול זמין לקבוצה הראשית בלבד',
+    FIRST_GROUP_CONTEXT_MISMATCH: 'הניהול זמין לקהילה הראשית בלבד',
     NO_VERIFIED_CONTROL: 'הנתונים לא נטענו. נסו שוב.',
     CONTROL_CONFLICT: 'קיימת מחלוקת במצב הניהול',
     LOGO_TOO_LARGE: 'הלוגו גדול מדי',
@@ -305,10 +305,10 @@
     ALREADY_MEMBER: 'המשתמש כבר מאושר',
     TARGET_BLOCKED: 'המשתמש חסום. הסירו קודם את החסימה',
     TARGET_NOT_ADDABLE: 'אי אפשר לאשר את המשתמש כרגע',
-    NOT_DEFAULT_COMMUNITY: 'פעולה זו זמינה בקבוצה הראשית בלבד',
+    NOT_DEFAULT_COMMUNITY: 'פעולה זו זמינה בקהילה הראשית בלבד',
     NOTHING_TO_RECONCILE: 'אין משתמשים שמחכים לאישור',
     RECONCILE_PARTIAL: 'חלק מהמשתמשים אושרו. נסו שוב כדי להשלים',
-    NOT_KNOWN_SOS_ACCOUNT: 'המשתמש לא נרשם לקבוצה',
+    NOT_KNOWN_SOS_ACCOUNT: 'המשתמש לא נרשם לקהילה',
     TARGET_REMOVED: 'האישור של המשתמש בוטל',
     MEMBERSHIP_PENDING_READBACK: 'האישור נשלח. נסו לשמור את ההרשאות שוב בעוד רגע.',
     RELAY_QUERY_FAILED: 'אין חיבור לשרתי הרשת. נסו שוב בעוד רגע.',
@@ -489,7 +489,7 @@
   // ---------------------------------------------------------------- users (profiles come from the shared profile cache)
 
   const USER_STATUS = Object.freeze({
-    ROOT: 'בעלים של הקבוצה',
+    ROOT: 'בעלים של הקהילה',
     ACTIVE: 'מאושר',
     LEGACY: 'ממתין לאישור',
     REMOVED: 'האישור בוטל',
@@ -582,7 +582,7 @@
     GRANT_CAPABILITY: 'הענקת הרשאה',
     REVOKE_CAPABILITY: 'הסרת הרשאה',
     SET_INVITE_POLICY: 'שינוי מדיניות הזמנות',
-    SET_GROUP_METADATA: 'עריכת פרטי הקבוצה',
+    SET_GROUP_METADATA: 'עריכת פרטי הקהילה',
     BLOCKLIST_CHANGED: 'שינוי רשימת חסימה',
     MEMBER_ACTIVE: 'משתמש אושר',
     MEMBER_REMOVED: 'אישור בוטל',
@@ -766,7 +766,7 @@
       assigned: isRoot ? [] : liveCaps(a.assigned),
       status,
       canonStatus,
-      statusLabel: USER_STATUS[status] || (isV2() ? 'לא נרשם לקבוצה' : NO_DATA_TEXT),
+      statusLabel: USER_STATUS[status] || (isV2() ? 'לא נרשם לקהילה' : NO_DATA_TEXT),
       member: isRoot || status === 'ACTIVE',
       profile: profileOf(pk, row),
       lastActiveAt: (known && known.lastActiveAt) || 0,
@@ -811,13 +811,14 @@
     const boot = needsBootstrap();
     st.setAttribute('data-status', activeWritesOff ? 'CONTROL_ACTIVE_WRITES_OFF' : controlStatus());
     st.className = 'gap-status';
-    st.hidden = isV2() && !boot;
+    const join = !reportsOnly && isV2() && !boot && REQ() && REQ().joinState ? JOIN_TEXT[REQ().joinState()] || '' : '';
+    st.hidden = isV2() && !boot && !join;
     if (!isV2()) st.textContent = activeWritesOff ? ACTIVE_WRITES_OFF_TEXT : INACTIVE_STATUS_TEXT;
     else if (boot) {
       st.innerHTML =
-        '<span>ניהול הקבוצה עדיין לא הופעל.</span>' +
-        '<button type="button" class="gap-btn primary" data-act="bootstrap" data-mutation="1">הפעלת ניהול הקבוצה</button>';
-    } else st.textContent = '';
+        '<span>ניהול הקהילה עדיין לא הופעל.</span>' +
+        '<button type="button" class="gap-btn primary" data-act="bootstrap" data-mutation="1">הפעלת ניהול הקהילה</button>';
+    } else st.textContent = join;
     if (App.GroupUpdate && !reportsOnly) App.GroupUpdate.decorate(top);
   }
 
@@ -1352,17 +1353,17 @@
     const n = App.FirstGroupNetworkAuthority;
     const card = (title, inner) => '<section class="gap-section"><h3>' + title + '</h3>' + inner + '</section>';
     const shownLogo = src || (window.SosGroupBrand ? window.SosGroupBrand.logo() : '');
-    const logo = shownLogo ? '<img id="sosGapViewLogo" class="gap-logo" alt="לוגו הקבוצה" src="' + escapeHtml(shownLogo) + '">' : '<span class="gap-sub">אין לוגו</span>';
+    const logo = shownLogo ? '<img id="sosGapViewLogo" class="gap-logo" alt="לוגו הקהילה" src="' + escapeHtml(shownLogo) + '">' : '<span class="gap-sub">אין לוגו</span>';
     let html = '';
-    const fixedName = '<div class="gap-row"><span class="gap-label">שם הקבוצה</span><b id="sosGapViewName"><bdi>' + escapeHtml(window.SosGroupBrand && nameIsFixed() ? window.SosGroupBrand.name() : info.displayName) + '</bdi></b></div>';
+    const fixedName = '<div class="gap-row"><span class="gap-label">שם הקהילה</span><b id="sosGapViewName"><bdi>' + escapeHtml(window.SosGroupBrand && nameIsFixed() ? window.SosGroupBrand.name() : info.displayName) + '</bdi></b></div>';
     if (!s.editDetails) {
-      html += card('פרטי הקבוצה', fixedName +
+      html += card('פרטי הקהילה', fixedName +
         '<div class="gap-row"><span class="gap-label">תיאור</span><div id="sosGapViewDesc">' + escapeHtml(info.description || 'אין תיאור') + '</div></div>' +
         '<div class="gap-row"><span class="gap-label">לוגו</span><div>' + logo + '</div></div>');
     }
     if (s.editDetails) {
-      html += card('פרטי הקבוצה',
-        (nameIsFixed() ? fixedName : '<div class="gap-row"><label for="sosGapName">שם הקבוצה</label><input id="sosGapName" maxlength="80" value="' + escapeHtml(info.displayName) + '"></div>') +
+      html += card('פרטי הקהילה',
+        (nameIsFixed() ? fixedName : '<div class="gap-row"><label for="sosGapName">שם הקהילה</label><input id="sosGapName" maxlength="80" value="' + escapeHtml(info.displayName) + '"></div>') +
         '<div class="gap-row"><label for="sosGapDesc">תיאור</label><textarea id="sosGapDesc" rows="3" maxlength="280">' + escapeHtml(info.description) + '</textarea></div>' +
         '<div class="gap-row"><label for="sosGapLogoFile">לוגו</label><div class="gap-logo-row"><span id="sosGapLogoPreview">' + logo + '</span>' +
         '<input id="sosGapLogoFile" type="file" accept="image/png,image/jpeg,image/webp"></div></div>' +
@@ -1387,7 +1388,7 @@
     html +=
       '<details class="gap-section" id="sosGapAdvanced"><summary>מידע טכני</summary><ul class="gap-ref">' +
       (signerPk ? '<li>חותם אימות מנהל: <span class="gap-mono" id="sosGapAdmin2faSigner">' + escapeHtml(signerPk) + '</span></li>' : '') +
-      '<li>מזהה קבוצה: <span class="gap-mono">' + escapeHtml(f.FIRST_GROUP_ID) + '</span></li>' +
+      '<li>מזהה קהילה: <span class="gap-mono">' + escapeHtml(f.FIRST_GROUP_ID) + '</span></li>' +
       '<li>מצב מערכת הניהול: <span class="gap-mono" id="sosGapControlCode">' + escapeHtml(controlStatus()) + '</span></li>' +
       '<li>מצב שרשרת הבקרה: <span class="gap-mono">' + escapeHtml(g && typeof g.getStatus === 'function' ? String(g.getStatus(f.FIRST_GROUP_ID) || '') : '') + '</span></li>' +
       '<li>גרסת בקרה: ' + escapeHtml(info.epoch != null ? String(info.epoch) : NO_DATA_TEXT) + '</li>' +
@@ -1623,7 +1624,7 @@
       }
       body +=
         '<p class="gap-note" id="sosGapLegacyNote" data-known="' + (checking ? 'checking' : '0') + '">' +
-        (checking ? 'בודק…' : 'המשתמש לא נרשם לקבוצה.') +
+        (checking ? 'בודק…' : 'המשתמש לא נרשם לקהילה.') +
         '</p>';
     } else if (isV2() && u.status === 'LEGACY') {
       body += '<p class="gap-note" id="sosGapLegacyNote" data-known="1">המשתמש מחכה לאישור. עד האישור הוא לא יכול לפרסם או להגיב.</p>';
@@ -1682,6 +1683,12 @@
     return !!REQ() && REQ().isMainAdmin();
   }
 
+  /** A new community, until SOS010 adds it to the index. */
+  const JOIN_TEXT = Object.freeze({
+    SENT: 'הקהילה פועלת. בשאר הקהילות היא תופיע אחרי אישור של SOS010.',
+    REJECTED: 'הקהילה פועלת, אבל לא אושרה להופיע בשאר הקהילות.',
+  });
+
   let groupRequests = null;
   let groupRequestsAt = 0;
 
@@ -1690,7 +1697,7 @@
     ensureProfile(r.from);
     return (
       '<div class="gap-item" data-request-id="' + escapeHtml(r.requestId) + '">' + avatarHtml(r.from, prof) +
-      '<div class="gap-user-main"><div><b>' + escapeHtml(r.name) + '</b> <span class="gap-chip">' + escapeHtml(REQ().STATUS[r.status] || '') + '</span></div>' +
+      '<div class="gap-user-main"><div><b>' + escapeHtml(r.name) + '</b> <span class="gap-chip">' + escapeHtml(r.direct && r.status === 'OPENED' ? 'באינדקס' : REQ().STATUS[r.status] || '') + '</span></div>' +
       '<div class="gap-sub">מבקש: <span data-name-pk="' + escapeHtml(r.from) + '">' + escapeHtml(displayName(r.from, prof)) + '</span> · ' +
       escapeHtml(new Date(r.createdAt * 1000).toLocaleDateString('he-IL')) + ' · ' + escapeHtml(window.SosGroupNames.categoryLabel(r.category)) + '</div>' +
       (r.description ? '<div class="gap-sub">' + escapeHtml(r.description) + '</div>' : '') +
@@ -1704,16 +1711,16 @@
   function groupRequestActions(r) {
     const btn = (act, label, cls) => '<button type="button" class="gap-btn sm' + cls + '" data-act="' + act + '" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">' + label + '</button>';
     if (r.status === 'APPROVED') return btn('group-reject', 'ביטול האישור', '');
-    if (r.status !== 'PENDING') return '';
+    if (r.status !== 'PENDING' && !(r.direct && r.status === 'REJECTED')) return '';
     const taken = REQ().nameTaken(r.name, r.requestId);
-    return (taken ? '<span class="gap-chip warn">השם תפוס</span>' : btn('group-approve', 'אישור', ' primary')) + btn('group-reject', 'דחייה', ' danger');
+    return (taken ? '<span class="gap-chip warn">השם תפוס</span>' : btn('group-approve', 'אישור', ' primary')) + (r.status === 'REJECTED' ? '' : btn('group-reject', 'דחייה', ' danger'));
   }
 
   function renderGroups(body) {
     const rows = (groupRequests || []).slice().sort((a, b) => (b.status === 'PENDING' ? 1 : 0) - (a.status === 'PENDING' ? 1 : 0) || b.createdAt - a.createdAt);
     body.innerHTML =
       '<div class="gap-listhead"><button type="button" class="gap-btn sm" data-act="groups-refresh">רענון</button>' +
-      '<button type="button" class="gap-btn sm primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קבוצה חדשה</button></div>' +
+      '<button type="button" class="gap-btn sm primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קהילה חדשה</button></div>' +
       '<div class="gap-list" id="sosGapGroupRequests">' +
       (groupRequests ? rows.map(groupRequestHtml).join('') || '<p class="gap-empty">אין בקשות</p>' : '<p class="gap-empty">טוען…</p>') +
       '</div>';
@@ -1769,7 +1776,7 @@
     renderTop();
     if (!body) return;
     if (isV2() && !canSeeGroupAdminMenu() && !needsBootstrap()) {
-      body.innerHTML = '<p class="gap-empty">אין לכם הרשאות ניהול בקבוצה.</p>';
+      body.innerHTML = '<p class="gap-empty">אין לכם הרשאות ניהול בקהילה.</p>';
       closeDrawer();
       return;
     }
@@ -1799,7 +1806,7 @@
       setMsg(errText({ code: unlocked.code === 'ADMIN_2FA_SERVICE_UNAVAILABLE' ? unlocked.code : 'ADMIN_PIN_REQUIRED' }), 'err');
       return unlocked;
     }
-    const yes = await confirmAction('להפעיל את מערכת הניהול של הקבוצה? זו פעולה חד־פעמית: נוצרת שרשרת בקרה חתומה עם המנהל הראשי בלבד.');
+    const yes = await confirmAction('להפעיל את מערכת הניהול של הקהילה? זו פעולה חד־פעמית: נוצרת שרשרת בקרה חתומה עם המנהל הראשי בלבד.');
     if (!yes) {
       setMsg('הפעולה בוטלה', '');
       return { ok: false, code: 'CANCELLED' };
@@ -1921,7 +1928,7 @@
       if (res.ok) window.__SOS_GAP_LOGO_DATA__ = '';
       return res;
     }
-    if (act === 'remove-logo') return run('הסרת לוגו', () => f.updateMetadata({ logoRef: '' }), 'להסיר את לוגו הקבוצה?');
+    if (act === 'remove-logo') return run('הסרת לוגו', () => f.updateMetadata({ logoRef: '' }), 'להסיר את לוגו הקהילה?');
     if (act === 'remove-member') {
       const u = userView(pk);
       const res = await run(LABELS.REMOVE_MEMBER, () => f.removeMember(pk),
@@ -2030,10 +2037,10 @@
       const res = await run(
         yes ? 'אישור הבקשה' : row.status === 'APPROVED' ? 'ביטול האישור' : 'דחיית הבקשה',
         () => REQ().decide(row, yes),
-        yes ? 'לאשר לפתוח את הקבוצה "' + row.name + '"?' : row.status === 'APPROVED' ? 'לבטל את האישור לקבוצה "' + row.name + '"? השם יהיה פנוי שוב.' : 'לדחות את הבקשה לקבוצה "' + row.name + '"?'
+        yes && row.direct ? 'לצרף את הקהילה "' + row.name + '"? היא תופיע ברשימת הקהילות, והפוסטים שלה יופיעו בכל הקהילות.' : yes ? 'לאשר לפתוח את הקהילה "' + row.name + '"?' : row.status === 'APPROVED' ? 'לבטל את האישור לקהילה "' + row.name + '"? השם יהיה פנוי שוב.' : 'לדחות את הבקשה לקהילה "' + row.name + '"?'
       );
       if (res && res.ok) {
-        row.status = yes ? 'APPROVED' : 'REJECTED';
+        row.status = !yes ? 'REJECTED' : row.direct ? 'OPENED' : 'APPROVED';
         renderTab('groups');
       }
       return res;
@@ -2091,7 +2098,7 @@
       '<div class="gap-side__logo" id="sosGapLogo"></div>' +
       '<div class="gap-side__title"><h2 id="sosGapTitle">לוח הבקרה</h2></div>' +
       '<div class="gap-nav-list" id="sosGapTabs" role="tablist" aria-orientation="vertical"></div>' +
-      '<button type="button" class="gap-nav gap-nav--exit" id="sosGapClose">' + iconSvg('M9 6l6 6-6 6') + '<span>חזרה לאתר</span></button>' +
+      '<button type="button" class="gap-nav gap-nav--exit" id="sosGapClose">' + iconSvg(document.documentElement.dir === 'ltr' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6') + '<span>חזרה לאתר</span></button>' +
       '</aside>' +
       '<button type="button" class="gap-side-shade" id="sosGapShade" aria-label="סגירת התפריט" tabindex="-1"></button>' +
       '<div class="gap-main">' +
@@ -2290,9 +2297,9 @@
       item.type = 'button';
       item.id = 'sosGroupControlMenuItem';
       item.className = 'top-bar__dropdown-item';
-      item.setAttribute('aria-label', 'ניהול קבוצה');
-      item.title = 'ניהול קבוצה';
-      item.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span>ניהול קבוצה</span>';
+      item.setAttribute('aria-label', 'ניהול קהילה');
+      item.title = 'ניהול קהילה';
+      item.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span>ניהול קהילה</span>';
       item.addEventListener('click', () => {
         menu.hidden = true;
         const pb = document.getElementById('topBarProfileButton');
@@ -2304,9 +2311,9 @@
     }
     if (item) {
       const span = item.querySelector('span');
-      if (span) span.textContent = 'ניהול קבוצה';
-      item.setAttribute('aria-label', 'ניהול קבוצה');
-      item.title = 'ניהול קבוצה';
+      if (span) span.textContent = 'ניהול קהילה';
+      item.setAttribute('aria-label', 'ניהול קהילה');
+      item.title = 'ניהול קהילה';
       item.hidden = !showControl;
       item.style.display = showControl ? '' : 'none';
     }
@@ -2339,6 +2346,7 @@
     });
     window.addEventListener('sos-identity-ready', ensureMenuEntry);
     window.addEventListener('sos-group-requests', (ev) => showGroupRequests(ev.detail));
+    window.addEventListener('sos-group-join', () => { if (isOpen()) renderTop(); });
     window.addEventListener('sos-access-control-v2-local', ensureMenuEntry);
     window.addEventListener('sos-first-group-state-changed', ensureMenuEntry);
     window.addEventListener('sos-group-update-state', () => { if (shellEl) refreshChrome(); });
@@ -2374,11 +2382,12 @@
     openCreate,
     close,
     isOpen,
+    needsBootstrap,
     createGroupFromForm,
     ensureMenuEntry,
     renderTab,
-    GROUP_ADMIN_MENU_LABEL: 'ניהול קבוצה',
-    GROUP_CONTROL_MENU_LABEL: 'ניהול קבוצה',
+    GROUP_ADMIN_MENU_LABEL: 'ניהול קהילה',
+    GROUP_CONTROL_MENU_LABEL: 'ניהול קהילה',
     NEW_GROUP_CREATION: 'DEFERRED_TO_MULTI_COMMUNITY_PHASE',
   });
 

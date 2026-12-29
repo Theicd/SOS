@@ -2,12 +2,14 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261229clean27'; // Lighter logos, same pixel size
+  const CACHE_NAME = 'sos-cache-v20261230world28'; // Lighter logos, same pixel size
   const PRECACHE_URLS = [
     './',
     './videos.html',
     './group-config.js',
     './group-boot.js',
+    './sos-lang.js',
+    './content-lang.js',
     './group-directory.js',
     './group-feed.js',
     './pinned-post.js',
@@ -146,7 +148,7 @@
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter(name => name !== CACHE_NAME && name !== PRIVACY_CACHE)
+          .filter(name => name !== CACHE_NAME && name !== PRIVACY_CACHE && name !== LANG_CACHE)
           .map(name => caches.delete(name))
       );
       await self.clients.claim();
@@ -268,11 +270,30 @@
     // חלק P2P Wake-up – גם בהתרעות רגילות, מעירים את הקליינטים לסנכרון | HYPER CORE TECH
     event.waitUntil(
       Promise.all([
-        isBlockedPeer(peerPubkey).then((blocked) => blocked ? null : self.registration.showNotification(title, options)),
+        isBlockedPeer(peerPubkey).then(async (blocked) => blocked ? null : self.registration.showNotification(...(await inLanguage(title, options)))),
         wakeUpClientsForSync(pushType, payload)
       ])
     );
   });
+
+  // שפת ההתראות: נשמרת על ידי sos-lang.js, כי כשמגיעה התראה אין דף פתוח. הטקסטים שנשלחים הם תמיד בעברית.
+  const LANG_CACHE = 'sos-lang';
+  const EN = {
+    'הודעה חדשה': 'New message', 'יש לך עדכון חדש': 'You have a new update', 'פתח': 'Open', 'סגור': 'Close',
+    'עדכון זמין ל-SOS': 'An SOS update is available', 'גרסה חדשה זמינה! לחץ לעדכון': 'A new version is available! Tap to update',
+  };
+  async function inLanguage(title, options) {
+    let lang = 'he';
+    try {
+      const res = await (await caches.open(LANG_CACHE)).match('/__sos-lang');
+      if (res) lang = await res.text();
+    } catch (_e) {}
+    if (lang === 'he') return [title, options];
+    const t = (s) => EN[s] || String(s || '').replace(/^גרסה (.+) זמינה! לחץ לעדכון$/, 'Version $1 is available! Tap to update').replace('Version חדשה', 'A new version');
+    const out = Object.assign({}, options, { body: t(options.body), lang, dir: 'ltr' });
+    if (options.actions) out.actions = options.actions.map((a) => Object.assign({}, a, { title: t(a.title) }));
+    return [t(title), out];
+  }
 
   // מי שחסמתי ב-SO CALL לא מקפיץ התראה או צלצול (הרשימה נשמרת על ידי chat-consent.js)
   const PRIVACY_CACHE = 'sos-chat-privacy';
@@ -304,14 +325,14 @@
       });
     } else {
       // אם אין קליינטים פתוחים - הצגת notification
-      await self.registration.showNotification('עדכון זמין ל-SOS', {
+      await self.registration.showNotification(...(await inLanguage('עדכון זמין ל-SOS', {
         body: payload.body || 'גרסה חדשה זמינה! לחץ לעדכון',
         icon: './icons/so-call010.png',
         badge: './icons/so-call010.png',
         tag: 'app-update',
         requireInteraction: true,
         data: { type: 'app-update', url: './' }
-      });
+      })));
     }
   }
 

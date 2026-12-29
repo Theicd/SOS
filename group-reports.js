@@ -488,7 +488,7 @@
   }
 
   const CONTACT_TOPICS = Object.freeze([
-    { id: 'GENERAL', label: 'פנייה למנהל הקבוצה', reason: 'OTHER' },
+    { id: 'GENERAL', label: 'פנייה למנהל הקהילה', reason: 'OTHER' },
     { id: 'JOIN', label: 'בקשת הצטרפות / הרשאות', reason: 'OTHER' },
     { id: 'COPYRIGHT', label: 'זכויות יוצרים / הסרת תוכן', reason: 'COPYRIGHT' },
     { id: 'ABUSE', label: 'דיווח על הטרדה או תוכן פוגעני', reason: 'HARASSMENT' },
@@ -624,16 +624,16 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.innerHTML =
-      '<div class="srd-box"><h3>צור קשר עם מנהל הקבוצה</h3>' +
+      '<div class="srd-box"><h3>צור קשר עם מנהל הקהילה</h3>' +
       '<div class="srd-reasons">' +
       CONTACT_TOPICS.map((t, idx) => '<label><input type="radio" name="sosContactTopic" value="' + t.id + '"' + (idx === 0 ? ' checked' : '') + '> <span>' + t.label + '</span></label>').join('') +
       '</div>' +
-      '<textarea id="sosContactText" rows="3" maxlength="220" placeholder="כתבו כאן את הפנייה שלכם למנהל הקבוצה..."></textarea>' +
+      '<textarea id="sosContactText" rows="3" maxlength="220" placeholder="כתבו כאן את הפנייה שלכם למנהל הקהילה..."></textarea>' +
       (isGuest ? '<input id="sosContactBack" type="text" maxlength="70" placeholder="פרטי חזרה: שם / טלפון / מייל (אופציונלי)">' : '') +
       '<div class="srd-msg" id="sosContactMsg" role="status"></div>' +
       '<div class="srd-actions"><button type="button" class="primary" id="sosContactSend" disabled>שליחת פנייה</button>' +
       '<button type="button" id="sosContactCancel">ביטול</button></div>' +
-      '<p style="font-size:.78rem;opacity:.7;margin:10px 0 0">הפנייה נשלחת באופן פרטי ומוצפן למנהל הקבוצה בלבד (זמין גם במצב אורח).</p></div>';
+      '<p style="font-size:.78rem;opacity:.7;margin:10px 0 0">הפנייה נשלחת באופן פרטי ומוצפן למנהל הקהילה בלבד (זמין גם במצב אורח).</p></div>';
     document.body.appendChild(el);
 
     const send = el.querySelector('#sosContactSend');
@@ -666,7 +666,7 @@
         res = { ok: false, code: 'PUBLISH_FAILED' };
       }
       if (res.ok) {
-        msg.textContent = 'תודה. הפנייה נשלחה בהצלחה למנהל הקבוצה.';
+        msg.textContent = 'תודה. הפנייה נשלחה בהצלחה למנהל הקהילה.';
         setTimeout(closeDialog, 1500);
       } else {
         msg.textContent =
@@ -711,7 +711,7 @@
       '<div class="srd-msg" id="sosReportMsg" role="status"></div>' +
       '<div class="srd-actions"><button type="button" class="primary" id="sosReportSend" disabled>שליחת דיווח</button>' +
       '<button type="button" id="sosReportCancel">ביטול</button></div>' +
-      '<p style="font-size:.78rem;opacity:.7;margin:10px 0 0">הדיווח נשלח באופן פרטי למנהלי הקבוצה בלבד.</p></div>';
+      '<p style="font-size:.78rem;opacity:.7;margin:10px 0 0">הדיווח נשלח באופן פרטי למנהלי הקהילה בלבד.</p></div>';
     document.body.appendChild(el);
     const send = el.querySelector('#sosReportSend');
     const note = el.querySelector('#sosReportNote');
@@ -738,7 +738,7 @@
         res = { ok: false, code: 'PUBLISH_FAILED' };
       }
       if (res.ok) {
-        msg.textContent = 'תודה. הדיווח נשלח למנהלי הקבוצה.';
+        msg.textContent = 'תודה. הדיווח נשלח למנהלי הקהילה.';
         setTimeout(closeDialog, 1400);
       } else {
         msg.textContent = SUBMIT_ERRORS[res.code] || 'שליחת הדיווח נכשלה. נסו שוב.';

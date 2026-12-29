@@ -517,3 +517,6 @@
   background: rgba(0, 175, 255, 0.28);
   border-radius: 10px;
 }
+
+.guest-auth-lang{display:block;min-height:44px;margin:2px auto -8px;padding:0 18px;border:0;background:none;color:#9fb4d8;font:inherit;font-weight:700;cursor:pointer}
+.guest-auth-lang:hover{color:#fff}

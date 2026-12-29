@@ -87,7 +87,8 @@
     if (!repo) return;
     // The next visit asks GitHub again instead of showing an old answer.
     try { localStorage.removeItem(CACHE_KEY); } catch (_e) {}
-    window.location.assign(UPDATER + '?update=' + encodeURIComponent(repo));
+    const url = UPDATER + '?update=' + encodeURIComponent(repo);
+    window.location.assign(window.SosLang ? window.SosLang.carry(url) : url);
   }
 
   // ---------------------------------------------------------------- the card (same design as the existing update card)
@@ -98,7 +99,7 @@
     if (text != null) n.textContent = text;
     return n;
   };
-  const groupName = () => (window.SosGroupBrand ? window.SosGroupBrand.name() : (GROUP && GROUP.name) || 'הקבוצה');
+  const groupName = () => (window.SosGroupBrand ? window.SosGroupBrand.name() : (GROUP && GROUP.name) || 'הקהילה');
 
   function closeToast() {
     const t = document.getElementById(TOAST_ID);
@@ -120,7 +121,7 @@
     toast.id = TOAST_ID;
     toast.dir = 'rtl';
     toast.setAttribute('role', 'dialog');
-    toast.setAttribute('aria-label', 'עדכון גרסה לקבוצה');
+    toast.setAttribute('aria-label', 'עדכון גרסה לקהילה');
     const logo = el('img', 'pwa-update-toast__logo');
     logo.src = window.SosGroupBrand ? window.SosGroupBrand.logo() : './icons/sos-logo-mobile.png';
     logo.alt = '';
@@ -128,7 +129,7 @@
     content.append(el('span', 'pwa-update-toast__title', 'גרסה חדשה של SOS'), el('span', 'pwa-update-toast__subtitle', 'עדכון ל-' + groupName()));
     const actions = el('div', 'pwa-update-toast__actions');
     const no = el('button', 'pwa-update-toast__later', 'אח״כ');
-    const yes = el('button', 'pwa-update-toast__now', 'עדכן את הקבוצה');
+    const yes = el('button', 'pwa-update-toast__now', 'עדכן את הקהילה');
     no.type = yes.type = 'button';
     no.addEventListener('click', () => {
       write(LATER_KEY, { behind: state.behind, at: Date.now() });
@@ -172,7 +173,7 @@
     box.id = 'sosGapUpdate';
     box.className = 'gap-update';
     box.appendChild(el('strong', '', 'יש גרסה חדשה של SOS'));
-    const go = el('button', 'gap-btn primary', 'עדכן את הקבוצה');
+    const go = el('button', 'gap-btn primary', 'עדכן את הקהילה');
     go.type = 'button';
     go.addEventListener('click', start);
     box.append(go);
@@ -182,7 +183,7 @@
   function statusText() {
     if (!GROUP || !GROUP.valid) return '';
     if (!target()) return 'אי אפשר לבדוק עדכונים מהכתובת הזו.';
-    if (state.status === 'latest') return 'הקבוצה בגרסה האחרונה.';
+    if (state.status === 'latest') return 'הקהילה בגרסה האחרונה.';
     if (state.status === 'behind') return 'יש גרסה חדשה שמחכה לעדכון.';
     return state.at ? 'לא הצלחנו לבדוק כרגע. נסו שוב בעוד כמה דקות.' : 'עדיין לא נבדק.';
   }

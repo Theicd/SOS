@@ -680,6 +680,21 @@
       } catch (_) {}
     }
 
+    // כניסה ראשונה של מנהל קהילה חדשה: open-group.html שולח לכאן עם ?owner=1.
+    function openOwnerSignIn() {
+      try {
+        var url = new URL(window.location.href);
+        if (!window.SOS_GROUP || url.searchParams.get('owner') !== '1') return;
+        url.searchParams.delete('owner');
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        if (isAuthenticatedIdentity()) return;
+        App.openAuthPrompt('', { step: 'login', fromInviteLink: true });
+        var box = document.getElementById('authStepLogin');
+        box.querySelector('h2').textContent = 'כניסה ראשונה כמנהל';
+        box.querySelector('.guest-auth-step-note').textContent = 'הדביקו כאן את מפתח המנהל ששמרתם בפתיחת הקהילה.';
+      } catch (_) {}
+    }
+
     // הרשמה - שלב מייל
     if (btnEmailNext) {
       btnEmailNext.addEventListener('click', async function() {
@@ -1114,6 +1129,7 @@
     }
 
     openOldInviteLink();
+    openOwnerSignIn();
 
     // הצגת כפתור "התחבר"/"הירשם" + הסתרת תפריט פרופיל — syncTopBarAuthUi | HYPER CORE TECH
     try {

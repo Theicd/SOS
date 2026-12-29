@@ -305,7 +305,7 @@
     li.style.cssText = 'grid-column:1/-1;aspect-ratio:auto;height:auto;min-height:0;padding:28px 16px;text-align:center;list-style:none';
     const p = document.createElement('p');
     p.style.margin = '0 0 16px';
-    p.textContent = 'הפוסטים של ' + (refs.name?.textContent || 'המשתמש') + ' נמצאים בקבוצה ' + g.name + '.';
+    p.textContent = 'הפוסטים של ' + (refs.name?.textContent || 'המשתמש') + ' נמצאים בקהילה ' + g.name + '.';
     const a = document.createElement('a');
     a.href = g.url;
     a.target = '_blank';
