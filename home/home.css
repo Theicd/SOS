@@ -479,3 +479,4 @@ a.login{display:flex;align-items:center;gap:8px;font-weight:700;border:1px solid
 .sos010{white-space:nowrap;unicode-bidi:isolate}.sos010 b{font-weight:inherit;color:#ff2d55}.sos010 b+b{color:#22c55e}.sos010 b+b+b{color:#2d88ff}.sos010 i{font-style:normal;font-size:.72em;line-height:0;vertical-align:.38em;margin-inline-start:.06em;color:#fff}
 nav .lang-row{display:none}
 @media(max-width:850px){html[dir=rtl] nav [dir=ltr]{justify-content:flex-end}#lang{display:none}nav .lang-row{display:flex;gap:9px}nav .lang-row *{border:0}nav .lang-row .i{width:18px;height:18px}}
+:lang(en) .over span{white-space:nowrap}@media(max-width:980px){:lang(en) .over{letter-spacing:.035em}}@media(max-width:350px){:lang(en) .over{font-size:10px;letter-spacing:.02em}}
