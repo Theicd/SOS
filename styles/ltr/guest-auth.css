@@ -1,0 +1,443 @@
+
+#guestAuthModal.modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  direction: ltr;
+}
+#guestAuthModal .modal-content {
+  width: min(440px, calc(100vw - 32px));
+  max-width: 440px;
+  text-align: center;
+  padding: 36px 32px 26px;
+  background: #1b1b1f;
+  color: #ffffff;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  position: relative;
+  animation: guestAuthSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+@keyframes guestAuthSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+#guestAuthModal .modal-close,
+#guestAuthModal [id^="btnBackFrom"] {
+  position: absolute;
+  top: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: none !important;
+  font-size: 20px;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85) !important;
+  line-height: 1;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  opacity: 0.92;
+}
+#guestAuthModal .modal-close {
+  right: 16px;
+  left: auto;
+}
+#guestAuthModal [id^="btnBackFrom"] {
+  left: 16px;
+  right: auto;
+}
+#guestAuthModal .modal-close:hover,
+#guestAuthModal [id^="btnBackFrom"]:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
+  opacity: 1;
+  transform: scale(1.04);
+}
+#guestAuthModal h2 {
+  color: #ffffff !important;
+  font-weight: 800;
+  margin: 4px 0 10px;
+  font-size: 1.65rem;
+  letter-spacing: -0.35px;
+}
+#guestAuthModal #authStepInitial h2 {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 24%, #7dd3fc 52%, #60a5fa 68%, #fe2c55 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  text-shadow: 0 0 24px rgba(96, 165, 250, 0.14), 0 0 18px rgba(254, 44, 85, 0.12);
+}
+#guestAuthModal p,
+#guestAuthModal #guestAuthModalReason {
+  color: rgba(255, 255, 255, 0.62) !important;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+.auth-step {
+  animation: guestAuthFadeIn 0.25s ease-in;
+}
+@keyframes guestAuthFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#guestAuthModal input[type="email"],
+#guestAuthModal input[type="text"],
+#guestAuthModal input[type="tel"],
+#guestAuthModal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px !important;
+  border: 1px solid rgba(40, 170, 255, 0.28) !important;
+  background: rgba(6, 12, 22, 0.95) !important;
+  color: #e8f7ff !important;
+  font-size: 15px;
+  direction: ltr;
+  text-align: left;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  resize: vertical;
+}
+#guestAuthModal textarea {
+  min-height: 120px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+#guestAuthModal input::placeholder,
+#guestAuthModal textarea::placeholder {
+  color: rgba(160, 190, 210, 0.45) !important;
+}
+#guestAuthModal input:focus,
+#guestAuthModal textarea:focus {
+  outline: none;
+  border-color: rgba(0, 175, 255, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(0, 175, 255, 0.18);
+  background: rgba(8, 16, 28, 0.98) !important;
+}
+.auth-legal-block {
+  text-align: left;
+  background: rgba(0, 175, 255, 0.06);
+  border: 1px solid rgba(40, 170, 255, 0.2);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.auth-legal-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  color: rgba(220, 235, 245, 0.9);
+  font-size: 14px;
+  line-height: 1.5;
+  direction: ltr;
+  text-align: left;
+}
+.auth-legal-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #00afff;
+}
+.auth-legal-checkbox a {
+  color: #7fd4ff;
+  text-decoration: underline;
+}
+.auth-legal-note {
+  font-size: 13px;
+  color: rgba(180, 205, 220, 0.75);
+  margin: 8px 0 0;
+}
+#guestAuthModal .button-primary,
+#guestAuthModal .button-secondary {
+  position: relative;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 44px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+#guestAuthModal .button-primary {
+  background: #fe2c55 !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 4px 16px rgba(254, 44, 85, 0.32);
+}
+#guestAuthModal .button-primary:hover:not(:disabled) {
+  background: #ff4267 !important;
+  box-shadow: 0 6px 20px rgba(254, 44, 85, 0.45);
+  transform: translateY(-1px);
+}
+#guestAuthModal .button-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+#guestAuthModal .button-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#guestAuthModal .button-secondary:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+#guestAuthModal .guest-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+#guestAuthModal .guest-auth-actions > button {
+  background: rgba(255, 255, 255, 0.085) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+#guestAuthModal .guest-auth-actions > button:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  transform: translateY(-1px);
+}
+#guestAuthModal .guest-auth-actions > button i {
+  position: absolute;
+  left: 18px;
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+}
+#guestAuthModal #btnStartLinkPhone {
+  order: 0;
+}
+#guestAuthModal #btnStartLinkPhone i {
+  color: #38bdf8;
+}
+#guestAuthModal #btnStartSignup {
+  order: 1;
+}
+#guestAuthModal #btnStartSignup i {
+  color: #fe2c55;
+}
+#guestAuthModal #btnStartLogin {
+  order: 2;
+}
+#guestAuthModal #btnStartLogin i {
+  color: #fbbf24;
+}
+#guestAuthModal .guest-auth-legal-note {
+  margin: 22px 0 0 !important;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  color: rgba(255, 255, 255, 0.48) !important;
+}
+#guestAuthModal .guest-auth-legal-note a {
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  font-weight: 600;
+}
+#guestAuthModal .guest-auth-legal-note a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+#guestAuthModal #btnSkipAvatar {
+  background: transparent !important;
+  border: none !important;
+  color: rgba(180, 205, 220, 0.7) !important;
+  box-shadow: none !important;
+}
+#guestAuthModal #btnSkipAvatar:hover {
+  color: #00afff !important;
+}
+#avatarPreview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: rgba(6, 12, 22, 0.95) !important;
+  border: 2px solid rgba(40, 170, 255, 0.35) !important;
+  transition: border-color 0.25s;
+}
+#avatarPreview:hover {
+  border-color: #00afff !important;
+}
+#avatarPreview span {
+  color: rgba(160, 190, 210, 0.55) !important;
+}
+#keyConfirmCheckbox,
+#signupLegalAgree,
+#keyPolicyAgree {
+  accent-color: #00afff;
+}
+#loginStatus,
+#emailStatus,
+#nameStatus,
+#avatarStatus,
+#keyStatus,
+#inviteStatus {
+  min-height: 20px;
+  font-size: 14px;
+  text-align: center;
+  color: rgba(200, 220, 235, 0.75);
+}
+.status-error {
+  color: #ff8a9a !important;
+}
+.status-success {
+  color: #51cf66 !important;
+}
+#guestAuthModal .guest-auth-warn {
+  background: rgba(0, 175, 255, 0.08);
+  border: 1px solid rgba(0, 175, 255, 0.35);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+#guestAuthModal .guest-auth-warn p {
+  color: #9adfff !important;
+  margin: 0 !important;
+  font-size: 14px;
+  line-height: 1.55;
+}
+#guestAuthModal .guest-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#guestAuthModal .guest-auth-login-step h2 {
+  margin-bottom: 10px;
+}
+#guestAuthModal .guest-auth-step-note {
+  margin: 0 0 18px !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  font-size: 0.9rem !important;
+}
+#guestAuthModal .guest-auth-login-step textarea {
+  min-height: 148px;
+  padding: 16px 18px;
+  margin-bottom: 10px;
+  border-radius: 16px !important;
+  border: 1px solid rgba(56, 189, 248, 0.38) !important;
+  background: rgba(7, 12, 24, 0.95) !important;
+  line-height: 1.7;
+}
+#guestAuthModal .guest-auth-login-step textarea::placeholder {
+  color: rgba(180, 198, 218, 0.5) !important;
+}
+#guestAuthModal .guest-auth-login-step #loginStatus {
+  margin-bottom: 12px;
+}
+#guestAuthModal .guest-auth-paste-btn {
+  font-weight: 700;
+}
+#guestAuthModal .guest-auth-paste-btn:hover,
+#guestAuthModal .guest-auth-paste-btn:active {
+  color: #fff !important;
+}
+#guestAuthModal .guest-auth-login-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+#guestAuthModal .guest-auth-login-actions > button {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 50px;
+  padding: 12px 18px !important;
+  font-size: 15px !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+#guestAuthModal .guest-auth-login-actions > button i {
+  font-size: 15px;
+}
+#guestAuthModal .guest-auth-login-actions > .button-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #dff4ff !important;
+  box-shadow: none !important;
+}
+#guestAuthModal .guest-auth-login-actions > .button-secondary:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+#guestAuthModal .guest-auth-login-actions > #btnLoginKeyFile i {
+  color: #38bdf8;
+}
+#guestAuthModal .guest-auth-login-actions > #btnLoginPaste i {
+  color: #fbbf24;
+}
+#guestAuthModal .guest-auth-login-actions > #btnLoginSubmit i {
+  color: rgba(255, 255, 255, 0.95);
+}
+@media (max-width: 500px) {
+  #guestAuthModal .modal-content {
+    max-width: 95%;
+    padding: 22px 16px;
+    margin: 10px;
+  }
+  #guestAuthModal h2 {
+    font-size: 1.15rem !important;
+  }
+  #guestAuthModal .guest-auth-login-actions {
+    grid-template-columns: 1fr;
+  }
+  #avatarPreview {
+    width: 100px;
+    height: 100px;
+  }
+}
+#guestAuthModal button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+#guestAuthModal .modal-content::-webkit-scrollbar {
+  width: 8px;
+}
+#guestAuthModal .modal-content::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+}
+#guestAuthModal .modal-content::-webkit-scrollbar-thumb {
+  background: rgba(0, 175, 255, 0.28);
+  border-radius: 10px;
+}
+.guest-auth-lang{display:block;min-height:44px;margin:2px auto -8px;padding:0 18px;border:0;background:none;color:#9fb4d8;font:inherit;font-weight:700;cursor:pointer}
+.guest-auth-lang:hover{color:#fff}

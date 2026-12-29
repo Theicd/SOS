@@ -1,0 +1,65 @@
+
+@media (min-width: 769px) {
+  .chat-panel {
+    position: relative;
+  }
+  .chat-panel .chat-conversation {
+    position: relative;
+  }
+  .chat-drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background:
+      linear-gradient(145deg, rgba(8, 12, 20, 0.92) 0%, rgba(3, 8, 16, 0.94) 55%, rgba(10, 14, 22, 0.9) 100%);
+    border: 2px dashed rgba(0, 175, 255, 0.45);
+    border-radius: 12px;
+    pointer-events: none;
+    box-sizing: border-box;
+    box-shadow: inset 0 0 40px rgba(0, 175, 255, 0.08);
+  }
+  .chat-drop-overlay.is-visible {
+    display: flex;
+    pointer-events: auto;
+    animation: cddFadeIn 0.18s ease-out;
+  }
+  .chat-drop-overlay__content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 22px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(0, 175, 255, 0.28);
+  }
+  .chat-drop-overlay__text {
+    color: #e8f7ff;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-shadow: 0 0 12px rgba(0, 175, 255, 0.35);
+  }
+  .chat-panel .chat-contact.is-file-drop-hover {
+    background: rgba(0, 175, 255, 0.14) !important;
+    outline: 1px solid rgba(0, 175, 255, 0.45);
+    outline-offset: -1px;
+  }
+  @keyframes cddFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+@media (max-width: 768px) {
+  .chat-drop-overlay,
+  .chat-drop-overlay.is-visible {
+    display: none !important;
+  }
+  .chat-contact.is-file-drop-hover {
+    outline: none !important;
+  }
+}

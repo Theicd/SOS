@@ -1,0 +1,122 @@
+
+.chat-panel[data-consent="in"] #chatMessages,
+.chat-panel[data-consent="in"] #chatComposer,
+.chat-panel[data-consent="blocked"] #chatComposer,
+.chat-panel[data-consent="in"] .chat-conversation__icon--voice,
+.chat-panel[data-consent="in"] .chat-conversation__icon--video,
+.chat-panel[data-consent="blocked"] .chat-conversation__icon--voice,
+.chat-panel[data-consent="blocked"] .chat-conversation__icon--video {
+  display: none !important;
+}
+.chat-panel[data-consent="none"] .chat-composer__icon--file,
+.chat-panel[data-consent="sent"] .chat-composer__icon--file,
+.chat-panel[data-consent="view"] .chat-composer__icon--file,
+.chat-panel[data-consent="no"] .chat-composer__icon--file {
+  visibility: hidden !important;
+}
+.chat-panel:not([data-consent="ok"]) #chatConversationStatus { display: none; }
+.sos-consent-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 18px;
+  text-align: center;
+  direction: ltr;
+  color: #f1f5fb;
+}
+.sos-consent-card h3 { margin: 6px 0 0; font-size: 1.35rem; overflow-wrap: anywhere; }
+.sos-consent-card p { margin: 0; font-size: 1.05rem; }
+.sos-consent-card .sos-consent-note { max-width: 32em; color: #a9b7cc; font-size: 0.92rem; line-height: 1.55; text-wrap: pretty; }
+.sos-consent-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.sos-consent-avatar { overflow: hidden; }
+.sos-consent-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sos-consent-who { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sos-chat-who, .chat-message--incoming .chat-message__avatar { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.sos-chat-who:focus-visible, .sos-consent-who:focus-visible { outline: 2px solid #4c9bff; outline-offset: 2px; }
+.sos-consent-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+.sos-consent-btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #1b2433;
+  color: #f1f5fb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sos-consent-btn--main { background: #12a150; border-color: transparent; color: #fff; }
+.sos-consent-btn--danger { color: #ff8b94; }
+.sos-consent-btn:hover { filter: brightness(1.12); }
+.sos-consent-btn:focus-visible, .sos-blocked-open:focus-visible { outline: 2px solid #4c9bff; outline-offset: 2px; }
+.sos-consent-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 0 10px 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #162133;
+  color: #c9d8ee;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  direction: ltr;
+}
+.sos-consent-bar .sos-consent-actions { margin-top: 0; }
+.sos-consent-bar .sos-consent-btn { padding: 8px 16px; }
+.sos-blocked-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: #a9b7cc;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  direction: ltr;
+}
+.sos-blocked-open[hidden], .chat-contacts--archive-view .sos-blocked-open { display: none; }
+.sos-blocked-count { margin-inline-start: auto; }
+.sos-consent-dialog .chat-dialog__content { background: #121a27; backdrop-filter: none; direction: ltr; text-align: left; }
+.sos-consent-dialog .chat-dialog__message { color: #c9d8ee; }
+.sos-consent-dialog .chat-dialog__title { color: #fff; overflow-wrap: anywhere; }
+.sos-consent-dialog:not(.sos-consent-dialog--danger) .chat-dialog__title::before { content: none; }
+.sos-consent-dialog--page { position: fixed; z-index: 2147483000; }
+.sos-consent-file { margin: 0 0 10px; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+.sos-blocked-list { max-height: 46vh; overflow: auto; margin-bottom: 14px; }
+.sos-blocked-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; color: #f1f5fb; }
+.sos-blocked-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sos-file-risk { display: block; margin-top: 3px; color: #ffb84d; font-size: 0.74rem; font-weight: 600; }
+.sos-file-risk--blocked { color: #ff8b94; }
+.nav-item__badge[hidden] { display: none !important; }
+#publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { z-index: 100000 !important; }
+@media (min-width: 769px) {
+  #publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { left: var(--over-chat-right, 220px) !important; }
+}
+@media (max-width: 768px) {
+  #publicProfilePanel.profile-panel.profile-panel--over-chat:not([hidden]) { top: 0 !important; bottom: 0 !important; height: 100dvh !important; max-height: none !important; }
+}

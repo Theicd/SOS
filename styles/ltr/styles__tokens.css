@@ -1,0 +1,74 @@
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --tap-min: 44px;
+  --app-height: 100vh;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --z-base: 1;
+  --z-dropdown: 100;
+  --z-sticky: 110;
+  --z-fixed: 120;
+  --z-modal: 200;
+  --z-toast: 300;
+  --nav-height: 72px;
+}
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
+}
+@media (min-width: 360px) {
+  :root {
+    --space-3: 14px;
+    --space-4: 18px;
+  }
+}
+@media (min-width: 480px) {
+  :root {
+    --space-4: 20px;
+    --space-5: 28px;
+    --text-base: 1.0625rem;
+  }
+}
+@media (min-width: 768px) {
+  :root {
+    --space-5: 32px;
+    --space-6: 40px;
+    --text-lg: 1.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --nav-height: 0px; 
+  }
+}
+.touch-target {
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+}
+.no-tap-highlight {
+  -webkit-tap-highlight-color: transparent;
+}
+.scroll-smooth {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
