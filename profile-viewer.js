@@ -688,7 +688,10 @@
       if (App.NETWORK_TAG) {
         filter['#t'] = [App.NETWORK_TAG];
       }
-      const events = await listEventsThroughPool([filter]);
+      // Someone from another group: the posts of his that this feed already shows (approved by his group, not deleted).
+      let known = [];
+      try { known = window.parent.NostrApp.getExploreVideos().filter((p) => p.groupTag && p.pubkey === pubkey).map((p) => p.id).slice(0, 120); } catch (_) {}
+      const events = ((await listEventsThroughPool([filter])) || []).concat(known.length ? await listEventsThroughPool([{ ids: known }]) : []);
       // חלק P2P (profile-viewer.js) – הזנת אירועים ל-EventSync כדי שיהיו חלק מפול ה-P2P | HYPER CORE TECH
       events.forEach((event) => {
         if (App.EventSync && typeof App.EventSync.ingestEvent === 'function') {

@@ -3164,6 +3164,14 @@ body.global-stop .videos-feed__play-overlay {
   text-align: right;
 }
 
+/* הקבוצה של פוסט שהגיע מקבוצה אחרת */
+.videos-feed__info > .videos-feed__group {
+  display: block;
+  width: fit-content;
+  margin: 0 0 0 auto;
+  background: rgba(10, 18, 34, 0.55);
+}
+
 /* אלמנטים קליקביליים בתוך ה-info צריכים לקבל pointer-events | HYPER CORE TECH */
 .videos-feed__info .videos-feed__author,
 .videos-feed__info .videos-feed__content,

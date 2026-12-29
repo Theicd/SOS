@@ -2579,6 +2579,20 @@ let lastPlayedFileMediaDiv = null;
 let intersectionObserver = null;
 
 const FEED_CACHE_KEY = 'videos_feed_cache_v3';
+
+// ---- the viewer's own order: the pinned post, new posts of people he follows, new posts of all the groups, older ones he did
+// not see, and only then what he already saw. "New" = 24 hours. Within each part the newest is first.
+const FEED_SEEN_KEY = 'sos_feed_seen_v1';
+const FEED_SEEN_MAX = 3000;
+const FEED_SEEN_AFTER_MS = 1200;
+const FEED_NEW_SEC = 24 * 60 * 60;
+let feedSeen = [];
+try { feedSeen = JSON.parse(window.localStorage.getItem(FEED_SEEN_KEY) || '[]').filter((id) => typeof id === 'string'); } catch (_) {}
+// before: seen before this visit; what is seen now changes nothing until the next one. passed: what he already went through, in that order.
+const feedOrder = { before: new Set(feedSeen), passed: [], last: [], front: [] };
+let currentFeedPostId = '';
+let feedSeenTimer = null;
+
 // מגבלת פוסטים במטא־קאש — חובה מוגדרת (בלי זה truncate זורק ושובר שמירה) | HYPER CORE TECH
 const FEED_CACHE_LIMIT = 400;
 const FEED_CACHE_MAX_BYTES = 4 * 1024 * 1024; // ~4MB — מציאותי ל-localStorage | HYPER CORE TECH
@@ -2822,8 +2836,13 @@ function applyFeedOlderPaginationDecision(state, action) {
 
 let feedOlderPag = createFeedOlderPaginationState();
 
+/** Posts of this group. The posts of the other groups are read separately (group-feed.js) and say nothing about what is missing here. */
+function ownGroupVideos() {
+  return (state.videos || []).filter((v) => v && !v.groupTag && !v.readAlone);
+}
+
 function getDisplayedOldestCreatedAt() {
-  const list = state.videos || [];
+  const list = ownGroupVideos();
   if (!list.length) return 0;
   return list.reduce((min, v) => {
     const ts = getVideoCreatedAt(v) || 0;
@@ -2842,7 +2861,7 @@ function syncFeedOlderPagination(untilHint) {
     type: 'sync',
     scopeKey: getFeedOlderScopeKey(),
     oldestBound: getDisplayedOldestCreatedAt(),
-    videoCount: (state.videos || []).length,
+    videoCount: ownGroupVideos().length,
     untilTime: untilHint || feedOlderPag.untilCursor || getDisplayedOldestCreatedAt(),
   });
   if (
@@ -3019,7 +3038,7 @@ function getCacheInfo() {
     // מציאת ה-timestamp של הפוסט החדש ביותר במטמון
     let newestPostTime = 0;
     parsed.videos.forEach(v => {
-      const ts = getVideoCreatedAt(v);
+      const ts = v?.groupTag ? 0 : getVideoCreatedAt(v);
       if (ts > newestPostTime) {
         newestPostTime = ts;
       }
@@ -3168,10 +3187,27 @@ function isLiveOfOtherGroup(video) {
   return !!tag && tag !== app.NETWORK_TAG && D.groups().some((g) => g.networkTag === tag);
 }
 
+/** Beyond what its author may publish in a day (post-limits.js). */
+let overPostLimit = { key: '', ids: new Set() };
+function isOverPostLimit(video) {
+  const limits = window.NostrApp?.PostLimits;
+  if (!limits || !video?.id || video.p2pLive) return false;
+  const list = state.videos;
+  const key = [list.length, list[0]?.id, list[list.length >> 1]?.id, list[list.length - 1]?.id].join();
+  if (key !== overPostLimit.key) overPostLimit = { key, ids: limits.overLimit(list.filter((v) => !v.p2pLive && !v.gameUrl)) };
+  return overPostLimit.ids.has(video.id);
+}
+
+/** A post of another group is shown while that group is in the index and approves the author. */
+function isRefusedByItsGroup(video) {
+  return !!video?.groupTag && window.NostrApp?.GroupFeed?.allowed(video.pubkey, video.groupTag, getVideoCreatedAt(video)) !== true;
+}
+
 function isVideoAuthorSuppressed(video) {
   const MP = videoModerationPolicy();
   // Date 0 = without this group's own approval rule. Whoever is blocked here stays hidden.
-  const hidden = !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, isLiveOfOtherGroup(video) ? 0 : getVideoCreatedAt(video)));
+  const elsewhere = !!video?.groupTag || isLiveOfOtherGroup(video);
+  const hidden = isRefusedByItsGroup(video) || isOverPostLimit(video) || !!(video && video.pubkey && MP && typeof MP.isAuthorSuppressed === 'function' && MP.isAuthorSuppressed(video.pubkey, null, elsewhere ? 0 : getVideoCreatedAt(video)));
   if (hidden && video.id) hiddenVideoIds.add(video.id);
   return hidden;
 }
@@ -3385,6 +3421,8 @@ function handleCardMediaFailure(card, videoId, error) {
 
 function mountCard(card, { prepend = false } = {}) {
   if (!selectors.stream || !card) return;
+  // Deleted while its media was still loading.
+  if (isKnownDeletedEventId(card.getAttribute?.('data-event-id'), window.NostrApp)) return;
   if (card.isConnected) {
     wireActions(card);
     wireMediaControls(card);
@@ -3531,6 +3569,7 @@ function upsertVideoInState(video, options = {}) {
     state.videos.splice(existingIndex, 1);
   }
   state.videos.unshift(video);
+  if (options.forceShow) feedOrder.front = [video.id].concat(feedOrder.front.filter((id) => id !== video.id));
   truncateFeedLength();
   saveFeedCache(state.videos);
 
@@ -3742,6 +3781,7 @@ function parseEventToVideoItem(event, currentApp) {
   return {
     id: event.id,
     pubkey: event.pubkey,
+    groupTag: currentApp?.GroupFeed?.groupOf(event) || undefined,
     content: textLines.join(' '),
     youtubeId: null,
     liveUrl: null,
@@ -4279,6 +4319,8 @@ async function softRefreshVideosFeed(options = {}) {
     bootGate.active = false;
     bootGate.released = true;
     bootGate.releasePromise = null;
+    startFeedOrderAgain();
+    if (!state.feedMode || state.feedMode === 'all') applyFeedDomOrder(getDisplayVideos());
 
     // גיבוי נדיר אם נשארו pending ישנים — רק כרטיסים עם מדיה מוכנה | HYPER CORE TECH
     try {
@@ -5745,6 +5787,14 @@ function renderVideoCard(video) {
   // בכרטיסי LIVE שם הערוץ מוצג ליד תג LIVE IPTV — לא חוזרים על אותו טקסט בתחתית | HYPER CORE TECH
   if (!video.liveUrl) {
     infoDiv.appendChild(nameBtn);
+    const groupName = video.groupTag && window.NostrApp?.GroupFeed?.groupName(video.groupTag);
+    if (groupName) {
+      const chip = document.createElement('span');
+      chip.className = 'sos-group-chip videos-feed__group';
+      chip.dir = 'auto';
+      chip.textContent = groupName;
+      infoDiv.appendChild(chip);
+    }
     if (video.content) {
       infoDiv.appendChild(contentDiv);
       // בדיקת גלישת טקסט והוספת כפתור "עוד" לפתיחת חלונית טקסט מלאה | HYPER CORE TECH
@@ -6014,6 +6064,10 @@ function appendNextVideoCard() {
   // שימוש ב-videosToRender אם קיים, אחרת state.videos
   const videos = controller.videosToRender || state.videos;
   if (typeof controller.active !== 'number') controller.active = 0;
+  // The order may have changed since the list was made.
+  const order = new Map(getDisplayVideos().map((v, i) => [v?.id, i]));
+  const place = (v) => (order.has(v?.id) ? order.get(v.id) : Infinity);
+  if (controller.videosToRender) videos.splice(controller.nextIndex, videos.length, ...videos.slice(controller.nextIndex).sort((a, b) => place(a) - place(b) || 0));
 
   while (controller.active < INITIAL_NATIVE_MEDIA_WARM_CONCURRENCY && controller.nextIndex < videos.length) {
     const video = videos[controller.nextIndex];
@@ -6277,7 +6331,7 @@ function getVisibleCommentCount(eventId) {
   if (!eventId) return 0;
   const app = window.NostrApp;
   if (typeof app?.listVisibleComments === 'function') {
-    return (app.listVisibleComments(eventId) || []).length;
+    return (app.listVisibleComments(eventId) || []).length + (app.GroupFeed?.commentCount(eventId) || 0);
   }
   const commentMap = app?.commentsByParent?.get(eventId);
   if (!(commentMap instanceof Map)) return 0;
@@ -6347,6 +6401,8 @@ function bumpSharedVideoToTop(eventId, shareEvent = null) {
   const id = String(eventId || '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/i.test(id)) return false;
   const app = window.NostrApp || {};
+  // Sharing my own post is counted but does not raise it.
+  if (shareEvent?.pubkey && app.eventAuthorById?.get?.(id) === String(shareEvent.pubkey).toLowerCase()) return false;
   const shareAt = Number(shareEvent?.created_at) || Math.floor(Date.now() / 1000);
   try {
     if (!(app.latestShareAtByEventId instanceof Map)) app.latestShareAtByEventId = new Map();
@@ -7506,6 +7562,7 @@ async function sharePostToFeed(eventId) {
     if (!app.requireAuth('כדי לשתף בפיד צריך להתחבר או להירשם.')) return false;
   }
   if (app.ApprovalGate && !(await app.ApprovalGate.require('post_create'))) return false;
+  if (app.PostLimits && !(await app.PostLimits.require('share'))) return false;
   if (typeof app.sharePost !== 'function') {
     showVideosShareToast('שיתוף בפיד לא זמין כרגע');
     return false;
@@ -7639,6 +7696,7 @@ function getShareSheetPostActions(id) {
     canReport: !isSelf && POST_ID_HEX.test(id),
     canDelete: canViewerDeleteVideoPost(target),
     canEdit: !!isSelf && typeof app.openEditPost === 'function',
+    canPin: app.PinnedPost?.canPin(target) === true,
     download: typeof app.downloadChatMedia === 'function' ? getShareSheetDownloadSource(target) : null,
   };
 }
@@ -7674,6 +7732,10 @@ function openVideosShareSheet(eventId) {
           <button type="button" class="videos-share-sheet__action" data-share-action="edit">
             <span class="videos-share-sheet__action-icon videos-share-sheet__action-icon--edit"><i class="fa-solid fa-pen-to-square"></i></span>
             <span class="videos-share-sheet__label">ערוך</span>
+          </button>` : ''}${postActions.canPin ? `
+          <button type="button" class="videos-share-sheet__action" data-share-action="pin">
+            <span class="videos-share-sheet__action-icon videos-share-sheet__action-icon--edit"><i class="fa-solid fa-thumbtack"></i></span>
+            <span class="videos-share-sheet__label">${window.NostrApp.PinnedPost.id() === id ? 'בטל נעיצה' : 'נעץ'}</span>
           </button>` : ''}${postActions.canDelete ? `
           <button type="button" class="videos-share-sheet__action videos-share-sheet__action--danger" data-share-action="delete">
             <span class="videos-share-sheet__action-icon videos-share-sheet__action-icon--delete"><i class="fa-solid fa-trash"></i></span>
@@ -7815,6 +7877,14 @@ function openVideosShareSheet(eventId) {
       if (postActions.canEdit && typeof app.openEditPost === 'function') {
         app.openEditPost(id);
       }
+      return;
+    }
+    if (action === 'pin') {
+      closeVideosShareSheet();
+      const pin = window.NostrApp.PinnedPost;
+      const off = pin.id() === id;
+      const ok = await pin.set(off ? '' : id).catch(() => false);
+      showVideosShareToast(!ok ? 'הנעיצה נכשלה. נסו שוב.' : off ? 'הנעיצה בוטלה' : 'הפוסט ננעץ');
       return;
     }
     if (action === 'report') {
@@ -8297,6 +8367,7 @@ function setupLoadMoreObserver() {
             loadFeedAhead();
             return;
           }
+          loadOlderGroupPosts();
           if (!canStartOlderPagination()) return;
           console.log('[videos] Near end of feed, loading more...');
           loadMoreVideos();
@@ -8323,6 +8394,7 @@ function setupLoadMoreObserver() {
         }, 120);
       }
       if (scrollTicking || isLoadingMore || feedPostsWaiting()) return;
+      if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < viewport.clientHeight * 1.75) loadOlderGroupPosts();
       if (!canStartOlderPagination()) return;
       scrollTicking = true;
       requestAnimationFrame(() => {
@@ -8370,22 +8442,22 @@ function updateLoadMoreTrigger() {
 let feedBackfillTimer = null;
 function maybeScheduleFeedBackfill() {
   if (state.feedMode && state.feedMode !== 'all') return;
-  if ((state.videos || []).length >= FEED_HEALTHY_MIN) return;
+  if (ownGroupVideos().length >= FEED_HEALTHY_MIN) return;
   if (!canStartOlderPagination()) return;
   if (feedBackfillTimer) return;
   feedBackfillTimer = setTimeout(() => {
     feedBackfillTimer = null;
     if (state.feedMode && state.feedMode !== 'all') return;
-    if ((state.videos || []).length >= FEED_HEALTHY_MIN) return;
+    if (ownGroupVideos().length >= FEED_HEALTHY_MIN) return;
     if (!canStartOlderPagination()) return;
     if (bootGate.active && !bootGate.released) {
       maybeScheduleFeedBackfill();
       return;
     }
-    const before = (state.videos || []).length;
+    const before = ownGroupVideos().length;
     console.log('[videos] backfill still needed', { have: before, want: FEED_HEALTHY_MIN });
     Promise.resolve(loadMoreVideos()).then(() => {
-      if ((state.videos || []).length > before) maybeScheduleFeedBackfill();
+      if (ownGroupVideos().length > before) maybeScheduleFeedBackfill();
     }).catch(() => {});
   }, 800);
 }
@@ -8404,13 +8476,14 @@ async function loadMoreVideos() {
   isLoadingMore = true;
   
   // While the list is still short, one large request instead of many small ones; only the next posts are downloaded anyway.
-  const batchSize = state.videos.length < FEED_HEALTHY_MIN ? RECOVER_FETCH_LIMIT : LOAD_MORE_BATCH;
+  const own = ownGroupVideos();
+  const batchSize = own.length < FEED_HEALTHY_MIN ? RECOVER_FETCH_LIMIT : LOAD_MORE_BATCH;
   const currentApp = window.NostrApp;
   const networkTag = getNetworkTag();
   
   // מצא את הפוסט הישן ביותר שיש לנו
-  const oldestVideo = state.videos.length > 0 
-    ? state.videos.reduce((oldest, v) => (getVideoCreatedAt(v) < getVideoCreatedAt(oldest) ? v : oldest), state.videos[0])
+  const oldestVideo = own.length > 0
+    ? own.reduce((oldest, v) => (getVideoCreatedAt(v) < getVideoCreatedAt(oldest) ? v : oldest), own[0])
     : null;
   
   if (!oldestVideo) {
@@ -8463,10 +8536,10 @@ async function loadMoreVideos() {
         type: 'sync',
         scopeKey: getFeedOlderScopeKey(),
         oldestBound: getDisplayedOldestCreatedAt(),
-        videoCount: (state.videos || []).length,
+        videoCount: own.length,
         untilTime,
       });
-      if (moreEvents.length === 0 && (state.videos || []).length < FEED_HEALTHY_MIN && gapSync.allowGapFill) {
+      if (moreEvents.length === 0 && own.length < FEED_HEALTHY_MIN && gapSync.allowGapFill) {
         feedOlderPag = applyFeedOlderPaginationDecision(feedOlderPag, { type: 'mark-gap-fill', untilTime });
         gapFilled = true;
         const gapFetched = await fetchRecentNotes(RECOVER_FETCH_LIMIT, 0);
@@ -8628,7 +8701,58 @@ try {
   const _appFeed = window.NostrApp || (window.NostrApp = {});
   _appFeed.processEventsToVideos = processEventsToVideos;
   _appFeed.upsertVideoInState = upsertVideoInState;
+  _appFeed.showGroupPosts = showGroupPosts;
+  _appFeed.refreshFeedOrder = () => { if (state.firstCardRendered) scheduleEngagementRankSync(); };
+  _appFeed.hasFeedPost = (id) => state.videos.some((v) => v?.id === id);
+  _appFeed.groupPostsShown = () => state.videos.filter((v) => v?.groupTag).map((v) => ({ id: v.id, pubkey: v.pubkey, tag: v.groupTag, createdAt: getVideoCreatedAt(v) }));
+  _appFeed.recheckFeedPosts = purgeSuppressedVideoAuthors;
+  _appFeed.refreshCommentCount = updateVideoCommentButton;
 } catch (_) {}
+
+function loadOlderGroupPosts() {
+  if (state.feedMode && state.feedMode !== 'all') return;
+  if (bootGate.active && !bootGate.released) return;
+  window.NostrApp?.GroupFeed?.loadOlder();
+}
+
+/** Posts of the other groups, after group-feed.js checked them: [{ event, group }]. They join the posts of this group. */
+async function showGroupPosts(items) {
+  const app = window.NostrApp || {};
+  const shown = new Set(state.videos.map((v) => v?.id));
+  const fresh = [];
+  items.forEach(({ event, group }) => {
+    if (shown.has(event.id)) return;
+    registerVideoSourceEvent(event);
+    const video = parseEventToVideoItem(event, app);
+    if (!video || !isGeneralFeedVideo(video) || isMediaUnavailable(video)) return;
+    if (group) video.groupTag = group;
+    else video.readAlone = true; // the pinned post: older ones in between were not read
+    fresh.push(video);
+  });
+  if (!fresh.length) return;
+  state.videos = sortVideosByCreatedAtDesc(state.videos.concat(fresh));
+  truncateFeedLength();
+  saveFeedCache(state.videos);
+  const named = fresh.map((video) =>
+    Promise.resolve(app.fetchProfile?.(video.pubkey)).then((profile) => {
+      if (!profile) return;
+      if (profile.name) video.authorName = profile.name;
+      if (profile.picture) video.authorPicture = profile.picture;
+      if (profile.initials) video.authorInitials = profile.initials;
+      updateCardAuthorUi(video);
+    }).catch(() => {}));
+  await Promise.race([Promise.all(named), sleepMs(2000)]); // the names have a fallback
+  console.log('[videos] posts of other groups', { added: fresh.length, total: state.videos.length });
+  if (!isVideosGeneralFeedMode()) return;
+  const visible = fresh.filter((v) => !isVideoAuthorSuppressed(v));
+  if (!visible.length) return;
+  if (state.firstCardRendered) {
+    renderMoreVideos(sortVideosByCreatedAtDesc(visible));
+    return;
+  }
+  renderVideos();
+  if (!bootGate.released) await ensureBootFeedReady();
+}
 
 function createVideoCard(video) {
   const result = renderVideoCard(video);
@@ -8695,7 +8819,7 @@ async function warmAndMountFeedCard(video, stream) {
     ]);
     if (stream && stream.querySelector(`.videos-feed__card[data-event-id="${video.id}"]`)) return;
     if (outcome === 'ready') {
-      mountCard(card);
+      mountCardInOrder(card, video.id);
       markCardMediaReady(card);
       return;
     }
@@ -9259,6 +9383,7 @@ function bindEngagementWindowTracking() {
 
 function scheduleEngagementWindow() {
   bindEngagementWindowTracking();
+  noteCurrentPost();
   const windowIds = getEngagementWindowIds();
   const nextWindow = new Set(windowIds);
   // כניסה מחודשת לחלון = סשן צפייה חדש: מאפסים מונה ניסיונות שנכשלו
@@ -9450,14 +9575,14 @@ async function loadVideos() {
   // מה שכבר מוצג בפיד — לא רק מה שנשמר בדיסק | HYPER CORE TECH
   const displayedIds = new Set((state.videos || []).map((v) => v?.id).filter(Boolean));
   let newestDisplayedTime = 0;
-  (state.videos || []).forEach((v) => {
+  ownGroupVideos().forEach((v) => {
     const ts = getVideoCreatedAt(v) || 0;
     if (ts > newestDisplayedTime) newestDisplayedTime = ts;
   });
   // דילוג רק על מה שמוצג בפועל — לא על IDs "רפאים" בדיסק אחרי סינון | HYPER CORE TECH
   const skipIds = displayedIds;
   // פיד דל / מחורר — מושכים בלי since ובלי תקרת 50 | HYPER CORE TECH
-  const recoverMode = displayedIds.size < FEED_HEALTHY_MIN;
+  const recoverMode = ownGroupVideos().length < FEED_HEALTHY_MIN;
   // Once the whole list was read, only what is new since the last look (with room for late posts) is asked for.
   const wholeListRead = feedReadAt > 0 && Date.now() - feedWholeReadAt < FEED_WHOLE_READ_MS;
   const readStartedAt = Date.now();
@@ -9562,6 +9687,8 @@ async function loadVideos() {
   // אם אין פוסטים חדשים ויש כבר תוכן מהמטמון - סיים
   if ((!Array.isArray(sourceEvents) || sourceEvents.length === 0) && state.videos.length > 0) {
     console.log('[videos] loadVideos: no new events, keeping cached content');
+    // Coming back to a feed that is already here: new posts, likes and deletions still have to arrive by themselves.
+    if (!videoRealtimeSub) setupVideoRealtimeSubscription(ownGroupVideos().slice(0, 40).map((v) => v.id), { onlyNew: true });
     // חלק לייקים (videos.js) – גם כשאין פוסטים חדשים: רק חלון הצפייה | HYPER CORE TECH
     scheduleEngagementWindow().catch(() => {});
     setLoadingProgress(100);
@@ -9727,7 +9854,7 @@ async function loadVideos() {
     }
   });
   const existingIds = new Set(state.videos.map(v => v.id));
-  const newVideos = videoEvents.filter(v => !existingIds.has(v.id));
+  const newVideos = videoEvents.filter(v => !existingIds.has(v.id) && !isKnownDeletedEventId(v.id, currentApp));
   
   if (newVideos.length > 0) {
     // הוספת פוסטים חדשים בתחילת הרשימה
@@ -9811,7 +9938,8 @@ async function loadVideos() {
 // חלק יאללה וידאו (videos.js) – מנוי נתונים חי לפיד הווידאו לצורך לייקים/תגובות/התראות | HYPER CORE TECH
 let videoRealtimeSub = null;
 let videoRealtimeSubKey = '';
-function setupVideoRealtimeSubscription(eventIds = []) {
+/** `onlyNew`: the posts are here already, so only what happens from now on is asked for and not the whole history again. */
+function setupVideoRealtimeSubscription(eventIds = [], { onlyNew = !!videoRealtimeSub } = {}) {
   const app = window.NostrApp;
   if (!app || !app.pool || typeof app.pool.subscribeMany !== 'function') {
     return;
@@ -9834,6 +9962,10 @@ function setupVideoRealtimeSubscription(eventIds = []) {
     filters.push({ kinds: [1], '#e': eventIds, limit: 200 });
     filters.push({ kinds: [7], '#e': eventIds, limit: 200 });
     filters.push({ kinds: [6], '#e': eventIds, limit: 200 });
+  }
+  if (onlyNew) {
+    const since = Math.floor(Date.now() / 1000) - 10 * 60;
+    filters.forEach((f) => { if (!f['#p'] && !f.since) f.since = since; });
   }
 
   videoRealtimeSubKey = nextKey;
@@ -9863,10 +9995,11 @@ function setupVideoRealtimeSubscription(eventIds = []) {
       } else if (event.kind === 7) {
         registerVideoEngagementEvent(event);
       } else if (event.kind === 6) {
-        if (typeof app.registerShare === 'function') app.registerShare(event);
-        // שיתוף טרי מהרשת — הקפצה לראש (לא היסטוריה ישנה) | HYPER CORE TECH
+        const raised = typeof app.registerShare === 'function' && app.registerShare(event);
+        if (raised) scheduleEngagementRankSync();
+        // השיתוף שלי ממכשיר אחר — הקפצה לראש. שיתוף של אחרים מעלה את הפוסט בסדר הפיד, בלי להזיז את מי שצופה | HYPER CORE TECH
         const ageSec = Math.floor(Date.now() / 1000) - (Number(event.created_at) || 0);
-        if (ageSec >= 0 && ageSec <= 180) {
+        if (raised && event.pubkey === app.publicKey && ageSec >= 0 && ageSec <= 180) {
           const eTag = Array.isArray(event.tags)
             ? event.tags.find((t) => Array.isArray(t) && t[0] === 'e' && t[1])
             : null;
@@ -11325,6 +11458,56 @@ function sortVideosByCreatedAtDesc(videos) {
     .sort((a, b) => getVideoRankAt(b) - getVideoRankAt(a));
 }
 
+function personalFeedOrder(videos) {
+  const app = window.NostrApp || {};
+  const pinned = app.PinnedPost?.id() || '';
+  const followed = getFollowedPubkeySet();
+  const newFrom = Math.floor(Date.now() / 1000) - FEED_NEW_SEC;
+  const partOf = (v) => {
+    if (v.id === pinned) return 0;
+    if (feedOrder.front.includes(v.id)) return 1;
+    if (v.p2pLive) return 2;
+    if (feedOrder.before.has(v.id)) return 6;
+    if (getVideoRankAt(v) < newFrom) return 5;
+    return followed.has(String(v.pubkey || '').toLowerCase()) ? 3 : 4;
+  };
+  const sorted = sortVideosByCreatedAtDesc(videos);
+  const parts = [[], [], [], [], [], [], []];
+  const byId = new Map(sorted.map((v) => [v.id, v]));
+  const passed = feedOrder.passed.filter((id) => byId.has(id)).map((id) => byId.get(id));
+  const done = new Set(passed);
+  sorted.forEach((v) => { if (!done.has(v)) parts[partOf(v)].push(v); });
+  parts[1].sort((a, b) => feedOrder.front.indexOf(a.id) - feedOrder.front.indexOf(b.id));
+  const order = passed.concat(...parts);
+  feedOrder.last = order.map((v) => v.id);
+  return order;
+}
+
+/** Follows the viewer: new posts enter after the one he is watching, never above it. On the first post they enter at the top. */
+function noteCurrentPost() {
+  if ((state.feedMode && state.feedMode !== 'all') || !bootGate.released) return;
+  const id = getCenteredFeedCard(document.querySelector('.videos-feed__viewport'))?.getAttribute('data-event-id');
+  if (!id || id === currentFeedPostId) return;
+  currentFeedPostId = id;
+  const at = feedOrder.last.indexOf(id);
+  if (at === 0) feedOrder.passed = [];
+  else if (at >= feedOrder.passed.length) feedOrder.passed = feedOrder.last.slice(0, at + 1);
+  clearTimeout(feedSeenTimer);
+  feedSeenTimer = setTimeout(() => {
+    if (document.visibilityState !== 'visible') return;
+    feedSeen = feedSeen.filter((x) => x !== id).concat(id).slice(-FEED_SEEN_MAX);
+    try { window.localStorage.setItem(FEED_SEEN_KEY, JSON.stringify(feedSeen)); } catch (_) {}
+  }, FEED_SEEN_AFTER_MS);
+}
+
+/** A new visit to the feed (Home button): what was seen until now goes after what was not. */
+function startFeedOrderAgain() {
+  feedOrder.before = new Set(feedSeen);
+  feedOrder.passed = [];
+  feedOrder.front = [];
+  currentFeedPostId = '';
+}
+
 // חלק סדר פיד (videos.js) – סנכרון DOM לסדר הכרונולוגי אחרי טעינה דיפרנציאלית / מטמון | HYPER CORE TECH
 // בזמן גלילה / ניווט פעיל — הסידור נדחה עד שהפיד נח, ואז רץ עם שימור הכרטיס הנראה | HYPER CORE TECH
 function syncFeedDomOrder(sourceVideos) {
@@ -11398,8 +11581,8 @@ function getDisplayVideos() {
   const filtered = sortVideosByCreatedAtDesc(
     all.filter((v) => isGeneralFeedVideo(v) && !isMediaUnavailable(v) && !isVideoAuthorSuppressed(v))
   );
-  // סדר הפיד נקבע רק לפי createdAt / boost — מצב המטמון לא משנה סדר תצוגה | HYPER CORE TECH
-  if (filtered.length) return filtered;
+  // מצב המטמון לא משנה את סדר התצוגה | HYPER CORE TECH
+  if (filtered.length) return personalFeedOrder(filtered);
   if (state.feedMode === 'all' && all.length) {
     const fallback = sortVideosByCreatedAtDesc(
       all.filter((v) => v && (v.videoUrl || v.hash) && !v.liveCatalog && !isMediaUnavailable(v) && !isVideoAuthorSuppressed(v))

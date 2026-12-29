@@ -2706,7 +2706,7 @@
     if (typeof MP.approvalKnown === 'function' && !MP.approvalKnown()) return 0; // not loaded yet: display filters hide, nothing is dropped
     const ids = new Set();
     const check = (ev) => {
-      if (ev && ev.id && isAuthorSuppressed(ev.pubkey, ev.created_at)) ids.add(ev.id);
+      if (ev && ev.id && isAuthorSuppressed(ev.pubkey, ev.created_at) && !App.GroupFeed?.groupOf(ev)) ids.add(ev.id);
     };
     if (App.postsById instanceof Map) App.postsById.forEach(check);
     if (App.commentsByParent instanceof Map) App.commentsByParent.forEach((m) => m instanceof Map && m.forEach(check));
@@ -2951,8 +2951,33 @@
     });
   }
 
+  // An author's deletion that arrived before the post itself: it counts only once the author of the post is known.
+  const deletionsBeforePost = new Map();
+  // Removals that arrived before this group's admins were verified.
+  const removalsBeforeControl = new Map();
+
+  function keepForLater(map, key, event, seenSet) {
+    if (!event.id) return;
+    if (seenSet instanceof Set) seenSet.delete(event.id);
+    if (!map.has(key) && map.size >= PENDING_ADMIN_2FA_MAX) map.delete(map.keys().next().value);
+    map.set(key, event);
+  }
+
+  window.addEventListener('sos-first-group-state-changed', () => {
+    if (!removalsBeforeControl.size || !moderationPolicy()?.approvalKnown?.()) return;
+    const list = Array.from(removalsBeforeControl.values());
+    removalsBeforeControl.clear();
+    list.forEach((ev) => registerModeration(ev));
+  });
+
   function retryModerationForTarget(targetId) {
-    queueModerationLookup(targetId);
+    // Another group's post: group-feed.js already read whatever was said about it.
+    if (!App.GroupFeed?.groupOf(App.postsById?.get?.(targetId))) queueModerationLookup(targetId);
+    const deletion = targetId ? deletionsBeforePost.get(targetId) : null;
+    if (deletion) {
+      deletionsBeforePost.delete(targetId);
+      setTimeout(() => registerDeletion(deletion), 0);
+    }
     const list = targetId ? pendingModerationByTarget.get(targetId) : null;
     if (!list) return;
     pendingModerationByTarget.delete(targetId);
@@ -3039,7 +3064,10 @@
             });
             return;
           }
-          if (!author) return;
+          if (!author) {
+            keepForLater(deletionsBeforePost, value, event, App._seenDeletionEventIds);
+            return;
+          }
         } else {
           // חלק פיד (feed.js) – מאפשר מחיקה אם:
           // 1. המוחק הוא אדמין, או
@@ -3087,7 +3115,8 @@
     return anyNew;
   }
 
-  function registerModeration(event) {
+  /** `controlState`: of another group, when that group's admins removed a post of their own group (group-feed.js). */
+  function registerModeration(event, controlState) {
     const MP = moderationPolicy();
     if (!MP || typeof MP.validateModerationEvent !== 'function') return false;
     if (!MP.isV2 || !MP.isV2()) return false;
@@ -3103,9 +3132,10 @@
       '';
     const resolved = targetId ? resolveTargetEvent(targetId) : null;
     const targetEvent = resolved && Array.isArray(resolved.tags) ? resolved : null;
-    const verdict = MP.validateModerationEvent(event, targetEvent, null);
+    const verdict = MP.validateModerationEvent(event, targetEvent, controlState || null);
     if (!verdict.ok) {
       logDeletionDebug('rejected group moderation', { code: verdict.code, id: event && event.id });
+      if (verdict.code === 'NO_VERIFIED_CONTROL') keepForLater(removalsBeforeControl, event.id, event, App._seenModerationEventIds);
       deferForAdmin2fa(event, verdict.code, App._seenModerationEventIds);
       if (/^ADMIN_2FA_/.test(String(verdict.code || '')) && targetId && !targetEvent) deferForTarget(targetId, event);
       return false;
@@ -3338,6 +3368,7 @@
     if (!event || !parentId) {
       return;
     }
+    if (App.GroupFeed?.countComment(event, parentId)) return; // of another group: only the number is shown
     if (!opts || opts.opened !== true) {
       if (App.feedSeal && typeof App.feedSeal.presentComment === 'function') {
         const view = await App.feedSeal.presentComment(event);
@@ -4990,6 +5021,7 @@ async function loadFeed() {
   async function sharePost(eventId, destNetworkTag) {
     if (!eventId) return null;
     if (App.ApprovalGate && !(await App.ApprovalGate.require('post_create'))) return null;
+    if (App.PostLimits && !(await App.PostLimits.require('share'))) return null;
     const networkTag = resolveFeedNetworkTag(destNetworkTag);
     const draft = {
       kind: 6,
@@ -5021,21 +5053,30 @@ async function loadFeed() {
     }
   }
 
-  function registerShare(event) {
+  /** Returns true when the share raises the post in the feed. */
+  function registerShare(event, approved) {
     if (!event || event.kind !== 6 || !Array.isArray(event.tags)) {
-      return;
+      return false;
     }
     const sharer = typeof event.pubkey === 'string' ? event.pubkey.toLowerCase() : null;
+    // שיתוף מקבוצה אחרת נספר אחרי שמוודאים שהקבוצה שלו אישרה את מי ששיתף
+    const elsewhere = App.GroupFeed?.groupOf(event);
+    if (elsewhere && approved !== true) {
+      App.GroupFeed.whenApproved(event, () => registerShare(event, true));
+      return false;
+    }
     // שיתוף של מי שלא אושר או נחסם לא מקפיץ פוסטים בפיד
     const policy = App.ModerationPolicy;
-    if (policy && policy.approvalKnown() && policy.isAuthorSuppressed(sharer, null, event.created_at)) return;
+    if (policy && policy.approvalKnown() && policy.isAuthorSuppressed(sharer, null, elsewhere ? 0 : event.created_at)) return false;
+    const counts = !App.PostLimits || App.PostLimits.shareCounts(event);
+    let raised = false;
     const shareAt = Number(event.created_at) || Math.floor(Date.now() / 1000);
     const targetIds = new Set();
     event.tags.forEach((tag) => {
       if (!Array.isArray(tag)) return;
       if (tag[0] === 'e' && tag[1]) targetIds.add(tag[1]);
     });
-    if (!targetIds.size) return;
+    if (!targetIds.size) return false;
 
     if (!(App.sharesByEventId instanceof Map)) App.sharesByEventId = new Map();
     if (!(App.latestShareAtByEventId instanceof Map)) App.latestShareAtByEventId = new Map();
@@ -5047,10 +5088,15 @@ async function loadFeed() {
       const shareSet = App.sharesByEventId.get(id);
       if (sharer) shareSet.add(sharer);
       const prev = App.latestShareAtByEventId.get(id) || 0;
-      if (shareAt > prev) App.latestShareAtByEventId.set(id, shareAt);
+      // Sharing my own post does not raise it.
+      if (counts && App.eventAuthorById?.get?.(id) !== sharer) {
+        raised = true;
+        if (shareAt > prev) App.latestShareAtByEventId.set(id, shareAt);
+      }
       updateShareIndicator(id);
       handleNotificationForShare(event, id, sharer);
     });
+    return raised;
   }
 
   function updateShareIndicator(eventId) {

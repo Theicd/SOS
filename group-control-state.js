@@ -1117,6 +1117,39 @@
     return outcomes;
   }
 
+  /**
+   * The control record of another group, read from that group's own signed events: the newest record of its main admin,
+   * then what the admins he appointed changed since. Nothing is stored and this group's state is not touched.
+   */
+  function readOtherGroup(eventList, groupId, rootPubkey) {
+    const root = normalizePubkey(rootPubkey);
+    const latest = Math.floor(Date.now() / 1000) + MAX_CREATED_AT_SKEW_SEC;
+    const rows = [];
+    (Array.isArray(eventList) ? eventList : []).forEach((ev) => {
+      try {
+        if (!root || !ev || ev.kind !== GROUP_CONTROL_EVENT_KIND || ev.created_at > latest || !strictVerifyEvent(ev)) return;
+        const record = parseAndValidateRecord(ev.content);
+        if (record.groupId === groupId && record.rootAdminPubkey === root) rows.push({ event: ev, record });
+      } catch (_e) {}
+    });
+    let tip = rows
+      .filter((r) => normalizePubkey(r.event.pubkey) === root)
+      .sort((a, b) => b.record.controlEpoch - a.record.controlEpoch || b.event.created_at - a.event.created_at)[0];
+    if (!tip) return null;
+    for (;;) {
+      const next = new Map();
+      rows.forEach((r) => {
+        if (r.record.controlEpoch !== tip.record.controlEpoch + 1) return;
+        try {
+          authorizeTransition(tip.record, r.record, r.event.pubkey);
+          next.set(contentFingerprint(r.record), r);
+        } catch (_e) {}
+      });
+      if (next.size !== 1) return Object.freeze(Object.assign({}, tip.record, { verified: true }));
+      tip = next.values().next().value;
+    }
+  }
+
   function getConflictCandidates() {
     return Object.freeze((conflictCandidates || []).slice());
   }
@@ -1415,6 +1448,7 @@
     signControlRecord,
     acceptControlEvent,
     ingestControlEvents,
+    readOtherGroup,
     previewControlTransition,
     getAdmin2faRejections,
     ADMIN_2FA_CONTROL_CHAIN_ENFORCED_WHEN_ACTIVE: true,

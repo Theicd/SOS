@@ -338,7 +338,7 @@
     }
     if (!strictVerify(modEvent)) return { ok: false, code: 'STRICT_VERIFY_FAILED' };
 
-    const groupId = resolveGroupId();
+    const groupId = (controlState && controlState.groupId) || resolveGroupId();
     if (!eventHasNetworkTag(modEvent, groupId)) return { ok: false, code: 'CROSS_GROUP' };
 
     const d = normalizeHexId(readTag(modEvent, 'd'));

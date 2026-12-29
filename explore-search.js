@@ -25,6 +25,22 @@
   // מטמון צד־לקוח בלבד (זיכרון + IndexedDB מקומי, ללא שום העלאה לשרת/Blossom) | HYPER CORE TECH
   const thumbCache = new Map(); // videoId -> data:image/jpeg
   const deadVideoIds = new Set(); // videoId שנכשל בכל המקורות (404 / לא זמין)
+  // A file that no server has is not asked for again on every visit: once a day is enough.
+  const DEAD_KEY = 'sos_explore_dead_v1';
+  const DEAD_MS = 24 * 60 * 60 * 1000;
+  let deadSince = {};
+  try { deadSince = JSON.parse(window.localStorage.getItem(DEAD_KEY) || '{}') || {}; } catch (_) {}
+  Object.keys(deadSince).forEach((id) => {
+    if (Date.now() - deadSince[id] < DEAD_MS) deadVideoIds.add(id);
+    else delete deadSince[id];
+  });
+  let someLoaded = false; // the connection and the servers do work
+  function rememberDead(id) {
+    deadVideoIds.add(id);
+    if (!someLoaded || navigator.onLine === false) return;
+    deadSince[id] = Date.now();
+    try { window.localStorage.setItem(DEAD_KEY, JSON.stringify(deadSince)); } catch (_) {}
+  }
   let idbPromise = null;
   let idbLoaded = false;
 
@@ -305,7 +321,7 @@
         if (settled) return;
         cleanup();
         if (idx >= candidates.length) {
-          deadVideoIds.add(video.id);
+          rememberDead(video.id);
           finish(null);
           return;
         }
@@ -371,6 +387,7 @@
     const { video, hasCaptions, matchedCue, content, author } = entry;
     const card = document.createElement('article');
     card.className = 'explore-card';
+    const groupName = video.groupTag ? App.GroupFeed?.groupName(video.groupTag) : '';
     card.dataset.videoId = video.id;
 
     let mediaHtml = '';
@@ -395,7 +412,7 @@
         ${hasCaptions ? '<span class="explore-card__cc">CC</span>' : ''}
       </div>
       <div class="explore-card__info">
-        <div class="explore-card__author">${escapeHtml(author || 'משתמש')}</div>
+        <div class="explore-card__author">${escapeHtml(author || 'משתמש')}${groupName ? ` <span class="sos-group-chip" dir="auto">${escapeHtml(groupName)}</span>` : ''}</div>
         ${content ? `<div class="explore-card__text" dir="auto">${escapeHtml(content)}</div>` : ''}
         ${quoteHtml}
       </div>
@@ -444,6 +461,7 @@
           updateMetaText();
           continue;
         }
+        if (thumb.dataUrl) someLoaded = true;
         if (gridEl) {
           // In the order of the list, whichever picture is ready first.
           const card = createExploreCardEl(entry, thumb);

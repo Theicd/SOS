@@ -1110,6 +1110,36 @@
     return { ok: true, code: 'REBUILT', accepted: outcomes.filter((o) => o.ok).length, rejected: outcomes.filter((o) => !o.ok).length, outcomes };
   }
 
+  /**
+   * The state of members of another group (pubkey -> status), by the same rules, from that group's signed events and its
+   * control record. Nothing is stored and this group's members are not touched.
+   */
+  function readOtherGroup(eventList, controlState) {
+    const out = new Map();
+    const own = membershipBoundKey || resolveGroupId();
+    if (!controlState || !controlState.groupId || controlState.groupId === own) return out;
+    try {
+      const found = new Map();
+      (Array.isArray(eventList) ? eventList : []).forEach((ev) => {
+        const v = validateMembershipEventStructural(ev, controlState, { groupId: controlState.groupId });
+        if (!v.ok) return;
+        if (!found.has(v.memberPubkey)) found.set(v.memberPubkey, new Map());
+        found.get(v.memberPubkey).set(String(ev.id), { event: ev, body: v.body, meta: v.meta });
+      });
+      bindMembershipStore(controlState.groupId);
+      found.forEach((events, pk) => {
+        ensureMemberBucket(pk).events = events;
+        out.set(pk, reconstructMember(pk, controlState).status);
+      });
+      members.clear();
+    } finally {
+      bindMembershipStore(own);
+      const GCS = getGCS();
+      if (GCS && typeof GCS.storeFor === 'function') GCS.storeFor(own);
+    }
+    return out;
+  }
+
   function clearTips(networkTag) {
     bindMembershipStore(resolveGroupId(networkTag));
     members.clear();
@@ -1414,6 +1444,7 @@
     acceptMembershipEvent,
     ingestMembershipEvents,
     rebuildFromEvents,
+    readOtherGroup,
     reconstructMember,
     recomputeAll,
     clearTips,

@@ -1204,6 +1204,16 @@
       return;
     }
 
+    // מי שהגיע למכסה היומית יודע את זה לפני שהוא מצלם או בוחר משהו
+    if (app.PostLimits && options.step !== 'editor' && options.mode !== 'editor') {
+      const room = app.PostLimits.check('post');
+      if (!room.ok) {
+        app.PostLimits.tell(room);
+        return;
+      }
+      app.PostLimits.ensure('post').then((r) => { if (!r.ok) app.PostLimits.tell(r); });
+    }
+
     // סגירת פאנל פרופיל אם פתוח | HYPER CORE TECH
     if (typeof app.closeProfilePanel === 'function') {
       app.closeProfilePanel();
@@ -1817,6 +1827,12 @@
       const gate = await Gate.ensure('post_create');
       if (!gate.ok) {
         fail(Gate.message(gate.code), gate.code);
+        stopAnim();
+        return;
+      }
+      const room = await window.NostrApp.PostLimits?.ensure('post');
+      if (room && !room.ok) {
+        fail(room.title + '. ' + room.text);
         stopAnim();
         return;
       }

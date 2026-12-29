@@ -24,10 +24,10 @@
   const REQUEST_ID = /^[0-9a-f]{32}$/;
   const N = window.SosGroupNames;
 
-  const HOME = { networkTag: 'israel-network', name: 'SOS010', url: 'https://sos010.com/' };
+  const HOME = { networkTag: 'israel-network', name: 'SOS010', url: 'https://sos010.com/', admin: ROOT };
   const RESERVED = [HOME.name, 'SOS', 'SOS 010', 'SOCALL', 'SO CALL 010'];
   /** Groups that were opened before the signed list existed. */
-  const SEED = [{ networkTag: 'sos-fc2da1f5cf81b481', name: 'The Loop', url: 'https://hypercoretech2019-lgtm.github.io/' }];
+  const SEED = [{ networkTag: 'sos-fc2da1f5cf81b481', name: 'The Loop', url: 'https://hypercoretech2019-lgtm.github.io/', admin: '23a700fbb59dfdbd554c776b33215f69d95d545731c40112452ad4c811292598' }];
 
   const clean = (v) => String(v == null ? '' : v).replace(/[<>"'`\\\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const safeUrl = (u) => (/^https:\/\/[a-z0-9.-]+(\/[\w.%-]*)*\/?$/i.test(String(u || '')) ? String(u) : '');
@@ -47,7 +47,9 @@
       category: N.category(g.category),
       on: g.on !== false,
       requestId,
+      admin: '', // the key of the group's main admin: whom the group approved is checked by it
     };
+    if (e.networkTag) e.admin = HEX64.test(String(g.admin || '')) ? String(g.admin) : (SEED.find((s) => s.networkTag === e.networkTag) || {}).admin || '';
     if (!e.name || (e.networkTag ? !e.url : !requestId)) return null;
     e.id = e.networkTag || 'req:' + requestId;
     return Object.freeze(e);
@@ -162,7 +164,7 @@
   // ---------------------------------------------------------------- המנהל הראשי
 
   const isRoot = () => !!(App.GroupRequests && App.GroupRequests.isMainAdmin() && App.publicKey === ROOT);
-  const wire = (e) => ({ networkTag: e.networkTag || undefined, name: e.name, url: e.url || undefined, category: e.category, on: e.on, requestId: e.requestId || undefined });
+  const wire = (e) => ({ networkTag: e.networkTag || undefined, name: e.name, url: e.url || undefined, category: e.category, on: e.on, requestId: e.requestId || undefined, admin: e.admin || undefined });
 
   async function sign(d, groupsOut) {
     const have = signed.get(d);
@@ -222,11 +224,11 @@
         } else if (r.status === 'REJECTED') next.delete(held);
         if (r.status !== 'OPENED' || !r.group) return;
         // The approved name is the one in the list, whatever the site calls itself.
-        const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: (next.get(held) || r).category, requestId: r.requestId });
+        const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: (next.get(held) || r).category, requestId: r.requestId, admin: r.group.adminPubkey });
         next.delete(held);
         const have = e && next.get(e.id);
         // One request cannot take over the row of another group.
-        if (e && (!have || (have.requestId === e.requestId && have.url !== e.url))) next.set(e.id, have ? validEntry(Object.assign({}, have, { url: e.url })) : e);
+        if (e && (!have || (have.requestId === e.requestId && (have.url !== e.url || have.admin !== e.admin)))) next.set(e.id, have ? validEntry(Object.assign({}, have, { url: e.url, admin: e.admin })) : e);
       });
     });
   }
@@ -234,7 +236,7 @@
   /** A group that the main admin opened directly, without a request. */
   function add(group) {
     return change((next) => {
-      const e = validEntry(group);
+      const e = validEntry(Object.assign({ admin: group && group.adminPubkey }, group));
       if (!e || !e.networkTag) return 'BAD_TARGET';
       if (next.has(e.id)) return '';
       if (nameOwner(e.name)) return 'NAME_TAKEN';

@@ -197,6 +197,8 @@
           console.warn('[APPROVAL] publish blocked', { kind: ev.kind, code: r.code });
           return [Promise.reject(Object.assign(new Error(message(r.code)), { code: r.code }))];
         }
+        const full = action === 'post_create' && App.PostLimits ? App.PostLimits.refuse(ev) : null;
+        if (full) return [Promise.reject(Object.assign(new Error(full.title + '. ' + full.text), { code: 'LIMIT' }))];
       }
       return send.apply(null, arguments);
     };
