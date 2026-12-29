@@ -94,7 +94,7 @@
   function named(node, text) {
     node.textContent = '';
     text.split('SOS010').forEach((part, i) => {
-      if (i) node.append($('.brand .sos010').cloneNode(true));
+      if (i) node.append($('.sos010').cloneNode(true));
       node.append(part);
     });
   }
