@@ -7558,7 +7558,7 @@ function getShareSheetContacts(limit = 18) {
     const list = typeof app.getChatContacts === 'function' ? app.getChatContacts() : [];
     if (!Array.isArray(list)) return [];
     return list
-      .filter((c) => c && typeof c.pubkey === 'string' && POST_ID_HEX.test(c.pubkey))
+      .filter((c) => c && typeof c.pubkey === 'string' && POST_ID_HEX.test(c.pubkey) && !app.isEmptyChatContact?.(c))
       .slice(0, limit);
   } catch (_) {
     return [];

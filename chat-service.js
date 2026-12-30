@@ -2629,7 +2629,9 @@
       .filter(([pk, c]) => /^[0-9a-f]{64}$/.test(pk) && !c?.picture &&
         (!c?.name || /^משתמש( [0-9a-f]{8})?$/i.test(String(c.name).trim())))
       .slice(0, CONTACT_FETCH_LIMIT)
-      .forEach(([pk]) => {
+      .forEach(([pk, c]) => {
+        // A conversation without a name may belong to a person's linked computer: it joins that person's conversation.
+        if (c?.lastTimestamp) Promise.resolve(window.SosAccountSession?.canonicalPeer?.(pk)).catch(() => {});
         resolveProfile(pk).then((raw) => {
           const profile = normalizeProfileData(raw, pk);
           App.ensureChatContact(pk, { ...profile, profileFetchedAt: Math.floor(Date.now() / 1000) });
@@ -2662,6 +2664,8 @@
 
     const promises = Array.from(recentActors).map(async (pubkey) => {
       const profile = normalizeProfileData(await resolveProfile(pubkey), pubkey);
+      const named = profile.picture || (profile.name && !/^משתמש( [0-9a-f]{8}| אנונימי)?$/i.test(profile.name));
+      if (!named && !App.chatState?.contacts?.has(pubkey)) return;
       App.ensureChatContact(pubkey, profile);
     });
 

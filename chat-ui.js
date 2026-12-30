@@ -5173,7 +5173,12 @@
     renderChatBadge(unreadTotal);
     updateContactsArchiveChrome();
     const inArchiveView = state.contactsView === 'archive';
-    const viewContacts = contacts.filter((contact) => !!contact?.archived === inArchiveView);
+    const viewContacts = contacts.filter((contact) => {
+      if (!!contact?.archived !== inArchiveView) return false;
+      if (!App.isEmptyChatContact?.(contact) || contact.pubkey === String(state.activeContact || '').toLowerCase()) return true;
+      maybeFetchContactProfile(contact.pubkey, contact); // comes back to the list once a name is found
+      return false;
+    });
     const normalizedFilter = state.filterText.trim().toLowerCase();
     const filteredContacts = normalizedFilter
       ? viewContacts.filter((contact) => {

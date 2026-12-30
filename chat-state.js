@@ -884,6 +884,14 @@
     return false;
   }
 
+  /** Somebody who came from the feed: no name, no picture and nothing was ever written. Not shown until a name is found. */
+  function isEmptyContact(contact) {
+    if (!contact || contact.picture || !isPlaceholderContactName(contact.name, contact.pubkey)) return false;
+    if (contact.lastTimestamp || contact.lastMessage || contact.unreadCount || contact.requestAt) return false;
+    if (contact.archived || contact.emergencyMesh || contact.meshReachable) return false;
+    return !getConversationMessages(contact.pubkey).length;
+  }
+
   function ensureContact(pubkey, profile = {}) {
     if (!pubkey) return null;
     const normalized = pubkey.toLowerCase();
@@ -2012,6 +2020,7 @@
     inferMessageTransport,
     retryInboundReadReceipt,
     getChatContacts: getContactsSnapshot,
+    isEmptyChatContact: isEmptyContact,
     getChatMessages: getConversationMessages,
     subscribeChat: subscribe,
     resolveCallContact,
