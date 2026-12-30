@@ -15,12 +15,11 @@
     { id: 'admins', label: 'מנהלים', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4' },
     { id: 'reports', label: 'דיווחים', icon: 'M5 21V4h11l-1.5 4L16 12H5' },
     { id: 'activity', label: 'פעילות ניהולית', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
-    { id: 'groups', label: 'בקשות לקהילות', icon: 'M4 5h16v14H4zM4 13h4l1.5 3h5l1.5-3h4', group: 'קהילות' },
-    { id: 'index', label: 'אינדקס קהילות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z' },
+    { id: 'index', label: 'אינדקס קהילות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', group: 'קהילות' },
     { id: 'settings', label: 'הגדרות', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', group: '' },
   ]);
   // Older entry points (menu 'home', deep links) land on the matching section.
-  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'settings', roles: 'members', qr: 'members', invites: 'members', security: 'activity' });
+  const TAB_ALIASES = Object.freeze({ home: 'members', details: 'settings', roles: 'members', qr: 'members', invites: 'members', security: 'activity', groups: 'index' });
   const EDITABLE_ROLES = Object.freeze(['MEMBER', 'MODERATOR', 'ADMIN', 'SENIOR_ADMIN']);
   /** User-facing grouping only; the canonical capability set and its rules are unchanged. */
   // ההזמנות בוטלו. ההרשאות נשארות בפורמט החתום של הקבוצה, ולא מוצגות ולא ניתנות להענקה מהממשק.
@@ -228,7 +227,7 @@
   /** V2 off: every tab is read-only navigation for the root. V2 on: tabs follow signed authority. */
   function tabAllowed(tabId, s) {
     const id = TAB_ALIASES[tabId] || tabId;
-    if (id === 'groups' || id === 'index') return !reportsOnly && canOpenNewGroup();
+    if (id === 'index') return !reportsOnly && canOpenNewGroup();
     if (!isV2()) return id !== 'reports' && TABS.some((t) => t.id === id);
     const v = s || sections();
     const f = FGA();
@@ -468,7 +467,7 @@
     const counts = {
       reports: unresolvedReports(),
       members: isV2() && knownUsers ? dirModel().counts.LEGACY : 0,
-      groups: groupRequests ? groupRequests.filter((r) => r.status === 'PENDING').length : 0,
+      index: canOpenNewGroup() && App.GroupIndexUi ? App.GroupIndexUi.unseen() : 0,
     };
     shellEl.querySelectorAll('#sosGapTabs [data-tab]').forEach((b) => {
       const id = b.dataset.tab;
@@ -1686,60 +1685,13 @@
   /** A new community, until SOS010 adds it to the index. */
   const JOIN_TEXT = Object.freeze({
     SENT: 'הקהילה פועלת. בשאר הקהילות היא תופיע אחרי אישור של SOS010.',
-    REJECTED: 'הקהילה פועלת, אבל לא אושרה להופיע בשאר הקהילות.',
   });
 
-  let groupRequests = null;
-  let groupRequestsAt = 0;
-
-  function groupRequestHtml(r) {
-    const prof = profileOf(r.from);
-    ensureProfile(r.from);
-    return (
-      '<div class="gap-item" data-request-id="' + escapeHtml(r.requestId) + '">' + avatarHtml(r.from, prof) +
-      '<div class="gap-user-main"><div><b>' + escapeHtml(r.name) + '</b> <span class="gap-chip">' + escapeHtml(r.direct && r.status === 'OPENED' ? 'באינדקס' : REQ().STATUS[r.status] || '') + '</span></div>' +
-      '<div class="gap-sub">מבקש: <span data-name-pk="' + escapeHtml(r.from) + '">' + escapeHtml(displayName(r.from, prof)) + '</span> · ' +
-      escapeHtml(new Date(r.createdAt * 1000).toLocaleDateString('he-IL')) + ' · ' + escapeHtml(window.SosGroupNames.categoryLabel(r.category)) + '</div>' +
-      (r.description ? '<div class="gap-sub">' + escapeHtml(r.description) + '</div>' : '') +
-      (r.group ? '<a href="' + escapeHtml(r.group.url) + '" target="_blank" rel="noopener">' + escapeHtml(r.group.url) + '</a>' : '') +
-      '</div>' +
-      groupRequestActions(r) +
-      '</div>'
-    );
-  }
-
-  function groupRequestActions(r) {
-    const btn = (act, label, cls) => '<button type="button" class="gap-btn sm' + cls + '" data-act="' + act + '" data-mutation="1" data-request="' + escapeHtml(r.requestId) + '">' + label + '</button>';
-    if (r.status === 'APPROVED') return btn('group-reject', 'ביטול האישור', '');
-    if (r.status !== 'PENDING' && !(r.direct && r.status === 'REJECTED')) return '';
-    const taken = REQ().nameTaken(r.name, r.requestId);
-    return (taken ? '<span class="gap-chip warn">השם תפוס</span>' : btn('group-approve', 'אישור', ' primary')) + (r.status === 'REJECTED' ? '' : btn('group-reject', 'דחייה', ' danger'));
-  }
-
-  function renderGroups(body) {
-    const rows = (groupRequests || []).slice().sort((a, b) => (b.status === 'PENDING' ? 1 : 0) - (a.status === 'PENDING' ? 1 : 0) || b.createdAt - a.createdAt);
-    body.innerHTML =
-      '<div class="gap-listhead"><button type="button" class="gap-btn sm" data-act="groups-refresh">רענון</button>' +
-      '<button type="button" class="gap-btn sm primary" id="sosGapOpenGroup" data-act="open-group">פתיחת קהילה חדשה</button></div>' +
-      '<div class="gap-list" id="sosGapGroupRequests">' +
-      (groupRequests ? rows.map(groupRequestHtml).join('') || '<p class="gap-empty">אין בקשות</p>' : '<p class="gap-empty">טוען…</p>') +
-      '</div>';
-    if (!groupRequests || Date.now() - groupRequestsAt > 5000) loadGroupRequests();
-  }
-
-  async function loadGroupRequests() {
-    groupRequestsAt = Date.now();
-    const rows = await REQ().load().catch(() => null);
-    showGroupRequests(rows || groupRequests || []);
-  }
-
-  /** Also called when the notifications find a new request, so an open list and its red number stay current. */
-  function showGroupRequests(rows) {
-    if (!canOpenNewGroup()) return;
-    groupRequests = rows;
-    groupRequestsAt = Date.now();
-    if (isOpen()) refreshChrome();
-    if (isOpen() && activeTab === 'groups') renderGroups(document.getElementById('sosGapBodyMain'));
+  /** New communities enter the index (disconnected) when the messages of their sites are read. */
+  let groupsReadAt = 0;
+  function readNewGroups() {
+    groupsReadAt = Date.now();
+    REQ().load().catch(() => {});
   }
 
   function renderTab(tabId) {
@@ -1780,10 +1732,7 @@
       closeDrawer();
       return;
     }
-    if (tab === 'groups') {
-      body.innerHTML = '<div id="sosGapBodyMain"></div>';
-      renderGroups(body.firstElementChild);
-    } else if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg, pagedHtml, makePager, toFirstPage: (key) => (pageStart[key] = 0) });
+    if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg, pagedHtml, makePager, toFirstPage: (key) => (pageStart[key] = 0), refreshChrome });
     else if (tab === 'settings') renderSettings(body);
     else if (tab === 'admins') renderAdmins(body);
     else if (tab === 'reports') renderReports(body);
@@ -2020,7 +1969,7 @@
       if (selectedMember) renderDrawer();
       return res;
     }
-    if (act === 'open-group') return REQ().openPage({ root: true });
+
     if (act === 'check-update') {
       setMsg('בודקים…', 'info');
       await App.GroupUpdate.check(true);
@@ -2028,22 +1977,6 @@
       const line = document.getElementById('sosGapVersion');
       if (line) line.textContent = App.GroupUpdate.statusText();
       return;
-    }
-    if (act === 'groups-refresh') return loadGroupRequests();
-    if (act === 'group-approve' || act === 'group-reject') {
-      const row = (groupRequests || []).find((r) => r.requestId === el.getAttribute('data-request'));
-      if (!row) return null;
-      const yes = act === 'group-approve';
-      const res = await run(
-        yes ? 'אישור הבקשה' : row.status === 'APPROVED' ? 'ביטול האישור' : 'דחיית הבקשה',
-        () => REQ().decide(row, yes),
-        yes && row.direct ? 'לצרף את הקהילה "' + row.name + '"? היא תופיע ברשימת הקהילות, והפוסטים שלה יופיעו בכל הקהילות.' : yes ? 'לאשר לפתוח את הקהילה "' + row.name + '"?' : row.status === 'APPROVED' ? 'לבטל את האישור לקהילה "' + row.name + '"? השם יהיה פנוי שוב.' : 'לדחות את הבקשה לקהילה "' + row.name + '"?'
-      );
-      if (res && res.ok) {
-        row.status = !yes ? 'REJECTED' : row.direct ? 'OPENED' : 'APPROVED';
-        renderTab('groups');
-      }
-      return res;
     }
     if (act === 'confirm-all') {
       const box = document.getElementById('sosGapBulk');
@@ -2084,7 +2017,7 @@
   /** What the menu shows as numbers has to be known before the section is opened. */
   function loadCounts() {
     if (isV2() && !reportsOnly && tabAllowed('members')) loadKnownUsers();
-    if (canOpenNewGroup() && Date.now() - groupRequestsAt > 30000) loadGroupRequests();
+    if (canOpenNewGroup() && Date.now() - groupsReadAt > 30000) readNewGroups();
   }
 
   function ensureShell() {
@@ -2273,7 +2206,7 @@
       knownUsersLoading = false;
       knownUsersError = '';
       knownUsersGen++;
-      groupRequests = null;
+      groupsReadAt = 0;
       dirQuery = '';
       dirFilter = DEFAULT_DIR_FILTER;
       knownExtra.clear();
@@ -2345,7 +2278,7 @@
       close();
     });
     window.addEventListener('sos-identity-ready', ensureMenuEntry);
-    window.addEventListener('sos-group-requests', (ev) => showGroupRequests(ev.detail));
+    window.addEventListener('sos-group-index-changed', () => { if (shellEl) refreshChrome(); });
     window.addEventListener('sos-group-join', () => { if (isOpen()) renderTop(); });
     window.addEventListener('sos-access-control-v2-local', ensureMenuEntry);
     window.addEventListener('sos-first-group-state-changed', ensureMenuEntry);

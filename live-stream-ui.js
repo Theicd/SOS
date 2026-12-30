@@ -1554,6 +1554,8 @@
       const type = tType[1];
       // רק מטא גילוי — לא live-chat/like (לא מציפים discovery) | HYPER CORE TECH
       if (type !== 'live-post' && type !== 'live-status' && type !== 'live-end') return;
+      // שידור של קהילה שלא מחוברת לאינדקס נשאר בקהילה שלו
+      if (App.GroupDirectory?.isCutOff(ev)) return;
       const payload = JSON.parse(ev.content || '{}');
       const owner = payload.owner || ev.pubkey;
       const slug = payload.slug || 'live';

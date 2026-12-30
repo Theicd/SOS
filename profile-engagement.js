@@ -113,8 +113,13 @@
       App.profileLikeTimelineByParent = new Map();
     }
 
+    let directory = App.GroupDirectory;
+    try {
+      directory = directory || window.parent.NostrApp?.GroupDirectory; // הפרופיל נפתח בתוך הפיד
+    } catch (_e) {}
+
     events.forEach((event) => {
-      if (!event || event.kind !== 7 || !Array.isArray(event.tags)) {
+      if (!event || event.kind !== 7 || !Array.isArray(event.tags) || directory?.isCutOff(event)) {
         return;
       }
       const liker = typeof event.pubkey === 'string' ? event.pubkey.toLowerCase() : null;

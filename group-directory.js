@@ -35,7 +35,8 @@
 
   /**
    * One row of the list: an open group, or a name that is kept for an approved request until its site is up.
-   * `on: false` means the main admin took the group out of the index: other groups stop showing it, the name stays taken.
+   * `on: false` means the community is not connected: other groups do not show it, the name stays taken.
+   * Every new community starts like that (`isNew` until the main admin decides about it for the first time).
    */
   function validEntry(g) {
     if (!g || typeof g !== 'object') return null;
@@ -46,6 +47,7 @@
       url: safeUrl(g.url),
       category: N.category(g.category),
       on: g.on !== false,
+      isNew: g.on === false && g.isNew === true,
       requestId,
       admin: '', // the key of the group's main admin: whom the group approved is checked by it
     };
@@ -143,6 +145,7 @@
     if (evs.map(accept).some(Boolean)) {
       rebuild();
       saveCache();
+      window.dispatchEvent(new CustomEvent('sos-groups-read'));
     }
     if (evs.length) return true;
     // An empty answer means "no list yet" only when the relays do know this key.
@@ -164,7 +167,7 @@
   // ---------------------------------------------------------------- המנהל הראשי
 
   const isRoot = () => !!(App.GroupRequests && App.GroupRequests.isMainAdmin() && App.publicKey === ROOT);
-  const wire = (e) => ({ networkTag: e.networkTag || undefined, name: e.name, url: e.url || undefined, category: e.category, on: e.on, requestId: e.requestId || undefined, admin: e.admin || undefined });
+  const wire = (e) => ({ networkTag: e.networkTag || undefined, name: e.name, url: e.url || undefined, category: e.category, on: e.on, isNew: e.isNew || undefined, requestId: e.requestId || undefined, admin: e.admin || undefined });
 
   async function sign(d, groupsOut) {
     const have = signed.get(d);
@@ -213,10 +216,21 @@
     return job;
   }
 
-  /** Brings the list in line with the requests: approved names are kept, opened groups enter, cancelled names are freed. */
+  /** Another community that is connected already uses this name, so this row cannot be connected. */
+  function nameConflict(e, list) {
+    const k = N.key(e.name);
+    return RESERVED.some((r) => N.key(r) === k) || Array.from((list || rows).values()).some((x) => x.id !== e.id && N.key(x.name) === k && (x.on || !x.networkTag));
+  }
+
+  /** Brings the list in line with the requests: a new community enters disconnected, names approved in the previous version are kept. */
   function sync(requests) {
     return change((next) => {
       (requests || []).forEach((r) => {
+        if (r.direct) {
+          const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: r.category, requestId: r.requestId, admin: r.group.adminPubkey, on: false, isNew: true });
+          if (e && !next.has(e.id)) next.set(e.id, e);
+          return;
+        }
         const held = 'req:' + r.requestId;
         if (r.status === 'APPROVED') {
           const e = validEntry({ requestId: r.requestId, name: r.name, category: r.category });
@@ -224,7 +238,7 @@
         } else if (r.status === 'REJECTED') next.delete(held);
         if (r.status !== 'OPENED' || !r.group) return;
         // The approved name is the one in the list, whatever the site calls itself.
-        const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: (next.get(held) || r).category, requestId: r.requestId, admin: r.group.adminPubkey });
+        const e = validEntry({ networkTag: r.group.networkTag, url: r.group.url, name: r.name, category: (next.get(held) || r).category, requestId: r.requestId, admin: r.group.adminPubkey, on: false, isNew: true });
         next.delete(held);
         const have = e && next.get(e.id);
         // One request cannot take over the row of another group.
@@ -233,10 +247,10 @@
     });
   }
 
-  /** A group that the main admin opened directly, without a request. */
+  /** A group that the main admin opened himself. It starts disconnected like any other. */
   function add(group) {
     return change((next) => {
-      const e = validEntry(Object.assign({ admin: group && group.adminPubkey }, group));
+      const e = validEntry(Object.assign({ admin: group && group.adminPubkey }, group, { on: false }));
       if (!e || !e.networkTag) return 'BAD_TARGET';
       if (next.has(e.id)) return '';
       if (nameOwner(e.name)) return 'NAME_TAKEN';
@@ -245,12 +259,13 @@
     });
   }
 
-  /** Category, or in / out of the index. */
+  /** Category, or connected / disconnected. */
   function update(id, patch) {
     return change((next) => {
       const e = next.get(id);
       if (!e) return 'BAD_TARGET';
-      next.set(id, validEntry(Object.assign({}, e, 'on' in patch ? { on: patch.on === true } : {}, 'category' in patch ? { category: patch.category } : {})));
+      if (patch.on === true && nameConflict(e, next)) return 'NAME_TAKEN';
+      next.set(id, validEntry(Object.assign({}, e, 'on' in patch ? { on: patch.on === true, isNew: false } : {}, 'category' in patch ? { category: patch.category } : {})));
       return '';
     });
   }
@@ -310,7 +325,14 @@
     return ev.kind === 1 && !(ev.tags || []).some((t) => t[0] === 'e');
   }
 
-  App.GroupDirectory = Object.freeze({ HOME, groups, all: open, load, sync, add, update, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
+  /** Something that was done in a community that is not connected to the index: it stays inside that community. */
+  function isCutOff(ev) {
+    const tags = tTags(ev);
+    if (tags.some((t) => t === ownTag() || t === HOME.networkTag || (rows.get(t) || {}).on)) return false;
+    return tags.some((t) => GROUP_TAG.test(t) && (rows.has(t) || /^sos-[0-9a-f]{16}$/.test(t)));
+  }
+
+  App.GroupDirectory = Object.freeze({ HOME, groups, all: open, load, sync, add, update, nameConflict, isCutOff, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
 
   readCache();
   function boot(n) {

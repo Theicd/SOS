@@ -1,8 +1,8 @@
 /**
  * קהילה חדשה נפתחת לבד בדף open-group.html, בלי בקשה מראש. כשהמנהל שלה נכנס לאתר החדש ומפעיל את הניהול,
- * האתר עצמו שולח בקשת הצטרפות (JOIN) למנהל הראשי של SOS010. אחרי בדיקה ואישור הקהילה נכנסת לאינדקס.
- * המנהל הראשי רואה רק בקשות שהאתר שלהן קיים ושייך לשולח (group-config.js). קהילה שנדחתה ממשיכה לפעול לבד.
- * בקשות מהגרסה הקודמת (REQUEST, OPENED) ממשיכות להיקרא. הכול עובר מוצפן בערוץ של group-reports.js.
+ * האתר עצמו מודיע על כך (JOIN) למנהל הראשי של SOS010. כשהוא נכנס לאתר הקהילה נרשמת באינדקס כשהיא מנותקת,
+ * והוא מחבר אותה משם במתג. נרשמת רק קהילה שהאתר שלה קיים ושייך לשולח (group-config.js).
+ * מהגרסה הקודמת ממשיכים להיקרא רק אישורים שניתנו (REQUEST, OPENED). הכול עובר מוצפן בערוץ של group-reports.js.
  */
 (function initGroupRequests(window) {
   'use strict';
@@ -30,7 +30,6 @@
   const JOIN_KEY = 'sos_group_join_v1';
   const JOIN_AGAIN_MS = 7 * 864e5;
   const VERIFY_MAX = 40;
-  let all = [];
   const N = window.SosGroupNames;
   const channel = () => App.GroupReports || window.SosGroupReports || null;
   const isSos010 = () =>
@@ -82,11 +81,21 @@
   async function joinRows(items, rows) {
     const out = [];
     const known = new Set(Array.from(rows.values()).filter((x) => x.group).map((x) => x.group.networkTag));
+    const listed = new Map(App.GroupDirectory.all().map((g) => [g.networkTag, g]));
     const asked = new Map();
     items.forEach(({ from, createdAt, body }) => {
       const g = body.group || {};
       if (body.type !== 'JOIN' || from !== g.adminPubkey || !safeUrl(g.url) || !TAG.test(String(g.networkTag)) || known.has(g.networkTag)) return;
       if (body.requestId !== joinId(g.networkTag)) return;
+      const have = listed.get(g.networkTag);
+      if (have) {
+        // Already in the index, so its site was checked. It is still news until the main admin decided about it.
+        if (have.isNew && have.admin === from) {
+          known.add(g.networkTag);
+          out.push({ requestId: body.requestId, from, createdAt, direct: true, status: 'PENDING', name: have.name, category: have.category, group: { name: have.name, url: have.url, adminPubkey: from, networkTag: g.networkTag } });
+        }
+        return;
+      }
       // By sender too: someone who claims the address of another community never replaces its real request.
       const key = from + g.networkTag;
       asked.set(key, { from, createdAt: (asked.get(key) || { createdAt }).createdAt, body });
@@ -121,10 +130,11 @@
         });
       }
     });
-    if (self === admin) (await joinRows(items, rows)).forEach((row) => rows.set(row.requestId, row));
+    // Without a fresh index there is no telling which community is new.
+    if (self === admin && App.GroupDirectory && (await App.GroupDirectory.load())) (await joinRows(items, rows)).forEach((row) => rows.set(row.requestId, row));
     items.forEach(({ from, createdAt, body }) => {
       const row = rows.get(body.requestId);
-      if (!row) return;
+      if (!row || row.direct) return;
       if (body.type === 'DECISION' && from === admin && (body.status === 'APPROVED' || body.status === 'REJECTED')) {
         row.status = body.status;
         row.decidedAt = createdAt;
@@ -138,45 +148,9 @@
       row.status = 'OPENED';
       row.group = { name: clean(g.name, 40), url: safeUrl(g.url), adminPubkey: g.adminPubkey, networkTag: g.networkTag };
     });
-    const D = App.GroupDirectory;
-    rows.forEach((row) => {
-      if (row.direct && (row.status === 'APPROVED' || (D && D.all().some((g) => g.networkTag === row.group.networkTag)))) row.status = 'OPENED';
-    });
     const list = Array.from(rows.values()).sort((a, b) => b.createdAt - a.createdAt);
-    // שם שאושר נתפס, וקבוצה שהאתר שלה עלה נכנסת לאינדקס.
-    all = list;
     if (isMainAdmin() && App.GroupDirectory) App.GroupDirectory.sync(list).catch(() => {});
-    window.dispatchEvent(new CustomEvent('sos-group-requests', { detail: list }));
     return list;
-  }
-
-  /** Someone else already uses this name, or it is kept for an approved request. */
-  function nameTaken(name, requestId) {
-    const D = App.GroupDirectory;
-    const row = requestId && all.find((r) => r.requestId === requestId);
-    if (D && D.nameOwner(name, requestId ? ['req:' + requestId, (row && row.group && row.group.networkTag) || ''] : null)) return true;
-    return all.some((r) => r.requestId !== requestId && (r.status === 'APPROVED' || r.status === 'OPENED') && N.key(r.name) === N.key(name));
-  }
-
-  async function decide(row, approve) {
-    if (!isMainAdmin()) return { ok: false, code: 'UNAUTHORIZED' };
-    if (!row || !REQUEST_ID.test(row.requestId) || !HEX64.test(row.from)) return { ok: false, code: 'BAD_TARGET' };
-    if (approve) {
-      await App.GroupDirectory.load(true);
-      if (nameTaken(row.name, row.requestId)) return { ok: false, code: 'NAME_TAKEN' };
-    }
-    const body = { type: 'DECISION', requestId: row.requestId, status: approve ? 'APPROVED' : 'REJECTED' };
-    const res = await send(body, row.from);
-    if (!res.ok) return res;
-    if (row.direct) {
-      // The site of the community reads only messages of its own network.
-      channel().sendPrivate(Object.assign({ schema: SCHEMA }, body, { groupId: row.group.networkTag }), [row.from]).catch(() => {});
-      if (!approve) return res;
-      const added = await App.GroupDirectory.sync([Object.assign({}, row, { status: 'OPENED' })]).catch(() => null);
-      return added && added.ok ? res : { ok: false, code: (added && added.code) || 'PUBLISH_FAILED' };
-    }
-    await App.GroupDirectory.sync([Object.assign({}, row, { status: approve ? 'APPROVED' : 'REJECTED' })]).catch(() => {});
-    return res;
   }
 
   function openPage(grant) {
@@ -191,7 +165,7 @@
 
   /**
    * Where a new community stands with the SOS index, for its main admin only.
-   * '' (not relevant) | ACTIVATE | SENT | REJECTED | LISTED
+   * '' (not relevant) | ACTIVATE | SENT (not connected yet) | LISTED (connected)
    */
   let join = '';
   let joining = null;
@@ -207,7 +181,8 @@
     if (!G || !G.valid || !D || !me() || me() !== G.adminPubkey) return setJoin('');
     // Without a fresh index there is no telling whether the community is already in it.
     if (!(await D.load())) return join;
-    if (D.all().some((g) => g.networkTag === G.networkTag)) return setJoin('LISTED');
+    const row = D.all().find((g) => g.networkTag === G.networkTag);
+    if (row) return setJoin(row.on ? 'LISTED' : 'SENT');
     const st = App.GroupControlState && App.GroupControlState.getVerifiedControlState(G.networkTag);
     if (!st || !st.verified) return setJoin('ACTIVATE');
     const url = 'https://' + window.location.host + window.location.pathname.replace(/[^/]*$/, '');
@@ -226,10 +201,7 @@
       } catch (_e) {}
       return setJoin('SENT');
     }
-    const answer = (await c.listPrivate(SCHEMA))
-      .filter((m) => m.from === D.HOME.admin && m.body.type === 'DECISION' && m.body.requestId === requestId)
-      .sort((a, b) => b.createdAt - a.createdAt)[0];
-    return setJoin(answer && answer.body.status === 'REJECTED' ? 'REJECTED' : 'SENT');
+    return setJoin('SENT');
   }
 
   function setJoin(v) {
@@ -302,7 +274,7 @@
     item.style.display = item.hidden ? 'none' : '';
   }
 
-  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, nameTaken, available: isSos010, load, decide, openDialog, openPage, reportOpened, askToJoin, joinState: () => join });
+  App.GroupRequests = Object.freeze({ STATUS, isMainAdmin, available: isSos010, load, openDialog, openPage, reportOpened, askToJoin, joinState: () => join });
 
   function boot() {
     syncMenu();

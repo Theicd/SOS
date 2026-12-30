@@ -3182,10 +3182,31 @@
     });
   }
 
+  // לייקים מקהילה שלא מחוברת לאינדקס נשארים בקהילה שלהם. האינדקס יכול להגיע אחרי הלייקים, ואז בודקים אותם שוב
+  const likesOutside = new Map(); // לא נספרו
+  const likesElsewhere = new Map(); // נספרו, מקהילות אחרות
+  window.addEventListener('sos-groups-read', () => {
+    const waiting = Array.from(likesOutside.values()).sort((a, b) => a.created_at - b.created_at);
+    likesOutside.clear();
+    waiting.forEach(registerLike);
+    likesElsewhere.forEach((ev, id) => {
+      if (!App.GroupDirectory?.isCutOff(ev)) return;
+      likesElsewhere.delete(id);
+      ev.tags.forEach((tag) => {
+        if (tag[0] === 'e' && App.likesByEventId.get(tag[1])?.delete(String(ev.pubkey).toLowerCase())) updateLikeIndicator(tag[1]);
+      });
+    });
+  });
+
   function registerLike(event) {
     if (!event || event.kind !== 7 || !Array.isArray(event.tags)) {
       return;
     }
+    if (App.GroupDirectory?.isCutOff(event)) {
+      if (likesOutside.size < 500) likesOutside.set(event.id, event);
+      return;
+    }
+    if (likesElsewhere.size < 2000 && App.GroupDirectory?.isForeignEvent(event)) likesElsewhere.set(event.id, event);
 
     const liker = typeof event.pubkey === 'string' ? event.pubkey.toLowerCase() : null;
     const isUnlike = typeof event.content === 'string' && event.content.trim() === '-';
@@ -5058,6 +5079,7 @@ async function loadFeed() {
     if (!event || event.kind !== 6 || !Array.isArray(event.tags)) {
       return false;
     }
+    if (App.GroupDirectory?.isCutOff(event)) return false;
     const sharer = typeof event.pubkey === 'string' ? event.pubkey.toLowerCase() : null;
     // שיתוף מקבוצה אחרת נספר אחרי שמוודאים שהקבוצה שלו אישרה את מי ששיתף
     const elsewhere = App.GroupFeed?.groupOf(event);

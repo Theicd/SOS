@@ -30,7 +30,7 @@
     if (what === 'approved:post' && typeof window.openCompose === 'function') return window.openCompose({});
     if (what.indexOf('approved') === 0) return App.ApprovalGate && App.ApprovalGate.prompt('APPROVED');
     if (what === 'group:continue') return App.GroupRequests && App.GroupRequests.openDialog({ go: true });
-    if (what === 'group:review') return App.GroupAdminProductUi && App.GroupAdminProductUi.open('groups');
+    if (what === 'group:review') return App.GroupAdminProductUi && App.GroupAdminProductUi.open('index');
     if (what === 'group:activate') return App.GroupAdminProductUi && App.GroupAdminProductUi.open();
     if (what === 'group:listed') return undefined;
     return App.GroupRequests && App.GroupRequests.openDialog();
@@ -160,8 +160,8 @@
       if (!follow) groupsAt = Infinity;
       rows.forEach((r) => {
         if (admin) {
-          if (r.status !== 'PENDING') return;
-          post({ id: 'sos-group:' + r.requestId + ':ask', title: r.direct ? 'קהילה חדשה נפתחה' : 'בקשה חדשה לפתיחת קהילה', content: (r.direct ? 'מחכה לאישור שלך כדי להופיע בשאר הקהילות: "' : 'מחכה לאישור שלך: "') + r.name + '"', action: 'group:review', button: 'לבקשה', createdAt: r.createdAt });
+          if (r.status !== 'PENDING' || !r.direct) return;
+          post({ id: 'sos-group:' + r.requestId + ':ask', title: 'קהילה חדשה נפתחה', content: 'מחכה לאישור שלך כדי להופיע בשאר הקהילות: "' + r.name + '"', action: 'group:review', button: 'לאינדקס', createdAt: r.createdAt });
           return;
         }
         if (r.status === 'APPROVED') {
@@ -190,7 +190,7 @@
     if (before === 'LISTED') return;
     const st = await G.askToJoin();
     // Waiting for an answer: once in three minutes is enough, and it costs the relays almost nothing.
-    joinAt = st === 'SENT' || st === 'REJECTED' ? Date.now() + 180000 : 0;
+    joinAt = st === 'SENT' ? Date.now() + 180000 : 0;
     if (st === 'ACTIVATE' && needsActivation()) {
       post({ id: 'sos-community:' + TAG + ':activate', title: 'נשאר צעד אחד', content: 'הפעילו את ניהול הקהילה כדי לאשר חברים ולפרסם.', action: 'group:activate', button: 'הפעלה' });
     }
