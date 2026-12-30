@@ -2929,11 +2929,33 @@
 
   async function lookupModerationForTargets(ids) {
     const MP = moderationPolicy();
-    if (!ids.length || !MP || !MP.isV2 || !MP.isV2()) return;
-    const mods = (await queryRelayEvents({ kinds: [39002], '#d': ids, limit: ids.length * 10 }, 6000)).filter(
-      (ev) => ev && ev.kind === 39002 && ids.indexOf(String(MP.readTag(ev, 'd') || '').toLowerCase()) !== -1
-    );
+    if (!ids.length || !MP) return;
+    const asked = new Set(ids);
+    const gone = (id) => App.deletedEventIds instanceof Set && App.deletedEventIds.has(id);
+    // One question for both: what the author deleted and what the admins removed.
+    const found = await queryRelayEvents({ kinds: [5, 39002], '#e': ids, limit: 500 }, 6000);
+    if (!found.length && App.connectedRelays && !App.connectedRelays(App.relayUrls).length) {
+      // Nobody could be asked: once more when there is a connection.
+      ids.forEach((id) => moderationLookedUp.delete(id));
+      setTimeout(() => ids.forEach(queueModerationLookup), 15000);
+      return;
+    }
+    found.forEach((ev) => {
+      if (!ev || ev.kind !== 5 || !(ev.tags || []).some((t) => t[0] === 'e' && asked.has(t[1]) && !gone(t[1]))) return;
+      if (App.strictVerifyNostrEvent?.(ev) !== true) return;
+      if (App._seenDeletionEventIds instanceof Set) App._seenDeletionEventIds.delete(ev.id);
+      registerDeletion(ev);
+    });
+    if (!MP.isV2 || !MP.isV2()) return;
+    const mods = found.filter((ev) => ev && ev.kind === 39002 && asked.has(String(MP.readTag(ev, 'd') || '').toLowerCase()));
     if (!mods.length) return;
+    // A post from the saved feed is not in memory; the check of the removal needs the signed post itself.
+    const missing = Array.from(new Set(mods.map((ev) => String(MP.readTag(ev, 'd')).toLowerCase()))).filter((id) => !gone(id) && !App.postsById?.has?.(id));
+    if (missing.length && App.postsById instanceof Map) {
+      (await queryRelayEvents({ ids: missing }, 6000)).forEach((ev) => {
+        if (ev && missing.indexOf(ev.id) !== -1 && ev.kind === 1 && App.strictVerifyNostrEvent?.(ev) === true) App.postsById.set(ev.id, ev);
+      });
+    }
     const A = App.Admin2faProtocol;
     if (A && A.isEnforced()) {
       const modIds = Array.from(new Set(mods.map((m) => m.id)));
@@ -3082,7 +3104,8 @@
             return;
           }
           if ((!isAdmin || !adminMayRemoveUnknownAuthor) && !author) {
-            // בלי לוג חוזר לכל ריליי — מספיק silent defer אחרי seed authors | HYPER CORE TECH
+            // The post itself has not arrived yet; the deletion waits for it.
+            keepForLater(deletionsBeforePost, value, event, App._seenDeletionEventIds);
             return;
           }
         }
@@ -5153,6 +5176,7 @@ async function loadFeed() {
     if (!eventId || !(App.deletionTombstones instanceof Map)) return;
     const prev = App.deletionTombstones.get(eventId) || {};
     App.deletionTombstones.set(eventId, {
+      ...prev,
       deletionEventId: deletionEventId || prev.deletionEventId || '',
       deleter: prev.deleter || App.publicKey || '',
       createdAt: prev.createdAt || Math.floor(Date.now() / 1000),
@@ -5298,6 +5322,41 @@ async function loadFeed() {
     }
   }
 
+  /** How many servers accepted the event. */
+  async function acceptedBy(ev) {
+    const sent = [].concat(App.pool.publish(App.relayUrls, ev)).map((p) =>
+      Promise.race([Promise.resolve(p).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 8000))]));
+    return (await Promise.all(sent)).filter(Boolean).length;
+  }
+
+  /**
+   * Older versions marked a deletion as sent without waiting for the servers. Once on every device:
+   * my deleted posts that the servers still have, without any deletion of mine, are deleted again.
+   */
+  let resendingDeletions = false;
+  async function resendLostDeletions() {
+    if (resendingDeletions) return;
+    resendingDeletions = true;
+    const me = typeof App.publicKey === 'string' ? App.publicKey.toLowerCase() : '';
+    const flag = 'sos_deletions_checked_' + me.slice(0, 16);
+    if (!me || !(App.deletionTombstones instanceof Map) || !App.SosCryptoSigner?.hasIdentityKey?.()) return;
+    if (localStorage.getItem(flag) || !App.connectedRelays?.(App.relayUrls).length) return;
+    const ids = Array.from(App.deletionTombstones.keys()).filter((id) => /^[0-9a-f]{64}$/.test(id));
+    for (let i = 0; i < ids.length; i += 50) {
+      const part = ids.slice(i, i + 50);
+      const mine = (await queryRelayEvents({ ids: part, authors: [me] }, 6000)).filter((ev) => ev && ev.kind === 1 && ev.pubkey === me);
+      if (!mine.length) continue;
+      const sent = new Set();
+      (await queryRelayEvents({ kinds: [5], authors: [me], '#e': mine.map((ev) => ev.id), limit: 500 }, 6000))
+        .forEach((ev) => (ev.tags || []).forEach((t) => { if (t[0] === 'e') sent.add(t[1]); }));
+      for (const ev of mine.filter((x) => !sent.has(x.id))) {
+        App.eventAuthorById.set(ev.id, me);
+        await publishDeletionEvent(ev.id, { quiet: true, force: true });
+      }
+    }
+    localStorage.setItem(flag, '1');
+  }
+
   async function publishDeletionEvent(eventId, options = {}) {
     const quiet = !!(options && options.quiet);
     if (!eventId) return false;
@@ -5354,9 +5413,13 @@ async function loadFeed() {
     if (quiet) logDeletionPublish('publishing delete (quiet)', { eventId, relays: App.relayUrls });
     else logDeletionPublish('publishing delete', { eventId, relays: App.relayUrls, pubkey: event.pubkey });
     try {
-      if (removalAttestation) await App.pool.publish(App.relayUrls, removalAttestation);
-      await App.pool.publish(App.relayUrls, event);
-      markDeletionPublishState(eventId, 'confirmed', event.id);
+      if (removalAttestation) await acceptedBy(removalAttestation);
+      const accepted = await acceptedBy(event);
+      if (!accepted) throw new Error('NOT_ACCEPTED');
+      // One server alone may lose it; the deletion is sent again later until two have it.
+      const enough = accepted >= Math.min(2, App.relayUrls.length);
+      markDeletionPublishState(eventId, enough ? 'confirmed' : 'pending', event.id);
+      if (!enough) scheduleDeletionPublishRetry(eventId);
       logDeleteLifecycle('PUBLISH_OK', { id: eventId, deletionEventId: event.id });
       logDeletionPublish(quiet ? 'delete published (quiet)' : 'delete published successfully', {
         eventId,
@@ -5383,6 +5446,7 @@ async function loadFeed() {
     for (let i = 0; i < pending.length; i++) {
       await publishDeletionEvent(pending[i], { quiet: true });
     }
+    setTimeout(() => resendLostDeletions().catch(() => {}), 20000);
   }
 
   async function deletePostQuiet(eventId) {
@@ -5978,6 +6042,7 @@ async function loadFeed() {
     purgeSuppressedAuthors,
     moderateRemoveEvent,
     retryModerationForTarget,
+    checkRemovals: (ids) => (ids || []).forEach(queueModerationLookup),
     syncModerationControls,
     reportEvent,
     registerLike,

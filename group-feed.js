@@ -307,6 +307,27 @@
     return running;
   }
 
+  let removalsAsked = false;
+  /** Saved posts of other groups: what was removed while this device was away. Once in a visit. */
+  async function askRemovalsOfShown() {
+    if (removalsAsked) return;
+    const shown = App.groupPostsShown();
+    if (!shown.length) return;
+    const r = await ask(chunks(shown.map((v) => v.id), IDS_PER_FILTER).map((ids) => ({ kinds: [KIND.DELETE, KIND.REMOVE], '#e': ids })));
+    if (!r.ok) return;
+    removalsAsked = true;
+    shown.forEach((v) => { if (!App.eventAuthorById.has(v.id)) App.eventAuthorById.set(v.id, lower(v.pubkey)); });
+    // The removal is checked against the signed post, which the saved feed does not keep.
+    const ids = shown.map((v) => v.id);
+    const missing = r.events.filter((ev) => ev.kind === KIND.REMOVE).map((ev) => (ev.tags.find((t) => t[0] === 'e') || [])[1])
+      .filter((id, i, all) => ids.indexOf(id) !== -1 && all.indexOf(id) === i && App.postsById && !App.postsById.has(id));
+    if (missing.length) {
+      (await ask(chunks(missing, IDS_PER_FILTER).map((part) => ({ kinds: [KIND.POST], ids: part })))).events
+        .forEach((ev) => { if (App.strictVerifyNostrEvent(ev)) App.postsById.set(ev.id, ev); });
+    }
+    r.events.filter((ev) => App.strictVerifyNostrEvent(ev)).forEach(takeRemoval);
+  }
+
   async function doRefresh() {
     await Promise.race([GD().load(), new Promise((r) => setTimeout(r, 5000))]);
     open = null;
@@ -334,6 +355,7 @@
       await takeShares(shared.events);
       // Whoever was blocked or lost the approval since then leaves the feed.
       await learn(wantedOf(App.groupPostsShown().concat(Array.from(waiting.values(), (ev) => ({ pubkey: ev.pubkey, tag: groupOf(ev) }))).filter((x) => x.tag)));
+      await askRemovalsOfShown();
       await release();
       if (ok) {
         reads.at = startedAt;

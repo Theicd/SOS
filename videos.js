@@ -988,7 +988,7 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
     all.push(s);
   };
   add(url);
-  (Array.isArray(mirrors) ? mirrors : []).forEach(add);
+  sameFileOnly(mirrors, [h, url]).forEach(add);
   if (validHash) add(App.CommunityServer?.fileUrl(h));
   if (validHash) expandHashMediaUrls(h, url || '').forEach(add);
   const original = all[0] === url ? url : '';
@@ -2931,7 +2931,10 @@ function sanitizeCachedVideo(video) {
     return null;
   }
   const clone = { ...video };
-  clone.mirrors = Array.isArray(video.mirrors) ? video.mirrors.slice(0, 10) : [];
+  // Older versions kept the video of a shared link in every post.
+  const ownFile = [clone.hash, hashOfUrl(clone.originalVideoUrl) || hashOfUrl(clone.videoUrl)];
+  clone.mirrors = sameFileOnly(video.mirrors, ownFile).slice(0, 10);
+  if (clone.videoUrl && !sameFileOnly([clone.videoUrl], ownFile).length) clone.videoUrl = clone.originalVideoUrl || null;
   // נרמול זמן — בלי זה פוסטי וידאו עם created_at / בלי camelCase נזרקים לסוף והיוטיוב עולה ראשון | HYPER CORE TECH
   clone.createdAt = getVideoCreatedAt(clone);
   // Links that older versions kept (channels, YouTube, shared sites) are not shown any more.
@@ -3120,6 +3123,8 @@ function hydrateFeedFromCache() {
       return false;
     }
     try { saveFeedCache(restored); } catch (_) {}
+    // Whatever was removed while this device was away is asked for by the posts themselves.
+    try { app?.checkRemovals?.(restored.filter((v) => !v.groupTag).map((v) => v.id)); } catch (_) {}
     // רינדור מלא מהמטמון — בלי DOM ישן / מרוץ מוכנות מדיה | HYPER CORE TECH
     if (typeof forceFullFeedRerender === 'function' && selectors.stream) {
       forceFullFeedRerender();
@@ -7345,18 +7350,34 @@ function expandHashMediaUrls(hash, tipUrl = '') {
   return urls;
 }
 
+/** The hash inside the address of a file, '' when there is none. */
+function hashOfUrl(url) {
+  const m = String(url || '').match(/\/([0-9a-f]{64})(?:\.[a-z0-9]+)?(?:\?|#|$)/i);
+  return m ? m[1].toLowerCase() : '';
+}
+
+/** Only addresses of the post's own file. An address with another hash is another video. */
+function sameFileOnly(urls, own) {
+  const mine = new Set((own || []).map((x) => (/^[0-9a-f]{64}$/i.test(String(x || '')) ? String(x).toLowerCase() : hashOfUrl(x))).filter(Boolean));
+  const list = Array.isArray(urls) ? urls : [];
+  return mine.size ? list.filter((u) => !hashOfUrl(u) || mine.has(hashOfUrl(u))) : list;
+}
+
 function getVideoMediaCandidates(video) {
   if (!video) return [];
+  // What came in a shared link belongs to the post of that link and to no other post.
+  const linked = !!video.id && video.id === pendingPostDeepLinkId ? pendingPostDeepLinkExtras : { url: '', hash: '', mirrors: [] };
   const list = [];
   const add = (u) => {
     if (typeof u === 'string' && /^https?:\/\//i.test(u) && !list.includes(u)) list.push(u);
   };
   (Array.isArray(video.mirrors) ? video.mirrors : []).forEach(add);
-  (Array.isArray(pendingPostDeepLinkExtras.mirrors) ? pendingPostDeepLinkExtras.mirrors : []).forEach(add);
-  expandHashMediaUrls(video.hash || pendingPostDeepLinkExtras.hash || '', video.videoUrl || pendingPostDeepLinkExtras.url || '').forEach(add);
+  (Array.isArray(linked.mirrors) ? linked.mirrors : []).forEach(add);
+  expandHashMediaUrls(video.hash || linked.hash || '', video.videoUrl || linked.url || '').forEach(add);
   add(video.videoUrl);
-  add(pendingPostDeepLinkExtras.url);
-  return list.slice().sort((a, b) => mediaUrlRank(a) - mediaUrlRank(b));
+  add(linked.url);
+  return sameFileOnly(list, [video.hash, video.originalVideoUrl || video.videoUrl])
+    .sort((a, b) => mediaUrlRank(a) - mediaUrlRank(b));
 }
 
 function enrichVideoMediaSources(video) {
