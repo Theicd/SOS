@@ -11,7 +11,7 @@
   const App = window.NostrApp || {};
   const FLOW_KEY = 'sos_connect_server_v1';
   const FLOW_AGE = 30 * 60 * 1000;
-  const SCOPES = 'account-settings.read workers-scripts.write';
+  const SCOPES = 'account-settings.read workers-scripts.admin';
   const HELPER = String(HOSTING.cloudflareUrl || '').replace(/\/$/, '');
   const VERSION = String(HOSTING.communityServerVersion || '1');
   const STEPS = ['runAccount', 'runInstall', 'runLive'];
