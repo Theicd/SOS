@@ -928,8 +928,10 @@ async function fillFeedImage(img, url) {
     let file = (await App.getCachedMedia?.(hash))?.blob;
     if (!file && bootGate.released) file = await takeFileFromUsers(hash, 'image/webp', url);
     if (!file) {
-      const res = await fetch(url, { mode: 'cors' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let res = await fetch(url, { mode: 'cors' }).catch(() => null);
+      const own = App.CommunityServer?.fileUrl(hash);
+      if (own && !res?.ok) res = await fetch(own, { mode: 'cors' });
+      if (!res?.ok) throw new Error('HTTP ' + res?.status);
       file = await res.blob();
       App.registerFileAvailability?.(hash, file, file.type || 'image/webp')?.catch(() => {});
     }
@@ -987,6 +989,7 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
   };
   add(url);
   (Array.isArray(mirrors) ? mirrors : []).forEach(add);
+  if (validHash) add(App.CommunityServer?.fileUrl(h));
   if (validHash) expandHashMediaUrls(h, url || '').forEach(add);
   const original = all[0] === url ? url : '';
   const hasHash = (u) => validHash && u.toLowerCase().includes(h);
@@ -2682,6 +2685,12 @@ function markMediaUnavailable(videoId, hash = null) {
 }
 
 try { loadFailedMediaBlacklist(); } catch (_) {}
+window.addEventListener('sos-community-server', () => {
+  failedMediaIds.clear();
+  failedMediaHashes.clear();
+  missingMediaUrls.clear();
+  saveFailedMediaBlacklist();
+});
 
 // חלק סדר פיד (videos.js) – נרמול createdAt גם מ־created_at / מחרוזת / ms | HYPER CORE TECH
 function getVideoCreatedAt(video) {

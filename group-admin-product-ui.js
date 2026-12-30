@@ -16,7 +16,8 @@
     { id: 'reports', label: 'דיווחים', icon: 'M5 21V4h11l-1.5 4L16 12H5' },
     { id: 'activity', label: 'פעילות ניהולית', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
     { id: 'index', label: 'אינדקס קהילות', icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', group: 'קהילות' },
-    { id: 'settings', label: 'הגדרות', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', group: '' },
+    { id: 'storage', label: 'אחסון', icon: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3', group: '', groupWith: 'settings' },
+    { id: 'settings', label: 'הגדרות', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' },
   ]);
   // Older entry points (menu 'home', deep links) land on the matching section.
   const TAB_ALIASES = Object.freeze({ home: 'members', details: 'settings', roles: 'members', qr: 'members', invites: 'members', security: 'activity', groups: 'index' });
@@ -228,6 +229,7 @@
   function tabAllowed(tabId, s) {
     const id = TAB_ALIASES[tabId] || tabId;
     if (id === 'index') return !reportsOnly && canOpenNewGroup();
+    if (id === 'storage') return !reportsOnly && !!App.CommunityStorageUi && App.CommunityStorageUi.enabled();
     if (!isV2()) return id !== 'reports' && TABS.some((t) => t.id === id);
     const v = s || sections();
     const f = FGA();
@@ -267,6 +269,7 @@
 
   const ERROR_TEXT = {
     UNAUTHORIZED: 'אין הרשאה לפעולה זו',
+    SERVER_NO_ANSWER: 'השרת עוד לא עונה. חכו כמה דקות ונסו שוב.',
     ALREADY_BOOTSTRAPPED: 'מערכת הניהול כבר הופעלה',
     DELEGATION_EXISTS: 'השירות כבר הופעל',
     DELEGATION_NOT_ACTIVE: 'השירות אינו פעיל',
@@ -1733,6 +1736,7 @@
       return;
     }
     if (tab === 'index') App.GroupIndexUi.render(body, { run, escapeHtml, iconSvg, pagedHtml, makePager, toFirstPage: (key) => (pageStart[key] = 0), refreshChrome });
+    else if (tab === 'storage') App.CommunityStorageUi.render(body, { run, escapeHtml });
     else if (tab === 'settings') renderSettings(body);
     else if (tab === 'admins') renderAdmins(body);
     else if (tab === 'reports') renderReports(body);
@@ -2051,7 +2055,7 @@
       if ('group' in t) {
         const h = document.createElement('div');
         h.className = 'gap-nav__section';
-        h.dataset.first = t.id;
+        h.dataset.first = t.groupWith || t.id;
         h.textContent = t.group;
         tabs.appendChild(h);
       }

@@ -100,7 +100,9 @@
     const fromApp = Array.isArray(App.blossomServers) ? App.blossomServers : [];
     const list = (fromApp.length ? fromApp : DEFAULT_SERVERS).map(s=>({ url: fixUrl(s.url), pubkey: s.pubkey||'' }))
       .filter(s=>isValidUrl(s.url));
-    return list.length ? list : DEFAULT_SERVERS;
+    // The community's own server is the last resort: when a public one took the file, it copies it by itself.
+    const own = App.CommunityServer && App.CommunityServer.url();
+    return (list.length ? list : DEFAULT_SERVERS).concat(own ? [{ url: own, pubkey: '' }] : []);
   }
 
   function diagUrl(u) {

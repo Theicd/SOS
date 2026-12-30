@@ -4953,6 +4953,7 @@ async function loadFeed() {
     if (!hideMediaTags && Array.isArray(payload.mediaTags) && payload.mediaTags.length > 0) {
       payload.mediaTags.forEach(tag => draft.tags.push(tag));
     }
+    if (App.CommunityServer) App.CommunityServer.tagsFor(payload.media).forEach((tag) => draft.tags.push(tag));
     // חלק עריכה (feed.js) – אם מדובר בעריכה, מוסיפים תג שמקשר לפוסט המקורי לצורך עקיבות
     if (payload.originalId) {
       draft.tags.push(['e', payload.originalId, '', 'replaces']);

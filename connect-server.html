@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <script src="./sos-lang.js?v=20261230n" data-flip></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#070b19">
+  <title>חיבור ל-Cloudflare · SOS</title>
+  <style>
+    :root{--blue:#2d88ff;--cyan:#1ee3ff;--pink:#ff2d55;--line:rgba(35,116,225,.35);--soft:#c3cad8;--dim:#8b94a8}
+    *{box-sizing:border-box}
+    html{background:#070b19}
+    body{margin:0;min-height:100vh;min-height:100dvh;color:#fff;font:16px/1.55 Assistant,Rubik,Heebo,system-ui,sans-serif;display:flex;flex-direction:column}
+    body::before{content:"";position:fixed;inset:0;z-index:-2;background:url("./icons/chat-desktop-cyber-bg.png?v=20261206logo1") center/cover no-repeat}
+    body::after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(70% 55% at 50% 40%,rgba(5,9,20,.88),rgba(5,9,20,.45))}
+    [hidden]{display:none !important}
+    #langSwitch{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;width:auto;min-height:44px;margin:0;padding:0 14px;background:none;color:var(--soft);z-index:3}
+    main{width:100%;max-width:500px;margin:auto;padding:calc(34px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+
+    .brand{text-align:center;margin-bottom:16px}
+    .brand__logo{position:relative;width:92px;height:92px;margin:0 auto 12px;border-radius:26px;display:grid;place-items:center;background:rgba(8,12,24,.9);border:1px solid rgba(255,255,255,.1)}
+    .brand__logo img{width:72px;height:72px;object-fit:contain;border-radius:16px}
+    .brand__logo i{position:absolute;inset:-9px;border-radius:34px;border:2px solid rgba(45,136,255,.55)}
+    .brand__logo i+i{inset:-18px;border-radius:42px;border-color:rgba(255,45,85,.22)}
+    h1{font-size:1.5rem;line-height:1.25;font-weight:700;margin:26px 0 2px}
+    #pageSub{margin:0;color:var(--soft)}
+
+
+    section{position:relative;overflow:hidden;background:linear-gradient(165deg,rgba(17,22,36,.97),rgba(10,13,22,.97));border:1px solid var(--line);border-radius:20px;padding:20px 18px;margin:0 0 12px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+    section::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#0a3d6b,var(--cyan),#0a3d6b)}
+    h2{font-size:1.2rem;line-height:1.35;font-weight:700;margin:0 0 6px}
+    p{margin:0 0 12px}
+    label.btn.pick{background:rgba(255,255,255,.12);min-height:48px;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;cursor:pointer;display:block}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .sr:focus-visible+*,label.pick:has(+.sr:focus-visible){outline:2px solid var(--cyan)}
+    label.field,span.field{display:block;margin:14px 0 6px;color:var(--soft)}
+    input[type=text],textarea{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:16px}
+    input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+    input[type=file]{width:100%;color:var(--soft);font:inherit;font-size:.92rem}
+    input[type=file]::file-selector-button{font:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:12px;padding:10px 14px;margin-inline-end:10px;cursor:pointer}
+    input[readonly]{opacity:.75}
+    textarea{direction:ltr;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;resize:none}
+    button,a.btn{display:block;width:100%;min-height:48px;border:0;border-radius:14px;padding:12px 16px;margin:10px 0 0;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;text-align:center;cursor:pointer;text-decoration:none}
+    button.primary,a.btn.primary{background:var(--blue)}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;gap:8px}
+    .row>*{flex:1;min-width:0;padding-inline:8px}
+    .note{color:var(--soft);font-size:.94rem}
+    .warn{color:#ffd27a;font-size:.94rem}
+    .check{display:flex;gap:10px;align-items:center;margin:16px 0 2px;cursor:pointer}
+    .check input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+    #status{margin:4px 2px 0;min-height:1.5em;text-align:center;color:#ffb4b4}
+    #status.busy{color:var(--soft)}
+    #logoPreview{width:72px;height:72px;object-fit:contain;border-radius:14px;display:block;margin-top:10px;background:rgba(255,255,255,.06)}
+    #siteUrl{direction:ltr;display:inline-block;word-break:break-all;color:#8eb6ff}
+
+    ol.how{margin:0 0 4px;padding:0;list-style:none;counter-reset:h}
+    ol.how li{counter-increment:h;position:relative;padding:0 34px 10px 0;color:var(--soft)}
+    ol.how li::before{content:counter(h);position:absolute;right:0;top:2px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.78rem;font-weight:700;color:#bcdcff;background:rgba(45,136,255,.18)}
+    ol.how b{color:#fff}
+
+    .meter{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:16px 0 8px}
+    .meter span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(270deg,var(--blue),var(--cyan));transition:width .8s ease}
+    .meter-line{display:flex;justify-content:space-between;color:var(--soft);font-size:.9rem;margin:0 0 14px}
+    ol.steps{list-style:none;padding:0;margin:0}
+    ol.steps li{position:relative;padding:7px 34px 7px 0;color:var(--dim)}
+    ol.steps li::before{content:"";position:absolute;right:0;top:9px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.2);display:grid;place-items:center;font-size:.75rem;font-weight:700;line-height:1}
+    ol.steps li.run{color:#fff;font-weight:700}
+    ol.steps li.run::before{border-color:rgba(30,227,255,.25);border-top-color:var(--cyan);animation:spin 1s linear infinite}
+    ol.steps li.done{color:var(--soft)}
+    ol.steps li.done::before{content:"✓";background:#0f5fc4;border-color:var(--blue);color:#fff}
+    ol.steps li.fail{color:#ffb4b4}
+    ol.steps li.fail::before{content:"✕";border-color:var(--pink);color:var(--pink)}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .site{direction:ltr;unicode-bidi:isolate;color:#8eb6ff}
+    ul.ticks{list-style:none;margin:0;padding:0}
+    ul.ticks li{position:relative;padding:0 30px 9px 0;color:var(--soft)}
+    ul.ticks li::before{content:"✓";position:absolute;right:2px;top:0;font-weight:700;color:var(--blue)}
+    select{width:100%;padding:13px;min-height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#151a24;color:#fff;font:inherit;font-size:16px}
+    textarea.plain{direction:inherit;font:inherit;font-size:16px}
+    .wait{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35);color:#ffe3a3;font-size:.94rem}
+    body.open{--blue:#52f3d5;--cyan:#52f3d5;--line:rgba(255,255,255,.16);background:#07090e}
+    body.open::before{background:radial-gradient(60% 45% at 20% 0,rgba(18,190,170,.18),transparent),radial-gradient(55% 45% at 95% 20%,rgba(119,75,234,.2),transparent),#07090e}
+    body.open::after{background:none}
+    body.open .brand__logo{background:none;border:0;border-radius:0;width:64px;height:64px;margin-bottom:0}
+    body.open .brand__logo img{width:64px;height:64px;border-radius:0}
+    body.open .brand__logo i{display:none}
+    body.open h1{margin-top:12px;font-size:1.7rem}
+    body.open section::before{display:none}
+    body.open section{background:#11141d;box-shadow:none}
+    body.open button.primary,body.open a.btn.primary{color:#04211b}
+    body.open #journey li.now::before,body.open #journey li.done::before,body.open ol.steps li.done::before{color:#04211b;background:var(--blue);border-color:var(--blue)}
+    body.open #journey li.now::before{box-shadow:0 0 0 5px rgba(82,243,213,.2)}
+    body.open ol.how li::before{color:#a8fbec;background:rgba(82,243,213,.16)}
+    body.open #siteUrl{color:#7deedd}
+    @media (prefers-reduced-motion:reduce){*{animation-duration:3s !important;transition:none !important}}
+    .sos010{white-space:nowrap;unicode-bidi:isolate}.sos010 b{font-weight:inherit;color:#ff2d55}.sos010 b+b{color:#22c55e}.sos010 b+b+b{color:#2d88ff}.sos010 i{font-style:normal;font-size:.72em;line-height:0;vertical-align:.38em;margin-inline-start:.06em;color:#fff}
+  </style>
+</head>
+<body class="open">
+  <button type="button" id="langSwitch" data-lang-switch></button>
+  <main>
+    <header class="brand">
+      <div class="brand__logo"><img src="./icons/sos-logo-mobile.png" alt=""></div>
+      <h1>שרת לקהילה</h1>
+      <p id="groupName" dir="auto"></p>
+    </header>
+
+    <section id="stepBlocked" hidden>
+      <p id="blockedText"></p>
+      <a class="btn" href="./">חזרה ל-SOS</a>
+    </section>
+
+    <section id="stepStart" hidden>
+      <h2>מה הקהילה מקבלת</h2>
+      <ul class="ticks">
+        <li>5GB להודעות, לתמונות ולסרטונים, בחינם ובלי כרטיס אשראי</li>
+        <li>גיבוי לשרתים הציבוריים, גם כשאף אחד לא מחובר</li>
+      </ul>
+      <h2 style="margin-top:20px">מה יקרה עכשיו</h2>
+      <ol class="how">
+        <li>נפתח דף של Cloudflare. נכנסים לחשבון, או פותחים חשבון חדש בחינם.</li>
+        <li>לוחצים על <b dir="ltr">Authorize</b>. הגישה משמשת רק להתקנה ומתבטלת בסופה.</li>
+        <li>חוזרים לכאן לבד, והשרת מותקן בחשבון שלך.</li>
+      </ol>
+      <button type="button" id="go" class="primary">המשך ל-Cloudflare</button>
+    </section>
+
+    <section id="stepAccount" hidden>
+      <h2>באיזה חשבון להתקין?</h2>
+      <div id="accounts"></div>
+    </section>
+
+    <section id="stepRun" hidden>
+      <h2>מתקינים את השרת</h2>
+      <p class="note">לוקח דקה או שתיים. השאר את הדף פתוח.</p>
+      <ol class="steps">
+        <li id="runAccount">מתחברים לחשבון שלך</li>
+        <li id="runInstall">מתקינים את השרת</li>
+        <li id="runLive">מחכים שהשרת יענה</li>
+      </ol>
+      <button type="button" id="retry" class="primary" hidden>נסה שוב</button>
+    </section>
+
+    <section id="stepDone" hidden>
+      <h2>השרת מוכן</h2>
+      <p>חוזרים ללוח הבקרה כדי לאשר אותו.</p>
+      <a class="btn primary" id="goBack">חזרה ללוח הבקרה</a>
+    </section>
+
+    <p id="status" role="alert"></p>
+  </main>
+  <script src="./group-hosting-config.js?v=20261230o"></script>
+  <script src="./vendor/nostr.bundle.min.js"></script>
+  <script src="./config.js?pkg=899p&ap=2&g=1"></script>
+  <script src="./connect-server.js?v=20261230o"></script>
+</body>
+</html>

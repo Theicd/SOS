@@ -177,6 +177,16 @@ html.gap-open { overflow: hidden; }
 #sosGroupAdminShell summary { cursor: pointer; }
 #sosGroupAdminShell .gap-more summary { color: var(--gap-soft); font-size: 0.92rem; }
 
+/* ---- storage ---- */
+#sosGroupAdminShell #sosGapStorage .gap-cat:first-child { margin-top: 2px; }
+#sosGroupAdminShell #sosGapStorage .gap-item { flex-wrap: nowrap; }
+#sosGroupAdminShell .gap-host { display: block; min-width: 0; overflow-wrap: anywhere; font-weight: 600; text-align: right; }
+#sosGroupAdminShell .gap-line-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sosGroupAdminShell #sosGapStorage .gap-section { margin-top: 22px; }
+#sosGroupAdminShell .gap-use { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 14px 0; color: var(--gap-soft); font-size: 0.92rem; }
+#sosGroupAdminShell .gap-use i { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#sosGroupAdminShell .gap-use b { display: block; min-width: 4px; height: 100%; border-radius: 99px; background: var(--gap-blue); }
+
 /* ---- settings ---- */
 #sosGroupAdminShell .gap-section { margin: 0 0 14px; padding: 18px 20px; border: 1px solid var(--gap-line); border-radius: 16px; background: var(--gap-card); }
 #sosGroupAdminShell .gap-section h3 { margin: 0 0 12px; font-size: 1.1rem; font-weight: 700; }

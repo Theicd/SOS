@@ -73,7 +73,7 @@
             if (/SOSNativeShell\//i.test(navigator.userAgent) || window.AndroidBridge || navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) return false;
             // Parameters that social networks add to a shared link do not count.
             if ([...new URLSearchParams(window.location.search).keys()].some((k) => !/^(fbclid|gclid|igshid|igsh|ttclid|mibextid|utm_\w+|ref|si)$/i.test(k))) return false;
-            const own = /^(sos-ui-lang|sos_groups_v\d|sos_group_names_v1|sos_group_(grant|opened|flow|resume)_v1|nostr_relay_urls|nostr_p2p_relays|nostr_blocked_relays)$/;
+            const own = /^(sos-ui-lang|sos_groups_v\d|sos_group_names_v1|sos_group_(grant|opened|flow|resume)_v1|nostr_relay_urls|nostr_p2p_relays|nostr_blocked_relays|sos_connect_server_v1)$/;
             return !Object.keys(localStorage).some((k) => /^(nostr|sos)/i.test(k) && !own.test(k));
           };
           let first = false;
@@ -669,7 +669,7 @@
     <script src="./chat-file-transfer-ui.js?v=20261224c1"></script>
     <script src="./chat-send-preview.js?v=20261224c1"></script>
     <!-- חלק קול (index.html) – טעינת לקוח Blossom ושכבות הקול לצ'אט לפני אתחול ממשק הצ'אט -->
-    <script src="./blossom.js"></script>
+    <script src="./blossom.js?v=20261230o"></script>
     <!-- M2/M4 media E2EE — gate default OFF; encrypts Blossom fallback only when enabled -->
     <script src="./media-file-e2ee.js?v=20260916media1"></script>
     <script src="./media-server-e2ee.js?v=20260929cb1"></script>
@@ -729,7 +729,7 @@
     <script src="./admin-2fa-protocol.js?v=20261226a"></script>
     <script src="./feed-seal.js?v=20261206vid4"></script>
     <script src="./approval-gate.js?v=20261230b"></script>
-    <script src="./feed.js?v=20261230n"></script>
+    <script src="./feed.js?v=20261230o"></script>
 <script src="./app.js?v=20261228b&pkg=889&k=1"></script>
     <script src="./sos-crypto-signer.js?pkg=889"></script>
     <script src="./sos-crypto-worker-vault.js?pkg=889"></script>

@@ -60,8 +60,10 @@
   }
 
   async function load() {
-    const found = await App.pool.querySync(App.relayUrls, { kinds: [KIND], authors: [admin()], '#d': [dTag()], limit: 1 });
-    (found || []).sort((a, b) => b.created_at - a.created_at).forEach(accept);
+    // The address of the community's own server is asked for in the same request.
+    const server = App.CommunityServer;
+    const found = await App.pool.querySync(App.relayUrls, { kinds: [KIND], authors: [admin()], '#d': server ? [dTag(), server.dTag] : [dTag()], limit: server ? 2 : 1 });
+    (found || []).sort((a, b) => b.created_at - a.created_at).forEach((ev) => accept(ev) || (server && server.accept(ev)));
     await show();
   }
 
