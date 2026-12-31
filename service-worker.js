@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261230storage41'; // The storage tab and the community's own server
+  const CACHE_NAME = 'sos-cache-v20261231open42'; // Opens from the device when the network is slow
   const PRECACHE_URLS = [
     './',
     './videos.html',
@@ -100,6 +100,26 @@
     './sw-register.js?pkg=899',
   ];
 
+  const PAGE_WAIT_MS = 1500;
+
+  /** The page and its files: from the network, but a slow one is not waited for when they are already on the device. */
+  async function pageSoon(event) {
+    const isPage = event.request.mode === 'navigate';
+    const fresh = networkFirstThenCache(event.request, isPage);
+    event.waitUntil(fresh.catch(() => {}));
+    const cache = await caches.open(CACHE_NAME);
+    const path = new URL(event.request.url);
+    const kept = await cache.match(event.request) || (isPage && await cache.match(path.origin + path.pathname));
+    if (!kept) return fresh;
+    return Promise.race([fresh, new Promise((resolve) => setTimeout(() => resolve(kept), PAGE_WAIT_MS))]);
+  }
+
+  /** A file with ?v= never changes under the same address: what is on the device is used at once. */
+  async function versionedFile(request) {
+    const kept = await (await caches.open(CACHE_NAME)).match(request);
+    return kept || networkFirstThenCache(request, false);
+  }
+
   async function networkFirstThenCache(request, isNavigate) {
     try {
       const networkResponse = await fetch(request);
@@ -182,11 +202,19 @@
     if (url.pathname.endsWith('/runtime-feature-flags.json')) return;
 
     // לא לשמור בקאש נתיבים דינמיים
-    if (EXCLUDE_PATHS.some(p => url.pathname.startsWith(p))) return;
+    // (only the addresses themselves: admin-*.js and auth.js are ordinary files of the page)
+    if (EXCLUDE_PATHS.some(p => url.pathname.startsWith(p)) && !/\.(js|css)$/.test(url.pathname)) return;
 
-    event.respondWith(
-      networkFirstThenCache(event.request, event.request.mode === 'navigate')
-    );
+    const askedFresh = ['reload', 'no-store'].includes(event.request.cache);
+    if (event.request.mode === 'navigate') {
+      event.respondWith(pageSoon(event));
+      return;
+    }
+    if (/\.(js|css)$/.test(url.pathname) && !askedFresh) {
+      event.respondWith(url.searchParams.get('v') ? versionedFile(event.request) : pageSoon(event));
+      return;
+    }
+    event.respondWith(networkFirstThenCache(event.request, false));
   });
 
   // חלק Push (service-worker.js) – קבלת התראות Push מהשרת | HYPER CORE TECH

@@ -401,6 +401,7 @@
       chatState.lastSyncTs = 0;
       if (chatState.disappearingTimers) chatState.disappearingTimers.clear();
       restoredStorageKey = null;
+      runtimeCleared = true;
       restoreInFlight = null;
       restoreInFlightStorageKey = null;
       try { notify('contacts', []); } catch (_) {}
@@ -436,6 +437,19 @@
   async function persistStateToIndexedDB() {
     const storageKey = getStorageKey();
     if (!storageKey) return;
+    // What is kept on the device is read before anything is written over it. An app that was closed a moment after
+    // it was opened used to save an empty list in place of the real one.
+    if (restoredStorageKey !== storageKey) {
+      if (runtimeCleared) return;
+      try { await restoreState(); } catch (_) {}
+      if (restoredStorageKey !== storageKey || getStorageKey() !== storageKey) return;
+    }
+    if (dbUnreadable && (await restoreStateFromIndexedDB()) !== undefined) {
+      dbUnreadable = false;
+      restoredStorageKey = null;
+      try { await restoreState(); } catch (_) {}
+      if (restoredStorageKey !== storageKey) return;
+    }
     
     const contactsArray = [];
     chatState.contacts.forEach((contact) => {
@@ -499,6 +513,7 @@
         ' totalMessageCount=' + countStoredMessages()
     );
     try {
+      if (dbUnreadable) throw new Error('db-unreadable');
       const db = await openDatabase();
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
@@ -558,6 +573,8 @@
   let restoreInFlight = null;
   let restoreInFlightStorageKey = null;
   let restoredStorageKey = null;
+  let dbUnreadable = false; // the saved chats could not be opened now; they are not written over
+  let runtimeCleared = false; // logged out: nothing is read back into memory and nothing is written
 
   function statusRank(status) {
     const rank = MESSAGE_STATUS_RANK[String(status || '')];
@@ -640,16 +657,17 @@
       const request = store.get(storageKey);
       return new Promise((resolve) => {
         request.onsuccess = () => resolve(request.result || null);
-        request.onerror = () => resolve(null);
+        request.onerror = () => resolve(undefined);
       });
     } catch (err) {
-      return null;
+      return undefined; // could not be read, which is not the same as empty
     }
   }
 
   function restoreState() {
     const storageKey = getStorageKey();
     if (!storageKey) return Promise.resolve();
+    runtimeCleared = false;
     // Idempotent restore per storageKey: concurrent callers share one promise;
     // subsequent calls after success do not re-apply a destructive disk overwrite.
     if (restoredStorageKey === storageKey && !restoreInFlight) {
@@ -676,14 +694,20 @@
     try {
       // נסה קודם IndexedDB
       let parsed = await restoreStateFromIndexedDB();
+      if (parsed === undefined) {
+        await new Promise((r) => setTimeout(r, 400));
+        dbReady = false;
+        parsed = await restoreStateFromIndexedDB();
+      }
+      dbUnreadable = parsed === undefined;
       
       // אם אין ב-IndexedDB, נסה localStorage
       if (!parsed) {
         const raw = window.localStorage.getItem(storageKey);
         if (raw) {
-          parsed = JSON.parse(raw);
+          try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
           // מיגרציה: מעביר נתונים מ-localStorage ל-IndexedDB
-          if (parsed) {
+          if (parsed && !dbUnreadable) {
             setTimeout(() => {
               persistStateToIndexedDB();
               // מנקה את localStorage אחרי מיגרציה מוצלחת

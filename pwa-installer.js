@@ -714,6 +714,9 @@
   const APP_VERSION_KEY = 'sos_app_version';
   const APP_VERSION_URL = './app-version.json';
   const UPDATE_LATER_KEY = 'pwa_update_later';
+  // The version this very page was built with. On a slow network the page opens from the device and can be one version behind.
+  const PAGE_VERSION = String(document.querySelector('meta[name="sos-version"]')?.content || '').trim();
+  const UPDATE_DONE_KEY = 'sos_app_update_done';
   let pendingRemoteAppVersion = null;
   let pendingApkRelease = null;
   let webUpdateToastQueued = false;
@@ -913,6 +916,7 @@
       } catch (_) {}
       if (version) {
         writeStoredAppVersion(version);
+        try { localStorage.setItem(UPDATE_DONE_KEY, version); } catch (_) {}
         pendingRemoteAppVersion = version;
       }
       try {
@@ -1117,7 +1121,11 @@
       let local = readStoredAppVersion();
       // הדף נפתח אחרי שההעלאה הגיעה לכולם (GitHub שומר קבצים עד 10 דקות): הוא כבר בגרסה החדשה
       const openedAt = release.now - performance.now();
-      if (!local || (release.stamp && openedAt > release.stamp + 11 * 60 * 1000)) {
+      let done = '';
+      try { done = localStorage.getItem(UPDATE_DONE_KEY) || ''; } catch (_) {}
+      const oldPage = !!(PAGE_VERSION && release.version && PAGE_VERSION !== release.version && done !== remote);
+      if (oldPage && local === remote) local = PAGE_VERSION;
+      if (!oldPage && (!local || (release.stamp && openedAt > release.stamp + 11 * 60 * 1000))) {
         writeStoredAppVersion(remote);
         local = remote;
       }

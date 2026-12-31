@@ -2560,6 +2560,7 @@ const BOOT_READY_POST_COUNT = 2;
 const BOOT_CANDIDATE_WINDOW = 6;
 const BOOT_YOUTUBE_ELIGIBLE = false;
 const BOOT_MEDIA_TIMEOUT_MS = 20000;
+const BOOT_LOCAL_AFTER_MS = [1200, 2500]; // not seen yet, already seen
 const BOOT_SAFETY_TIMEOUT_MS = 45000;
 
 const bootGate = {
@@ -4794,15 +4795,26 @@ async function ensureBootFeedReady() {
 
     const startedAt = Date.now();
     let reason = '';
+    let localTry = 0;
     while (!bootGate.released) {
       posts = getDisplayVideos().slice(0, BOOT_CANDIDATE_WINDOW);
       const states = posts.map(bootCardState);
       const ready = states.filter((s) => s === 'ready').length;
       const need = Math.max(1, Math.min(BOOT_READY_POST_COUNT, posts.length));
       setLoadingProgress(50 + (Math.min(ready, need) / need) * 40);
-      if (ready >= need) {
+      const first = states.find((s) => s !== 'settled');
+      if (ready >= need || first === 'ready') {
         reason = `boot-ready media=${ready}/${need}`;
         break;
+      }
+      if (!ready && localTry < 2 && (Date.now() - startedAt >= BOOT_LOCAL_AFTER_MS[localTry] || states.every((s) => s === 'settled'))) {
+        localTry += 1;
+        if (bringLocalPostsFirst(localTry === 2)) {
+          localTry = 2;
+          forceFullFeedRerender();
+        }
+        await sleepMs(50);
+        continue;
       }
       if (posts.length && states.every((s) => s !== 'pending')) {
         reason = `boot-degraded media=${ready}/${need} settled`;
@@ -11324,7 +11336,12 @@ async function init() {
   }
 
   // טעינת מחיקות לפני הצגת המטמון כדי לסנן פוסטים מחוקים
-  await loadDeletionsFirst();
+  // What this device already knows is applied at once. The network is asked behind it, and removes a shown post when it answers.
+  const deletions = loadDeletionsFirst();
+  if (!loadDeletionsFromCache()) await Promise.race([deletions, sleepMs(1200)]);
+  if (!App.mediaCacheHashSet) {
+    for (let i = 0; i < 16 && !App.mediaCacheHashSet; i += 1) await sleepMs(50);
+  }
   // בית בלי שיחות — מוודאים ש־pause שיחות לא תקוע אחרי רענון | HYPER CORE TECH
   syncFeedWarmupPauseWithChat('boot-init');
 
@@ -11575,6 +11592,19 @@ function noteCurrentPost() {
     feedSeen = feedSeen.filter((x) => x !== id).concat(id).slice(-FEED_SEEN_MAX);
     try { window.localStorage.setItem(FEED_SEEN_KEY, JSON.stringify(feedSeen)); } catch (_) {}
   }, FEED_SEEN_AFTER_MS);
+}
+
+/**
+ * The opening screen: the first post by the usual order did not arrive in time, so a post whose video is already on this
+ * device is put before it. `seenToo`: there is no such post that was not seen yet, so one that was seen is shown.
+ */
+function bringLocalPostsFirst(seenToo) {
+  const here = App.mediaCacheHashSet;
+  if (!here?.size || !loadFeedCache()?.length || (state.feedMode && state.feedMode !== 'all')) return false;
+  const local = getDisplayVideos().filter((v) => v.videoUrl && here.has(videoMediaHash(v)) && (seenToo || !feedOrder.before.has(v.id)));
+  if (!local.length) return false;
+  feedOrder.front = local.slice(0, 2).map((v) => v.id);
+  return true;
 }
 
 /** A new visit to the feed (Home button): what was seen until now goes after what was not. */
