@@ -35,7 +35,7 @@
     <meta http-equiv="Permissions-Policy" content="interest-cohort=(), geolocation=(), payment=(), usb=(), bluetooth=()">
     <!-- חלק צבע address bar (videos.html) — חייב להיות בתחילת head | HYPER CORE TECH -->
     <meta name="theme-color" content="#000000">
-    <meta name="sos-version" content="2026.12.31.7">
+    <meta name="sos-version" content="2026.12.31.8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <!-- First paint: רקע שחור + לוגו קטן — מונע פלאש של לוגו ענק לפני CSS | HYPER CORE TECH -->
     <style id="sos-boot-critical">
@@ -2445,7 +2445,7 @@
     <!-- Package 896: canonical runtime feature flags — must load before any V2 module -->
     <script src="./feature-flags.js?v=20261012&pkg=899s15&g=1"></script>
     <script src="./admin-2fa-protocol.js?v=20261226a"></script>
-    <script src="./key-storage.js?pkg=899&k=1" defer></script>
+    <script src="./key-storage.js?v=20261231h&pkg=899&k=1" defer></script>
     <script src="./identity-storage-bootstrap.js?pkg=899" defer></script>
     <script src="./config.js?pkg=899p&ap=2&g=1" defer></script>
     <script src="./community-server.js?v=20261230o" defer></script>
@@ -2558,7 +2558,7 @@
         }
       })();
     </script>
-    <script src="./videos.js?v=20261231g" defer></script>
+    <script src="./videos.js?v=20261231h" defer></script>
     <script src="./explore-search.js?v=20261229a" defer></script>
     <!-- חלק מצב אורח (videos.html) — טעינת מודול התחברות/הרשמה לאורח | HYPER CORE TECH -->
     <script src="./auth.js?v=20261230b" defer></script>
@@ -2650,6 +2650,7 @@
     <script src="./push-client.js?v=20261204guest1" defer></script>
     <script src="./push-trigger.js?v=20261018&pkg=899s36" defer></script>
     <script src="./native-shell-bridge.js?v=20261231f" defer></script>
+    <script src="./background-keeper.js?v=20261231h" defer></script>
 <!-- חלק אתחול צ'אט משופר (videos.html) — קומפוזר, אירועים יעילים וטעינת תמונות עצלה | HYPER CORE TECH -->
     <script>
       window.addEventListener('DOMContentLoaded', function () {

@@ -112,6 +112,13 @@
       'keys.js',
       'app.js',
     ],
+    'background.html': [
+      'key-storage.js',
+      'identity-storage-bootstrap.js',
+      'config.js',
+      'keys.js',
+      'app.js',
+    ],
     'hexgl-multiplayer.html': [
       'key-storage.js',
       'identity-storage-bootstrap.js',
@@ -134,6 +141,7 @@
     'profile-viewer.html',
     'dating.html',
     'p2p-standby.html',
+    'background.html',
     'hexgl-multiplayer.html',
     'nzp-multiplayer.html',
     'doom-multiplayer.html',

@@ -959,6 +959,34 @@ function loadFeedImage(img, url, alt) {
   feedImageObserver.observe(img);
 }
 
+// ---- what background-keeper.js uses: the list, what was not seen yet, and the files of a post
+const isOnDevice = (hash) => !!App.mediaCacheHashSet?.has?.(hash);
+
+function postFiles(video) {
+  const list = video?.videoUrl
+    ? [{ hash: videoMediaHash(video), url: video.videoUrl, mirrors: video.mirrors, type: 'video/mp4' }]
+    : (video?.imageUrls?.length ? video.imageUrls : [video?.imageUrl]).filter(Boolean)
+      .map((url) => ({ hash: videoMediaHash({ mirrors: [url] }), url, mirrors: [], type: 'image/webp' }));
+  return list.filter((f) => /^[0-9a-f]{64}$/.test(f.hash || ''));
+}
+
+async function keepPicture({ hash, url }) {
+  for (const from of [url, App.CommunityServer?.fileUrl(hash)].filter(Boolean)) {
+    try {
+      const res = await fetch(from, { mode: 'cors', signal: AbortSignal.timeout(20000) });
+      if (!res.ok) continue;
+      const file = await res.blob();
+      const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+      if (Array.from(digest).map((b) => b.toString(16).padStart(2, '0')).join('') !== hash) continue;
+      await App.cacheMedia(from, hash, file, file.type || 'image/webp');
+      Promise.resolve(App.registerFileAvailability?.(hash, file, file.type || 'image/webp')).catch(() => {});
+      return file;
+    } catch (_) {}
+  }
+  return null;
+}
+
+
 // חלק מדיה ציבורית (videos.js) – סדר מועמדים קנוני, בלי ניסיון כפול לאותו URL | HYPER CORE TECH
 const mediaHostPenaltyUntil = new Map();
 
@@ -2526,6 +2554,34 @@ App.isFeedHeavyWorkPaused = isFeedHeavyWorkPaused;
 App.maybeResumeFeedAfterChat = maybeResumeFeedAfterChat;
 App.hideLoadingAnimation = hideLoadingAnimation;
 App.showLoadingAnimation = showLoadingAnimation;
+
+App.feedKeeper = {
+  /** Only for the hidden page: the list that is kept on the device. */
+  async open() {
+    await waitForApp();
+    await Promise.race([loadDeletionsFirst(), sleepMs(6000)]);
+    hydrateFeedFromCache();
+  },
+  refresh: () => loadVideos(),
+  /** The next posts by the viewer's own order that were not seen yet. */
+  unseen(limit) {
+    const seen = new Set(feedSeen);
+    return getDisplayVideos().filter((v) => v?.id && !seen.has(v.id)).slice(0, limit);
+  },
+  missingFiles: (video) => postFiles(video).filter((f) => !isOnDevice(f.hash)),
+  /** From other users first, and from the server only when nobody has it. Returns its size, or 0. */
+  async keep(file) {
+    const got = await App.downloadFromUsers?.(file.hash, file.type, file.url).catch(() => null)
+      || (file.type.startsWith('image/') ? await keepPicture(file) : await downloadServerFileOnce(file.url, file.hash, file.mirrors, false));
+    return isOnDevice(file.hash) ? got?.size || 1 : 0;
+  },
+  /** Files of posts that were already seen: the only ones that make room for new ones. */
+  seenFiles() {
+    const seen = new Set(feedSeen);
+    const wanted = new Set(this.unseen(200).flatMap(postFiles).map((f) => f.hash));
+    return new Set((state.videos || []).filter((v) => seen.has(v?.id)).flatMap(postFiles).map((f) => f.hash).filter((h) => !wanted.has(h)));
+  },
+};
 
 try {
   document.addEventListener('visibilitychange', () => {
@@ -9773,6 +9829,10 @@ async function loadVideos() {
     console.log('[videos] loadVideos: final limited to', sourceEvents.length, { recoverMode });
   }
 
+  // The hidden page of the app has no screen: it only keeps the list up to date.
+  const listOnly = window.__sosBackgroundPage === true;
+  if (listOnly && !sourceEvents?.length) return;
+
   // אם אין פוסטים חדשים ויש כבר תוכן מהמטמון - סיים
   if ((!Array.isArray(sourceEvents) || sourceEvents.length === 0) && state.videos.length > 0) {
     console.log('[videos] loadVideos: no new events, keeping cached content');
@@ -9899,7 +9959,7 @@ async function loadVideos() {
   setLoadingProgress(80);
 
   // Likes/comments/shares hydrate in the background around the visible card and never gate the first render.
-  scheduleEngagementWindow().catch((err) => {
+  if (!listOnly) scheduleEngagementWindow().catch((err) => {
     console.warn('[videos] background engagement hydration failed', err);
   });
 
@@ -9909,7 +9969,7 @@ async function loadVideos() {
   }
 
   // התחלת מנוי חי כדי לקבל התרעות חדשות בזמן אמת
-  setupVideoRealtimeSubscription(videoEvents.map(v => v.id));
+  if (!listOnly) setupVideoRealtimeSubscription(videoEvents.map(v => v.id));
 
   setLoadingProgress(90);
   setLoadingStatus('מכין תצוגה...');
@@ -9990,6 +10050,7 @@ async function loadVideos() {
   } else {
     console.warn('[videos] skip saving empty feed cache after loadVideos');
   }
+  if (listOnly) return;
 
   // הפעלה חמה: פוסטים חדשים מחוממים ברקע ונכנסים לפיד כשהמדיה מוכנה (בלי לחיצת בית) | HYPER CORE TECH
   const warmUi = bootGate.released && state.firstCardRendered;

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20261231open42'; // Opens from the device when the network is slow
+  const CACHE_NAME = 'sos-cache-v20261231keep43'; // The app's hidden page is on the device too
   const PRECACHE_URLS = [
     './',
     './videos.html',
@@ -83,6 +83,7 @@
     './profile-viewer.html',
     './dating.html',
     './p2p-standby.html',
+    './background.html',
     './doom-multiplayer.html',
     './hexgl-multiplayer.html',
     './key-storage.js?pkg=899',
