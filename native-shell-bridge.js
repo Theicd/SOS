@@ -529,9 +529,19 @@
   }
 
   /** סנכרון peers לחימום P2P ברקע ב-APK | HYPER CORE TECH */
+  /** The app listens for calls and messages while the screen is off, on the same servers this community uses. */
+  function syncRelaysToNative(bridge) {
+    try {
+      if (!bridge || typeof bridge.setRelayUrls !== 'function') return;
+      const urls = (App.relayUrls || []).filter((u) => /^wss:\/\//.test(u));
+      if (urls.length) bridge.setRelayUrls(urls.join(','));
+    } catch (_) {}
+  }
+
   function syncP2pPeersToNative() {
     if (!isNativeShell()) return;
     const bridge = getBridge();
+    syncRelaysToNative(bridge);
     if (!bridge || typeof bridge.syncP2pPeers !== 'function') return;
     try {
       const connected = [];

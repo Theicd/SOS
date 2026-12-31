@@ -2,7 +2,20 @@
   const reg = window.SOSIdentityStorageGeneration || (window.SOSIdentityStorageGeneration = {});
   reg['auth-guard.js'] = 'browser-secure-cutover-v1';
   window.SOS_IDENTITY_STORAGE_CODE_VERSION = 'browser-secure-cutover-v1';
+  /**
+   * A profile page inside the panel of the feed: the feed around it already knows who is signed in.
+   * Without this a phone that keeps its key outside the page (Android secure storage, a linked computer)
+   * was sent to auth.html, which opens the whole site again inside the panel, with a second menu.
+   */
+  function insideOwnSite() {
+    try {
+      return window.parent !== window && window.parent.location.origin === window.location.origin;
+    } catch (_e) {
+      return false;
+    }
+  }
   function decide() {
+    if (insideOwnSite()) return;
     try {
       const flagOn =
         window.SOS_CRYPTO_WORKER_AUTHORITATIVE === true ||

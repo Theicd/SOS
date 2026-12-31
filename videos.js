@@ -4634,6 +4634,51 @@ function updateCardAuthorUi(video) {
   }
 }
 
+const isStubAuthorName = (name, pubkey) => !name || name === 'משתמש' || name === `משתמש ${String(pubkey || '').slice(0, 8)}`;
+
+/** A name or picture that arrived from the servers goes to every post of that person, on screen and in the saved feed. */
+let authorSaveTimer = 0;
+function applyAuthorProfile(pubkey, profile) {
+  if (!pubkey || !profile || isStubAuthorName(profile.name, pubkey)) return;
+  let changed = false;
+  state.videos.forEach((video) => {
+    if (video?.p2pLive || String(video?.pubkey || '').toLowerCase() !== pubkey) return;
+    const picture = profile.picture || video.authorPicture || '';
+    if (video.authorName === profile.name && (video.authorPicture || '') === picture) return;
+    video.authorName = profile.name;
+    video.authorPicture = picture;
+    if (profile.initials) video.authorInitials = profile.initials;
+    changed = true;
+    updateCardAuthorUi(video);
+  });
+  if (!changed) return;
+  clearTimeout(authorSaveTimer);
+  authorSaveTimer = setTimeout(() => saveFeedCache(state.videos), 3000);
+}
+(window.NostrApp || (window.NostrApp = {})).onAuthorProfile = applyAuthorProfile;
+
+/** A post that is drawn without its author's name: use what is known by now, or ask once (and once more if no server answered). */
+const authorAsked = new Set();
+function completeAuthor(video) {
+  const app = window.NostrApp || {};
+  const key = String(video?.pubkey || '').toLowerCase();
+  if (!key || !isStubAuthorName(video.authorName, key)) return;
+  const known = app.profileCache?.get?.(key);
+  if (known && !isStubAuthorName(known.name, key)) {
+    video.authorName = known.name;
+    video.authorPicture = known.picture || '';
+    if (known.initials) video.authorInitials = known.initials;
+    return;
+  }
+  if (authorAsked.has(key) || typeof app.fetchProfile !== 'function') return;
+  authorAsked.add(key);
+  const ask = () => Promise.resolve(app.fetchProfile(key)).catch(() => null);
+  ask().then((profile) => {
+    if (profile && !isStubAuthorName(profile.name, key)) return;
+    setTimeout(() => { app.profileMissAt?.delete?.(key); ask(); }, 20000);
+  });
+}
+
 async function loadBootMetaForPosts(posts) {
   const app = window.NostrApp || {};
   const ids = posts.map((p) => p.id).filter(Boolean);
@@ -4902,6 +4947,7 @@ function resolveFxValue(event, imageUrl) {
 
 // חלק יאללה וידאו (videos.js) – בניית קלף HTML לכל וידאו
 function renderVideoCard(video) {
+  completeAuthor(video);
   const article = document.createElement('article');
   article.className = 'videos-feed__card';
   article.setAttribute('role', 'listitem');

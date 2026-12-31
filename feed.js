@@ -1479,6 +1479,7 @@
     if (!normalized) {
       return;
     }
+    if (typeof App.onAuthorProfile === 'function') App.onAuthorProfile(normalized, profile);
     const displayName = profile?.name || `משתמש ${normalized.slice(0, 8)}`;
     const datasetName = (profile?.name || '').replace(/"/g, '&quot;');
     const datasetBio = (profile?.bio || '').replace(/"/g, '&quot;');
