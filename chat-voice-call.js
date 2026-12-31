@@ -252,7 +252,8 @@
         }
       }
       try { console.log('CALL_ACCEPT_GUM_GET_START'); } catch (_) {}
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const early = window.SosCallColdBoot && typeof window.SosCallColdBoot.takeEarlyMedia === 'function' ? await window.SosCallColdBoot.takeEarlyMedia('voice') : null;
+      const stream = early || await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -467,13 +468,13 @@
         maybeMarkVoiceCallConnected(peer, 'rtp');
         return;
       }
-      if (attempts < 12) {
-        state.rtpProbeTimer = setTimeout(tick, 500);
+      if (attempts < 24) {
+        state.rtpProbeTimer = setTimeout(tick, 250);
         return;
       }
       try { console.log('CALL_RTP_ABSENT out=' + outPkts + ' in=' + inPkts); } catch (_abs) {}
     };
-    state.rtpProbeTimer = setTimeout(tick, 400);
+    state.rtpProbeTimer = setTimeout(tick, 150);
   }
 
   function maybeMarkVoiceCallConnected(peerPubkey, reason) {
@@ -482,8 +483,9 @@
     const pc = state.peerConnection;
     const ice = pc ? String(pc.iceConnectionState || '') : '';
     const cs = pc ? String(pc.connectionState || '') : '';
-    const answerReady = !!state.callAnswered;
     const webrtcReady = ice === 'connected' || ice === 'completed' || cs === 'connected';
+    // The other side can only connect with our answer in hand, whatever the servers still have to confirm.
+    const answerReady = !!state.callAnswered || !!(webrtcReady && state.isIncoming && pc.localDescription && pc.localDescription.type === 'answer');
     try {
       console.log('CALL_CONNECTED_CHECK reason=' + why
         + ' answerReady=' + (answerReady ? 1 : 0)
@@ -988,7 +990,12 @@
 
       // שליחת answer
       try { console.log('CALL_ANSWER_PUBLISH_START'); } catch (_) {}
-      await sendSignal(peerPubkey, 'answer', answer);
+      try {
+        await sendSignal(peerPubkey, 'answer', answer);
+      } catch (sendErr) {
+        const now = state.peerConnection;
+        if (!now || !(now.connectionState === 'connected' || now.iceConnectionState === 'connected' || now.iceConnectionState === 'completed')) throw sendErr;
+      }
       try { console.log('CALL_ANSWER_PUBLISH_OK'); } catch (_) {}
       try { console.log('CALL_ACCEPT_ANSWER_PUBLISH_OK ms=' + flowMs()); } catch (_) {}
       answerSent = true;
@@ -1409,6 +1416,21 @@
       }
 
       console.log('CALL_SIGNAL_RECV action=' + String(type) + ' encrypted=' + (preParsed ? 'true' : 'legacy'));
+      // In the app the phone itself rings, so a "ring" signal opens nothing here and approves no one.
+      // It is dropped before the sender check, so it does not hold the offer behind it; the offer is checked as always.
+      if (type === 'ring' && window.SosNativeShell) {
+        if (!preParsed || !preParsed.sessionId || sessionTombstoned(preParsed.sessionId)) return;
+        if (dedupeId) markCallEventProcessed(dedupeId);
+        if (isOfferReplayAfterHangup(peerPubkey, preParsed.sentAt, preParsed.sessionId)) return;
+        if (state.currentPeer || state.isCallActive || state.peerConnection || window.__sosAcceptInFlight) return;
+        if (!state.callClaim || state.callClaim.sessionId !== preParsed.sessionId) {
+          state.callClaim = null;
+          state.mediaEndpoint = '';
+          state.authorizedCallDevices = null;
+          state.rtpBothWays = false;
+        }
+        return;
+      }
       const binding = await bindIncomingCallSender(peerPubkey);
       const logicalPeer = binding.authorized ? binding.accountP : peerPubkey;
       try {

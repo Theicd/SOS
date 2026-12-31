@@ -2326,7 +2326,8 @@
       try { console.log('CALL_SEND_POLICY_REQUIRED'); } catch (_e) {}
       try {
         const res = await publishGiftWrappedCallSignal(opts);
-        await scheduleDeviceFanout(opts);
+        // The signal is already with the person. Looking up their linked computers can take seconds: never wait for it.
+        scheduleDeviceFanout(opts).catch(() => {});
         try {
           console.log('CALL_SEND_RETURN_OK');
         } catch (_e) {}

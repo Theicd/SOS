@@ -156,7 +156,8 @@
       video: buildVideoConstraints(videoConstraints)
     };
     try { console.log('CALL_ACCEPT_GUM_GET_START'); } catch (_) {}
-    state.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+    const early = !videoConstraints && window.SosCallColdBoot && typeof window.SosCallColdBoot.takeEarlyMedia === 'function' ? await window.SosCallColdBoot.takeEarlyMedia('video') : null;
+    state.localStream = early || await navigator.mediaDevices.getUserMedia(constraints);
     try { console.log('CALL_ACCEPT_GUM_GET_OK ms=' + gumMs()); } catch (_) {}
     // חלק שיחות וידאו (chat-video-call.js) – שמירת deviceId/facingMode בפועל כדי לשפר החלפת מצלמה במובייל | HYPER CORE TECH
     try {
@@ -254,6 +255,8 @@
       }
     }
     const webrtcReady = ice === 'connected' || ice === 'completed' || cs === 'connected';
+    // The other side can only connect with our answer in hand, whatever the servers still have to confirm.
+    if (webrtcReady && state.isIncoming && pc.localDescription && pc.localDescription.type === 'answer') answerReady = true;
     try {
       console.log('CALL_CONNECTED_CHECK reason=' + why
         + ' answerReady=' + (answerReady ? 1 : 0)
@@ -799,11 +802,14 @@
       try { console.log('CALL_ANSWER_PUBLISH_OK'); } catch (_) {}
       try { console.log('CALL_ACCEPT_ANSWER_PUBLISH_OK ms=' + flowMs()); } catch (_) {}
     } catch (pubErr) {
-      try { console.log('CALL_SETUP_FAILED_AFTER_ANSWER'); } catch (_) {}
-      try {
-        if (typeof App.markCallSessionTerminal === 'function') App.markCallSessionTerminal(sid, 'setup-failed-after-answer');
-      } catch (_) {}
-      throw pubErr;
+      // The line is up, so the answer did arrive
+      if (!state.isActive) {
+        try { console.log('CALL_SETUP_FAILED_AFTER_ANSWER'); } catch (_) {}
+        try {
+          if (typeof App.markCallSessionTerminal === 'function') App.markCallSessionTerminal(sid, 'setup-failed-after-answer');
+        } catch (_) {}
+        throw pubErr;
+      }
     }
     state.answerPublished = true;
     maybeMarkVideoCallConnected(peer, 'answer-publish-ok');

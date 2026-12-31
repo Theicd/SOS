@@ -230,6 +230,17 @@
       return incomingOffer;
     }
     const peerWanted = String(peerPubkey || '').toLowerCase();
+    // The verified offer of this person may have arrived while Answer was already running.
+    try {
+      const api = App.CallSignalE2ee;
+      const hit = api && typeof api.getCachedSecureOffer === 'function' ? api.getCachedSecureOffer(peerWanted) : null;
+      if (hit && hit.media === 'voice' && hit.offer?.type && hit.offer?.sdp && String(hit.sessionId || '').length >= 16) {
+        incomingOffer = hit.offer;
+        incomingOfferPeer = peerWanted;
+        console.log('CALL_HYDRATE_SECURE');
+        return incomingOffer;
+      }
+    } catch (_) {}
 
     const trySecureUnwrap = async (eventObj) => {
       if (!eventObj || eventObj.kind !== 1059) return null;
@@ -359,6 +370,11 @@
           bridge.requestMediaPermissions(false);
         }
       }
+    } catch (_) {}
+    // Allowed already: a page that is just coming to the front can turn this short wait into 2 seconds.
+    try {
+      const shell = window.SosNativeShell;
+      if (shell && typeof shell.hasMicPermission === 'function' && shell.hasMicPermission()) return;
     } catch (_) {}
     // קצר מאוד – הרשאות אמורות להיות מוכנות מחימום בזמן צלצול | HYPER CORE TECH
     await new Promise((r) => setTimeout(r, 40));
@@ -527,6 +543,8 @@
   // חלק שיחות קול (chat-voice-call-ui.js) – עדכון סטטוס שיחה והסתרת כותרת עליונה בעת חיבור | HYPER CORE TECH
   function updateCallStatus(status) {
     if (!callDialog) return;
+    // Setup steps that finish after the line is up must not take the status back
+    try { if (status === 'מתחבר...' && App.voiceCall?.getState?.()?.isCallActive) return; } catch (_) {}
 
     const statusEl = callDialog.querySelector('.voice-call-dialog__status');
     if (statusEl) {

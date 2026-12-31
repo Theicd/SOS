@@ -134,10 +134,51 @@
     return enableSource || detectSource() || '';
   }
 
+  /**
+   * The person already pressed Answer on the phone's own call screen, and the page only starts to load now.
+   * Opening the microphone (and camera) takes about a second, so it starts beside the page, not after it.
+   * Only after Answer: a phone that rings never opens the microphone.
+   */
+  let earlyMedia = null;
+  function startEarlyMedia() {
+    try {
+      if (earlyMedia || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      const bridge = window.SosNativeShell;
+      if (!bridge || typeof bridge.isCallAnswered !== 'function' || !bridge.isCallAnswered()) return;
+      const media = String(new URLSearchParams(window.location.search || '').get('incomingCall') || '');
+      if (media !== 'voice' && media !== 'video') return;
+      if (typeof bridge.hasMicPermission === 'function' && !bridge.hasMicPermission()) return;
+      if (media === 'video' && typeof bridge.hasCameraPermission === 'function' && !bridge.hasCameraPermission()) return;
+      const want = media === 'video'
+        ? { audio: true, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 }, facingMode: 'user' } }
+        : { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+      const mine = { media, taken: false, stream: navigator.mediaDevices.getUserMedia(want).catch(() => null) };
+      earlyMedia = mine;
+      // The call may be gone before the page is ready
+      setTimeout(() => {
+        if (mine.taken) return;
+        mine.taken = true;
+        mine.stream.then((s) => { if (s) s.getTracks().forEach((t) => t.stop()); });
+      }, 20000);
+      console.log('CALL_EARLY_MEDIA_START media=' + media);
+    } catch (_) {}
+  }
+
+  async function takeEarlyMedia(media) {
+    const mine = earlyMedia;
+    if (!mine || mine.taken || mine.media !== media) return null;
+    mine.taken = true;
+    const stream = await mine.stream;
+    if (!stream || !stream.getTracks().every((t) => t.readyState === 'live')) return null;
+    try { console.log('CALL_EARLY_MEDIA_USED media=' + media); } catch (_) {}
+    return stream;
+  }
+
   // FIRST-PAINT: URL is available immediately — enable before deferred scripts run.
   try {
     const src = detectSource();
     if (src) enable(src);
+    if (src === 'url') startEarlyMedia();
   } catch (_) {}
 
   window.SosCallColdBoot = {
@@ -150,6 +191,7 @@
     detectFromPage,
     detectSource,
     getEnableSource,
+    takeEarlyMedia,
   };
 
   try {
