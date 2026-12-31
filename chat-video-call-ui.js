@@ -615,6 +615,7 @@
       if (!offer?.type || !offer?.sdp) return false;
       const p = String(parsed.peer || peerWanted || '').toLowerCase();
       if (peerWanted && p && p !== peerWanted) return false;
+      if (!(typeof parsed.sessionId === 'string' && parsed.sessionId.length >= 32)) return false;
       App.__videoIncomingOffer = { type: offer.type, sdp: offer.sdp };
       App.__videoIncomingPeer = p || peerWanted || App.__videoIncomingPeer;
       if (typeof parsed.sessionId === 'string' && parsed.sessionId.length >= 32) {
@@ -629,10 +630,6 @@
 
   async function hydrateVideoOfferFromNative(peerPubkey, pendingRawEventDetail) {
     const peerWanted = String(peerPubkey || '').toLowerCase();
-    if (App.__videoIncomingOffer?.type && App.__videoIncomingOffer?.sdp) {
-      return App.__videoIncomingOffer;
-    }
-
     // The verified offer of this person may have arrived while Answer was already running.
     try {
       const api = App.CallSignalE2ee;
@@ -645,6 +642,11 @@
         return App.__videoIncomingOffer;
       }
     } catch (_) {}
+    if (App.__videoIncomingOffer?.type && App.__videoIncomingOffer?.sdp) {
+      if (String(App.__videoIncomingSessionId || '').length >= 32) return App.__videoIncomingOffer;
+      // Kept on the phone without its session: left over from an earlier call, it can't be answered.
+      App.__videoIncomingOffer = null;
+    }
 
     try {
       if (typeof App.nativeGetIncomingCallOffer === 'function') {
@@ -797,6 +799,9 @@
           await new Promise((r) => setTimeout(r, 100));
         }
         try { console.log('CALL_RING_ACCEPT_OFFER_WAIT ok=' + !!(App.__videoIncomingOffer && App.__videoIncomingOffer.sdp)); } catch (_) {}
+      }
+      if (!(App.__videoIncomingOffer && App.__videoIncomingOffer.sdp)) {
+        try { await hydrateVideoOfferFromNative(peer, null); } catch (_) {}
       }
       const offer = App.__videoIncomingOffer || null;
       if (!offer || !offer.type || !offer.sdp) {
@@ -1133,6 +1138,7 @@
         const offer = typeof offerRaw === 'string' ? JSON.parse(offerRaw) : offerRaw;
         const p = String(parsed.peer || peer || '').toLowerCase();
         if (!offer?.type || !offer?.sdp) return false;
+        if (!(typeof parsed.sessionId === 'string' && parsed.sessionId.length >= 32)) return false;
         App.__videoIncomingOffer = offer;
         App.__videoIncomingPeer = p || peer;
         if (typeof parsed.sessionId === 'string' && parsed.sessionId.length >= 32) {

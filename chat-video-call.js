@@ -195,6 +195,7 @@
     pc.oniceconnectionstatechange = () => {
       if (state.pc !== pc) return;
       const ice = pc.iceConnectionState;
+      try { console.log('CALL_ICE_STATE media=video state=' + ice); } catch (_) {}
       if (ice === 'checking') markCallPerf('ICE_CHECKING');
       if ((ice === 'checking' || ice === 'connected') && !state.isIncoming) {
         let answered = false;
@@ -720,13 +721,17 @@
     const peer = String(peerPubkey || '').trim().toLowerCase();
     const createdAt = Number(meta && meta.createdAt) || Number(App.__videoIncomingOfferCreatedAt) || 0;
     let sid = meta && typeof meta.sessionId === 'string' ? meta.sessionId.trim() : '';
-    if (!isSecureVideoSessionId(sid)) {
-      try {
-        const api = App.CallSignalE2ee;
-        const hit = api && typeof api.getCachedSecureOffer === 'function' ? api.getCachedSecureOffer(peer) : null;
-        if (hit && hit.media === 'video' && isSecureVideoSessionId(hit.sessionId)) sid = hit.sessionId;
-      } catch (_e) {}
-    }
+    // The verified offer of this peer brings its own session. An offer kept on the phone may belong to a call
+    // that was cut off, and an answer built from it never connects.
+    try {
+      const api = App.CallSignalE2ee;
+      const hit = api && typeof api.getCachedSecureOffer === 'function' ? api.getCachedSecureOffer(peer) : null;
+      if (hit && hit.media === 'video' && isSecureVideoSessionId(hit.sessionId) && hit.offer && hit.offer.sdp) {
+        if (!offer || offer.sdp !== hit.offer.sdp) console.log('CALL_OFFER_REPLACED_BY_VERIFIED media=video');
+        sid = hit.sessionId;
+        offer = hit.offer;
+      }
+    } catch (_e) {}
     if (!isSecureVideoSessionId(sid) && isSecureVideoSessionId(state.callSessionId)) sid = state.callSessionId;
     if (!isSecureVideoSessionId(sid) && isSecureVideoSessionId(App.__videoIncomingSessionId)) sid = App.__videoIncomingSessionId;
     if (!adoptIncomingVideoSession(peer, sid, createdAt)) {

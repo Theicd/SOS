@@ -917,6 +917,14 @@
       state.currentPeer = peerPubkey;
       // Bind answer publish to the incoming offer session (never invent a fresh sid here).
       try {
+        const verifiedApi = App.CallSignalE2ee;
+        const verified = verifiedApi && typeof verifiedApi.getCachedSecureOffer === 'function' ? verifiedApi.getCachedSecureOffer(peerPubkey) : null;
+        if (verified && verified.media === 'voice' && String(verified.sessionId || '').length >= 16 && verified.offer && verified.offer.sdp
+          && (!offer || offer.sdp !== verified.offer.sdp)) {
+          // An offer kept on the phone may belong to a call that was cut off; the verified one is the call that rings now.
+          offer = Object.assign({}, verified.offer, { sessionId: String(verified.sessionId) });
+          console.log('CALL_OFFER_REPLACED_BY_VERIFIED media=voice');
+        }
         const offerSid =
           (offer && typeof offer === 'object' && offer.sessionId) ? String(offer.sessionId) :
           (state.waitingOffer && state.waitingOffer.sessionId) ? String(state.waitingOffer.sessionId) :

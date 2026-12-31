@@ -150,7 +150,22 @@
     } catch (_) {}
   }
 
+  // An offer kept on the phone is usable only with the session it belongs to, while that call is alive,
+  // and only when no newer signal is still waiting to be read.
+  function keptOfferIsUsable(offer) {
+    if (!window.SosNativeShell) return true;
+    const sid = String(offer?.sessionId || '');
+    if (sid.length < 16) return false;
+    try { if (typeof App.isCallSessionTerminal === 'function' && App.isCallSessionTerminal(sid)) return false; } catch (_) {}
+    try { if (Number(window.SosNativeShell.peekPendingSecureWrapCount?.()) > 0) return false; } catch (_) {}
+    return true;
+  }
+
   function persistIncomingOffer(peerPubkey, offer) {
+    try {
+      const hit = App.CallSignalE2ee?.getCachedSecureOffer?.(String(peerPubkey || '').toLowerCase());
+      if (hit && hit.sessionId && hit.offer?.sdp && hit.offer.sdp === offer?.sdp) offer = Object.assign({}, offer, { sessionId: String(hit.sessionId) });
+    } catch (_) {}
     try {
       const peer = String(peerPubkey || '').toLowerCase();
       sessionStorage.setItem('sos_pending_voice_offer', JSON.stringify({
@@ -181,6 +196,7 @@
         const peer = String(parsed.peer || peerPubkey || '').toLowerCase();
         if (!offer?.type || !offer?.sdp) return null;
         if (peerPubkey && peer && peer !== String(peerPubkey).toLowerCase()) return null;
+        if (!keptOfferIsUsable(offer)) return null;
         incomingOffer = offer;
         incomingOfferPeer = peer || String(peerPubkey || '').toLowerCase() || incomingOfferPeer;
         return offer;
