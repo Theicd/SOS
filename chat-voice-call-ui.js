@@ -1159,6 +1159,7 @@
         const sid = (st && st.callSessionId) || '';
         window.__sosAcceptCancelSession = sid || window.__sosAcceptCancelSession || 'dead';
         window.__sosAcceptCancelPeer = peer;
+        window.__sosAcceptCancelAt = Date.now();
         window.__sosNativePendingAnswer = null;
         window.__sosAcceptInFlight = false;
         incomingOffer = null;
@@ -1319,10 +1320,26 @@
     try { console.log('CALL_RING_OFFER_READY'); } catch (_) {}
   };
 
+  /** An answer that failed blocks its own call only. A new call from the same person can be answered. */
+  function forgetCancelOfOlderCall(peer) {
+    try {
+      if (!window.__sosAcceptCancelSession && !window.__sosAcceptCancelPeer) return;
+      // The app repeats one Answer within 3 seconds. Later than that it is a new call, maybe before its offer is here.
+      const old = Date.now() - (Number(window.__sosAcceptCancelAt) || 0) > 8000;
+      const api = App.CallSignalE2ee;
+      const hit = api && typeof api.getCachedSecureOffer === 'function' ? api.getCachedSecureOffer(peer) : null;
+      const sid = hit && hit.media === 'voice' ? String(hit.sessionId || '') : '';
+      if (sid ? sid === window.__sosAcceptCancelSession : !old) return;
+      window.__sosAcceptCancelSession = '';
+      window.__sosAcceptCancelPeer = '';
+    } catch (_) {}
+  }
+
   // חלק שיחות קול (chat-voice-call-ui.js) – callbacks מהמודול הראשי
   App.onVoiceCallIncoming = function(peerPubkey, offer) {
     console.log('Incoming call from', peerPubkey.slice(0, 8));
     const peer = peerPubkey ? String(peerPubkey).toLowerCase() : '';
+    forgetCancelOfOlderCall(peer);
     try { console.log('CALL_COLD_JS_READY'); } catch (_) {}
 
     // דחייה ממתינה מ-APK – שולחים disconnect בלי לפתוח UI | HYPER CORE TECH
@@ -1617,6 +1634,7 @@
     }
     const peer = peerPubkey ? String(peerPubkey).toLowerCase() : (incomingOfferPeer || '');
     if (!peer) return false;
+    forgetCancelOfOlderCall(peer);
 
     // אחרי הצלחה – retries מ-MainActivity לא יריצו accept שוב | HYPER CORE TECH
     if (window.__sosAcceptSucceededPeer === peer) {
@@ -1724,6 +1742,7 @@
           if (sid && typeof App.isCallSessionTerminal === 'function' && App.isCallSessionTerminal(sid)) {
             console.log('CALL_AUTO_ACCEPT_CANCEL reason=terminal session=' + sid.slice(0, 8));
             window.__sosAcceptCancelPeer = peer;
+            window.__sosAcceptCancelAt = Date.now();
             window.__sosAcceptCancelSession = sid;
             window.__sosNativePendingAnswer = null;
             window.__sosAcceptInFlight = false;

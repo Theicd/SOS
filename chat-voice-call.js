@@ -921,6 +921,16 @@
           (state.callSessionId ? String(state.callSessionId) : '');
         if (offerSid && offerSid.length >= 16) {
           state.callSessionId = offerSid;
+        } else {
+          // Answered from a closed app: Answer can run before the offer reached this module.
+          // The verified offer of this peer knows its session; the cache never returns an ended one.
+          const api = App.CallSignalE2ee;
+          const hit = api && typeof api.getCachedSecureOffer === 'function' ? api.getCachedSecureOffer(peerPubkey) : null;
+          if (hit && hit.media === 'voice' && String(hit.sessionId || '').length >= 16 && hit.offer && hit.offer.sdp) {
+            state.callSessionId = String(hit.sessionId);
+            offer = hit.offer;
+            console.log('CALL_SESSION_ADOPTED_FROM_OFFER session=' + state.callSessionId.slice(0, 8));
+          }
         }
       } catch (_e) {}
       state.peerConnection = createPeerConnection(peerPubkey);

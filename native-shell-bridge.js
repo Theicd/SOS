@@ -445,6 +445,11 @@
 
     // B WEB_ONLY — atomic sync
     if (webOk && nativeEmpty) {
+      // This app version cannot report what it holds. Once it got this account, do not send it again every few seconds.
+      if (!force && App._identityReconcileState === 'IDENTITY_WEB_ONLY' && App._nativeSyncedPubkey === webPub && App._nativeSyncedPrivkey === webPriv) {
+        syncContactsToNative();
+        return { state: 'IDENTITY_WEB_ONLY', syncResult: 'SYNC_IDENTITY_SAME' };
+      }
       logReconcile('IDENTITY_WEB_ONLY');
       App._identityReconcileState = 'IDENTITY_WEB_ONLY';
       let syncResult = 'SYNC_IDENTITY_REJECT_INVALID';
@@ -493,10 +498,20 @@
   }
 
   // חלק קאש אנשי קשר (native-shell-bridge.js) – שם+תמונה להתראות רקע | HYPER CORE TECH
+  const contactsSent = new Map();
   function syncContactsToNative() {
     if (!isNativeShell()) return;
-    const bridge = getBridge();
-    if (!bridge || typeof bridge.cacheContact !== 'function') return;
+    const native = getBridge();
+    if (!native || typeof native.cacheContact !== 'function') return;
+    // Only a contact that is new or changed is sent
+    const bridge = {
+      cacheContact(pk, name, picture) {
+        const now = name + '|' + picture;
+        if (contactsSent.get(pk) === now) return;
+        native.cacheContact(pk, name, picture);
+        contactsSent.set(pk, now);
+      },
+    };
     try {
       const contacts = typeof App.getChatContacts === 'function' ? App.getChatContacts() : [];
       (contacts || []).slice(0, 100).forEach((c) => {
