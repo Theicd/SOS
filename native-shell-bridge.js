@@ -96,6 +96,19 @@
     } catch (_) {}
   }
 
+  /** Declined on the ring screen of the phone: close the same call here. The phone already told the caller. */
+  function closeDeclinedCallFromNative(peerPubkey) {
+    const peer = String(peerPubkey || '').toLowerCase();
+    [App.voiceCall, App.videoCall].forEach((call) => {
+      try {
+        const st = call && typeof call.getState === 'function' ? call.getState() : null;
+        if (!st || String(st.currentPeer || '').toLowerCase() !== peer) return;
+        if (!st.isIncoming || st.isCallActive || st.isActive) return;
+        call.end({ remoteDisconnect: true, declined: true, reason: 'decline' });
+      } catch (_) {}
+    });
+  }
+
   function nativeStartCallRingtone() {
     if (!isNativeShell()) return false;
     try {
@@ -830,6 +843,7 @@
     nativeStopCallDialtone,
     nativeCacheIncomingCallOffer,
     nativeGetIncomingCallOffer,
+    closeDeclinedCallFromNative,
     nativeGetIncomingCallRawEvent,
     nativeClearIncomingCallOffer,
     nativeRequestMediaPermissions,

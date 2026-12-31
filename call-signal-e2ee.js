@@ -789,7 +789,9 @@
         const sid = typeof unwrapped.sessionId === 'string' ? unwrapped.sessionId : '';
         const active = activeCallSessionId(unwrapped.media);
         const tombstoned = !!(sid && isSessionTombstoned(sid));
-        const mismatch = shouldDropOldSessionDisconnect(active, sid, tombstoned);
+        let mismatch = shouldDropOldSessionDisconnect(active, sid, tombstoned);
+        // Answered from a closed app: the hang-up of an earlier call may be read before the call that was answered.
+        try { if (!mismatch && !active && sid && window.SosNativeShell?.isOtherSecureCallActive?.(sid)) mismatch = true; } catch (_e) {}
         if (tombstoned || mismatch) {
           try { console.log('CALL_OLD_SESSION_DISCONNECT_DROP'); } catch (_e) {}
           if (sid && mismatch && !tombstoned) markSessionTerminalFromJs(sid, 'ENDED');
