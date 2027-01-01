@@ -73,7 +73,7 @@
   const dialog = $('#modal');
   const video = $('#video');
   const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
-  let apk = '../downloads/SOS-1.0.124.apk';
+  let apk = '../downloads/SOS-1.0.149.apk';
   fetch('../apk-version.json').then((r) => (r.ok ? r.json() : null)).then((v) => { if (v && v.published === true && /^https:\/\/sos010\.com\/downloads\/[\w.-]+\.apk$/.test(v.url || '')) apk = v.url; }).catch(() => {});
 
   function link(text, href) {
