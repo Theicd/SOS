@@ -1,6 +1,40 @@
 (function initBlossomClient(window){
   const App = window.NostrApp || (window.NostrApp = {});
 
+  const STALL_MS = 20000;  // nothing more was taken: the next server
+  const ANSWER_MS = 60000; // the whole file was sent, and the server checks and keeps it
+
+  /** Sends one file. By XMLHttpRequest, the only way that tells how much was already sent. */
+  function sendFile(url, method, blob, headers, onPercent) {
+    return new Promise((resolve) => {
+      const x = new XMLHttpRequest();
+      let sent = 0;
+      let timer = null;
+      const end = (r) => { clearTimeout(timer); resolve({ sent, status: x.status, ...r }); };
+      const wait = (ms, why) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { x.abort(); end({ ok: false, status: -1, why }); }, ms);
+      };
+      x.open(method, url);
+      Object.entries(headers).forEach(([name, value]) => x.setRequestHeader(name, value));
+      x.upload.onprogress = (e) => {
+        if (e.loaded > sent) wait(STALL_MS, 'stalled');
+        sent = e.loaded;
+        // The last part is the server's own work, so 100 is said only when it answered.
+        try { onPercent?.(Math.min(99, Math.floor((e.loaded / (e.total || blob.size || 1)) * 100))); } catch (_) {}
+      };
+      x.upload.onload = () => { sent = blob.size; wait(ANSWER_MS, 'no answer'); };
+      x.onerror = () => end({ ok: false, why: 'network' });
+      x.onload = () => {
+        let data = null;
+        try { data = JSON.parse(x.responseText); } catch (_) {}
+        end({ ok: x.status >= 200 && x.status < 300, data, why: x.status >= 200 && x.status < 300 ? '' : 'HTTP ' + x.status });
+      };
+      wait(STALL_MS, 'stalled');
+      x.send(blob);
+    });
+  }
+
   // חלק העלאות (blossom.js) – לקוח Blossom קל משקל עם נפילות חן ורב-שרתים, נכתב עבור פרויקט SOS2
   // מבוסס רעיונית על yakbak/src/lib/blossom.ts אך מותאם JS פשוט וללא תלות חיצונית
 
@@ -117,7 +151,8 @@
   }
 
   // חלק העלאות (blossom.js) – ניסיון העלאה לכמה שרתים עד הצלחה
-  async function uploadToBlossom(blob){
+  async function uploadToBlossom(blob, opts){
+    const options = opts && typeof opts === 'object' ? opts : {};
     console.log('[BLOSSOM] uploadToBlossom called:', {
       blobType: blob?.type,
       blobSize: blob?.size,
@@ -170,56 +205,25 @@
       servers: servers.length
     });
 
-    for(const s of servers){
-      // נסה נתיבי העלאה שונים לפי סוג השרת
-      const uploadPaths = ['/upload', '/api/v1/upload', '/api/upload', '/media'];
-      
-      for(const path of uploadPaths){
-        try{
-          const url = new URL(path, s.url).toString();
-          console.log('[BLOSSOM] Trying:', diagUrl(url));
-          
-          // ניסיון עם PUT ואז POST
-          for (const method of ['PUT', 'POST']) {
-            try {
-              const res = await fetch(url, {
-                method,
-                body: blob,
-                headers: {
-                  'Content-Type': blob.type || 'application/octet-stream',
-                  'Accept': 'application/json',
-                  'Authorization': header,
-                },
-                mode: 'cors',
-                credentials: 'omit',
-              });
-              
-              if(!res.ok){
-                await res.text().catch(() => '');
-                console.log('[BLOSSOM] Failed:', method, res.status);
-                continue;
-              }
-              
-              const data = await res.json();
-              console.log('[BLOSSOM] Response:', { ok: true, hasUrl: !!(data?.url || data?.data?.url) });
-              
-              // תמיכה בפורמטים שונים של תשובה
-              const resultUrl = data?.url || data?.data?.url || data?.nip94_event?.tags?.find(t => t[0] === 'url')?.[1];
-              if(resultUrl){
-                if (!isSafeBlossomResultUrl(resultUrl)) {
-                  console.warn('[SECURITY/PARSE_REJECT] kind=blossom reason=bad_result_url');
-                  continue;
-                }
-                console.log('[BLOSSOM] Success! URL:', diagUrl(resultUrl));
-                return fixUrl(resultUrl);
-              }
-            } catch(fetchErr) {
-              errors.push(`${s.url}${path} ${method}: ${fetchErr.message}`);
-            }
+    const type = blob.type || 'application/octet-stream';
+    for (const s of servers) {
+      // The usual address first. The others only for a server that does not know it; one that refuses the file is not
+      // sent the whole file again.
+      for (const [path, method] of [['/upload', 'PUT'], ['/upload', 'POST'], ['/api/v1/upload', 'POST'], ['/api/upload', 'POST'], ['/media', 'PUT']]) {
+        const url = new URL(path, s.url).toString();
+        console.log('[BLOSSOM] Trying:', method, diagUrl(url));
+        const r = await sendFile(url, method, blob, { 'Content-Type': type, Accept: 'application/json', Authorization: header }, options.onPercent);
+        if (r.ok) {
+          const resultUrl = r.data?.url || r.data?.data?.url || r.data?.nip94_event?.tags?.find(t => t[0] === 'url')?.[1];
+          if (resultUrl && isSafeBlossomResultUrl(resultUrl)) {
+            console.log('[BLOSSOM] Success! URL:', diagUrl(resultUrl));
+            return fixUrl(resultUrl);
           }
-        }catch(e){
-          errors.push(`${s.url}: ${e.message}`);
+          if (resultUrl) console.warn('[SECURITY/PARSE_REJECT] kind=blossom reason=bad_result_url');
         }
+        errors.push(`${s.url}${path} ${method}: ${r.why || 'no url'}`);
+        console.log('[BLOSSOM] Failed:', method, r.why || r.status);
+        if (r.ok || ![404, 405, 501].includes(r.status) && !(r.status === 0 && !r.sent)) break;
       }
     }
     

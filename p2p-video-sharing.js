@@ -237,7 +237,6 @@
   const chatDcDownloadChains = new Map();   // peerKey -> Promise queue
   const chatDcServeChains = new Map();      // peerKey -> Promise queue
   const liveFeedAborts = new Set();
-  let feedServePaused = false;
 
   function isChatUiOpen() {
     try {
@@ -263,15 +262,18 @@
     return false;
   }
 
-  function shouldDeferFeedMedia(peerKey) {
-    if (window.__sosHistSyncActive === true) return true;
-    if (feedServePaused) return true;
+  function isInCall() {
     try {
-      if (typeof App.isFeedHeavyWorkPaused === 'function' && App.isFeedHeavyWorkPaused()) return true;
-    } catch (_) {}
-    if (isChatUiOpen()) return true;
-    if (hasChatFileTransfer(peerKey)) return true;
-    return false;
+      if (window.__sosIncomingCallActive || document.body?.classList.contains('sos-call-active')) return true;
+      return !!(App.voiceCall?.getState?.()?.currentPeer || App.videoCall?.getState?.()?.currentPeer);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** Files pass between users all the time, also while SO-CALL is open. Only a call and a file of the chat itself come first. */
+  function shouldDeferFeedMedia(peerKey) {
+    return window.__sosHistSyncActive === true || isInCall() || hasChatFileTransfer(peerKey);
   }
 
   function abortFeedChatDcForPeer(peerKey, reason) {
@@ -283,8 +285,8 @@
     try { pending.reject(new Error(reason || 'chat-priority')); } catch (_) {}
   }
 
+  /** A call or a file of the chat starts: what is on its way for the feed makes room at once. */
   function pauseFeedMediaForChat(reason) {
-    feedServePaused = true;
     log('info', `[feed-session] pause for chat`, { reason: reason || 'chat' });
     pendingChatDcDownloads.forEach((_pending, key) => {
       abortFeedChatDcForPeer(key, 'chat-priority');
@@ -295,10 +297,6 @@
     liveFeedAborts.clear();
   }
 
-  function resumeFeedMediaAfterChat() {
-    feedServePaused = false;
-    log('info', `[feed-session] resume after chat`);
-  }
 
   // חלק P2P (p2p-video-sharing.js) – WebRTC config עם תמיכה מלאה ב-Safari/iOS | HYPER CORE TECH
   const RTC_CONFIG = Array.isArray(window.NostrRTC_ICE) && window.NostrRTC_ICE.length
@@ -2344,6 +2342,12 @@
         downloadPromise.then((r) => ({ done: true, r })).catch((err) => ({ done: true, err })),
         sleep(job.inLine ? 100 : Math.max(400, slice)).then(() => ({ done: false })),
       ]);
+      if (!raced.done && isInCall()) {
+        job.dropped = true;
+        abortPending();
+        downloadPromise.catch(() => {});
+        throw new Error('chat-priority');
+      }
       if (raced.done) {
         if (raced.err) throw raced.err;
         markFeedProgress();
@@ -2535,7 +2539,7 @@
           path: FEED_PATH.CHAT_DC,
           error: msg,
         });
-        if (/file not available|not needed/i.test(msg)) throw err;
+        if (/file not available|not needed|busy|chat-priority/i.test(msg)) throw err;
       }
     }
 
@@ -2659,6 +2663,7 @@
     if (msg.type === 'request' && msg.hash) {
       if (shouldDeferFeedMedia(peerKey)) {
         log('info', `[feed-session] media request deferred`, { reason: 'chat-priority', peer: peerKey.slice(0, 8) });
+        try { if (ch && ch.readyState === 'open') ch.send(JSON.stringify({ type: 'error', message: 'busy' })); } catch (_) {}
         return true;
       }
       if (ch && ch.readyState === 'open') {
@@ -2785,7 +2790,6 @@
     return { from, to: Math.min(to, blob.size), blob: blob.slice(from, to) };
   }
 
-  const SEND_HIGH = CHUNK_SIZE * 16;
   const SEND_LOW = CHUNK_SIZE * 8;
   /**
    * Waits until the channel sent what it holds, down to `low`. By the channel's own signal and not by a timer: in a tab
@@ -2859,8 +2863,10 @@
       while (offset < blob.size) {
         if (shouldDeferFeedMedia(peerKey)) throw new Error('chat-priority');
         if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
-        while (channel.bufferedAmount > SEND_HIGH) {
-          await channelDrained(channel, SEND_LOW);
+        // While the chat is open little waits in the channel, so a message goes out at once.
+        const low = path === FEED_PATH.CHAT_DC && isChatUiOpen() ? CHUNK_SIZE * 2 : SEND_LOW;
+        while (channel.bufferedAmount > low * 2) {
+          await channelDrained(channel, low);
           if (shouldDeferFeedMedia(peerKey)) throw new Error('chat-priority');
           if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
         }
@@ -3678,7 +3684,7 @@
   // חלק P2P (p2p-video-sharing.js) – טיפול בבקשת קובץ
   async function handleFileRequest(peerPubkey, data) {
     const { offer, hash, connectionId } = data;
-    if (App.ChatConsent && App.ChatConsent.isBlocked(peerPubkey)) return;
+    if ((App.ChatConsent && App.ChatConsent.isBlocked(peerPubkey)) || isInCall()) return;
 
     log('request', `🔧 מטפל בבקשת קובץ`, {
       peer: peerPubkey.slice(0, 16) + '...',
@@ -3785,9 +3791,10 @@
               const arrayBuffer = await chunk.arrayBuffer();
               
               // המתנה אם ה-buffer מלא
-              while (channel.readyState === 'open' && channel.bufferedAmount > SEND_HIGH) {
+              while (channel.readyState === 'open' && channel.bufferedAmount > SEND_LOW * 2) {
                 await channelDrained(channel, SEND_LOW);
               }
+              if (isInCall()) throw new Error('busy');
 
               channel.send(arrayBuffer);
               chunkNum++;
@@ -4788,7 +4795,6 @@
     onChatDataChannelClosed,
     isPeerMediaConnected,
     pauseFeedMediaForChat,
-    resumeFeedMediaAfterChat,
     shouldDeferFeedMedia,
   });
 
@@ -4989,7 +4995,6 @@
     onChatDataChannelClosed,
     isPeerMediaConnected,
     pauseFeedMediaForChat,
-    resumeFeedMediaAfterChat,
     printP2PStats,
     rebindLinkedDeviceP2P: function rebindLinkedDeviceP2P() {
       const keys = getEffectiveKeys();

@@ -4630,9 +4630,6 @@
       if (typeof App.setFeedWarmupPaused === 'function') {
         App.setFeedWarmupPaused(true);
       }
-      if (typeof App.pauseFeedMediaForChat === 'function') {
-        App.pauseFeedMediaForChat('chat-open');
-      }
       if (typeof App.pauseAllFeedVideos === 'function') {
         App.pauseAllFeedVideos();
       }

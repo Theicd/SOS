@@ -689,11 +689,10 @@ window.syncP2PStatsUI = () => {
 // תור טעינה סדרתית לוידאו
 let videoDownloadQueue = [];
 let isProcessingVideoQueue = false;
-let feedDownloadsPaused = false; // השהיית הורדות פיד בזמן העלאת פוסט | HYPER CORE TECH
+let compressingVideo = false; // a post is being compressed: the feed goes on, with one video at a time
 let feedWarmupPaused = false; // השהיית תור וידאו בלבד כששיחות פתוחות | HYPER CORE TECH
 const BOOTSTRAP_VIDEO_DELAY = 100; // 100ms בין שיגורים | HYPER CORE TECH
 const INITIAL_NATIVE_MEDIA_WARM_CONCURRENCY = 3;
-const FEED_VIDEO_MAX_PARALLEL = INITIAL_NATIVE_MEDIA_WARM_CONCURRENCY; // עד 3 קבצים במקביל | HYPER CORE TECH
 const BOOT_MEDIA_CANDIDATE_TIMEOUT_MS = 4000;
 const FEED_MEDIA_CANDIDATE_TIMEOUT_MS = 12000;
 const MEDIA_HOST_PENALTY_MS = 60000;
@@ -704,8 +703,10 @@ const DEPRIORITIZED_MEDIA_HOSTS = ['files.sovbit.host'];
 const videoDownloadedOrQueued = new Set();
 
 function isFeedHeavyWorkPaused() {
-  return feedDownloadsPaused || feedWarmupPaused;
+  return feedWarmupPaused;
 }
+
+const feedParallel = () => (compressingVideo ? 1 : INITIAL_NATIVE_MEDIA_WARM_CONCURRENCY);
 
 function tryResumeFeedHeavyWork(reason = 'resume') {
   if (isFeedHeavyWorkPaused()) return;
@@ -728,17 +729,13 @@ function hasActiveChatFileTransfer() {
 function maybeResumeFeedAfterChat() {
   if (isChatFeedWarmupActive()) return;
   if (hasActiveChatFileTransfer()) return;
-  if (feedDownloadsPaused) return;
   setFeedWarmupPaused(false);
 }
 
-function setFeedDownloadsPaused(paused) {
-  feedDownloadsPaused = !!paused;
-  console.log('[videos] feed downloads', feedDownloadsPaused ? 'PAUSED (upload in progress)' : 'RESUMED');
-  if (!feedDownloadsPaused) {
-    maybeResumeFeedAfterChat();
-    tryResumeFeedHeavyWork('upload-done');
-  }
+function setCompressingVideo(on) {
+  if (compressingVideo === !!on) return;
+  compressingVideo = !!on;
+  if (!on) tryResumeFeedHeavyWork('compressed');
 }
 
 // חלק שיתוף (videos.js) – מצלמה/עורך פוסט פתוחים נחשבים כמו שיחות לצורך עצירת תור | HYPER CORE TECH
@@ -803,7 +800,6 @@ function syncFeedWarmupPauseWithChat(reason = 'sync') {
     if (!feedWarmupPaused) setFeedWarmupPaused(true);
     return;
   }
-  if (feedDownloadsPaused) return;
   if (feedWarmupPaused) {
     console.log('[videos] clearing stale feedWarmupPaused — chat not open', { reason });
     setFeedWarmupPaused(false);
@@ -813,7 +809,7 @@ function syncFeedWarmupPauseWithChat(reason = 'sync') {
 // חלק עומס מכשיר (videos.js) – השהיית תור פיד/קאש בשיחות; מיזוג פוסטים ממשיך | HYPER CORE TECH
 function setFeedWarmupPaused(paused) {
   const next = !!paused;
-  if (!next && (isChatFeedWarmupActive() || hasActiveChatFileTransfer() || feedDownloadsPaused)) {
+  if (!next && (isChatFeedWarmupActive() || hasActiveChatFileTransfer())) {
     feedWarmupPaused = true;
     console.log('[videos] feed video queue stays PAUSED (chat/file/camera/upload busy)');
     return;
@@ -823,16 +819,9 @@ function setFeedWarmupPaused(paused) {
   console.log('[videos] feed video queue', feedWarmupPaused ? 'PAUSED (chat open)' : 'RESUMED (chat closed)');
   if (feedWarmupPaused) {
     try {
-      if (typeof window.NostrApp?.pauseFeedMediaForChat === 'function') {
-        window.NostrApp.pauseFeedMediaForChat('chat-open');
-      }
+      if (isIncomingCallFeedHoldActive()) window.NostrApp?.pauseFeedMediaForChat?.('call');
     } catch (_) {}
   } else {
-    try {
-      if (typeof window.NostrApp?.resumeFeedMediaAfterChat === 'function') {
-        window.NostrApp.resumeFeedMediaAfterChat();
-      }
-    } catch (_) {}
     tryResumeFeedHeavyWork('chat-closed');
   }
 }
@@ -1378,7 +1367,7 @@ async function processVideoDownloadQueue() {
   // בית בלי שיחות — לא נשארים תקועים על pause ישן | HYPER CORE TECH
   syncFeedWarmupPauseWithChat('download-queue');
   if (isFeedHeavyWorkPaused()) {
-    console.log('[videos] download queue waiting —', feedWarmupPaused ? 'chat open' : 'upload in progress');
+    console.log('[videos] download queue waiting — chat open');
     return;
   }
 
@@ -1388,7 +1377,7 @@ async function processVideoDownloadQueue() {
   const totalInQueue = videoDownloadQueue.length;
   let processedCount = 0;
   console.log(`%c╔════════════════════════════════════════╗`, 'color: #4CAF50; font-weight: bold');
-  console.log(`%c║  🎬 תור וידאו (${FEED_VIDEO_MAX_PARALLEL} במקביל) ║`, 'color: #4CAF50; font-weight: bold');
+  console.log(`%c║  🎬 תור וידאו (${feedParallel()} במקביל) ║`, 'color: #4CAF50; font-weight: bold');
   console.log(`%c╚════════════════════════════════════════╝`, 'color: #4CAF50; font-weight: bold');
 
   const runOne = async (item) => {
@@ -1423,7 +1412,7 @@ async function processVideoDownloadQueue() {
   while ((videoDownloadQueue.length > 0 || inFlight.size > 0) && !isFeedHeavyWorkPaused()) {
     while (
       videoDownloadQueue.length > 0 &&
-      inFlight.size < FEED_VIDEO_MAX_PARALLEL &&
+      inFlight.size < feedParallel() &&
       !isFeedHeavyWorkPaused()
     ) {
       const item = videoDownloadQueue.shift();
@@ -2567,7 +2556,7 @@ App.upcomingFeedFiles = () => {
 // חלק שיחות (videos.js) – חשיפת פונקציה לעצירת וידיאו בפיד | HYPER CORE TECH
 App.pauseAllFeedVideos = pauseAllFeedVideos;
 App.playHlsLiveMedia = playHlsLiveMedia;
-App.setFeedDownloadsPaused = setFeedDownloadsPaused;
+App.setCompressingVideo = setCompressingVideo;
 App.setFeedWarmupPaused = setFeedWarmupPaused;
 App.syncFeedWarmupPauseWithChat = syncFeedWarmupPauseWithChat;
 App.isFeedHeavyWorkPaused = isFeedHeavyWorkPaused;
@@ -2590,7 +2579,8 @@ App.feedKeeper = {
   },
   missingFiles: (video) => postFiles(video).filter((f) => !isOnDevice(f.hash)),
   /** The videos on the screen come first. */
-  busy: () => !bootGate.released || isProcessingVideoQueue || isFeedHeavyWorkPaused(),
+  busy: () => !bootGate.released || isProcessingVideoQueue || compressingVideo || isIncomingCallFeedHoldActive()
+    || isCameraOrComposeFeedHoldActive() || isNzpFeedHoldActive() || hasActiveChatFileTransfer(),
   /** Asks once who holds these files, instead of once for each. */
   whoHolds: (files) => App.lookUpHolders?.(files.map((f) => f.hash)),
   /** From other users first, and from the server only when nobody has it. Returns its size, or 0. */
@@ -8634,11 +8624,6 @@ function maybeScheduleFeedBackfill() {
 async function loadMoreVideos() {
   if (bootGate.active && !bootGate.released) return;
   if (isLoadingMore) return;
-  // upload pause בלבד — שיחות לא דוחות מיזוג/מטא־דאטה של פוסטים | HYPER CORE TECH
-  if (feedDownloadsPaused) {
-    console.log('[videos] loadMoreVideos deferred — upload in progress');
-    return;
-  }
   // במצב משחקים / LIVE TV / פוסטים שלי לא טוענים עוד וידאו כללי לתוך התצוגה | HYPER CORE TECH
   if (state.feedMode === 'games' || state.feedMode === 'live-tv' || state.feedMode === 'own-posts') return;
   if (!canStartOlderPagination()) return;
@@ -8933,7 +8918,6 @@ function createVideoCard(video) {
 }
 
 // load-more: חימום מקבילי מחוץ ל-DOM; כרטיס נכנס רק כשהמדיה מוכנה | HYPER CORE TECH
-const MEDIA_WARM_CONCURRENCY = 3;
 let feedWarmActive = 0;
 const feedWarmQueue = [];
 const feedWarmQueuedIds = new Set();
@@ -8953,7 +8937,7 @@ function pumpFeedWarmQueue() {
   if (isFeedHeavyWorkPaused()) return;
   const stream = selectors.stream;
   if (!stream) return;
-  while (feedWarmActive < MEDIA_WARM_CONCURRENCY && feedWarmQueue.length) {
+  while (feedWarmActive < feedParallel() && feedWarmQueue.length) {
     const next = feedWarmQueue.findIndex(isFeedPostSoon);
     if (next < 0) return;
     const [video] = feedWarmQueue.splice(next, 1);
@@ -9722,12 +9706,6 @@ function registerVideoCommentRecord(app, event, parentId) {
 
 // חלק יאללה וידאו (videos.js) – טעינת סרטונים מהפיד
 async function loadVideos() {
-  // שיחות משהות רק תור וידאו — מיזוג פוסטים ממשיך ברקע | HYPER CORE TECH
-  if (feedDownloadsPaused) {
-    console.log('[videos] loadVideos deferred — upload in progress');
-    return;
-  }
-
   // הצגת אנימציית טעינה רק אם אין תוכן מהמטמון
   if (!state.firstCardRendered && !window.NostrApp?.FeedEmpty?.isShown()) {
     showLoadingAnimation();

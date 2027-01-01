@@ -773,8 +773,14 @@
       throw new Error('מנוע דחיסת הווידאו לא זמין');
     }
 
-    report({ stage: 'loading', percent: 3 });
-    const result = await App.compressVideo(file, report);
+    report({ stage: 'loading' });
+    App.setCompressingVideo?.(true);
+    let result;
+    try {
+      result = await App.compressVideo(file, report);
+    } finally {
+      App.setCompressingVideo?.(false);
+    }
     console.log('[COMPOSE] Video compression done:', {
       method: result.method,
       reason: result.reason || null,
@@ -783,10 +789,10 @@
       ratio: result.compressionRatio,
     });
 
-    report({ stage: 'uploading', percent: 8 });
+    report({ stage: 'uploading', percent: 0 });
     let uploadedUrl = '';
     try {
-      const uploadResult = await uploadVideoToBlossom(result.blob, result.hash);
+      const uploadResult = await uploadVideoToBlossom(result.blob, result.hash, (percent) => report({ stage: 'uploading', percent }));
       if (uploadResult && uploadResult.url) {
         uploadedUrl = uploadResult.url;
       } else {
@@ -857,11 +863,11 @@
   }
 
   // חלק וידאו (compose.js) – העלאה ל-Blossom/void.cat
-  async function uploadVideoToBlossom(blob, hash) {
+  async function uploadVideoToBlossom(blob, hash, onPercent) {
     try {
       // ניסיון העלאה דרך uploadToBlossom אם קיים
       if (typeof App.uploadToBlossom === 'function') {
-        const url = await App.uploadToBlossom(blob);
+        const url = await App.uploadToBlossom(blob, { onPercent });
         return { url, hash };
       }
 

@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20270101relay46'; // The app's hidden page is on the device too
+  const CACHE_NAME = 'sos-cache-v20270101feed47'; // The app's hidden page is on the device too
   const PRECACHE_URLS = [
     './',
     './videos.html',

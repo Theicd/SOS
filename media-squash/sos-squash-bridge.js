@@ -3,7 +3,7 @@
   'use strict';
 
   const BASE_URL = new URL('./media-squash/', document.baseURI || window.location.href).href;
-  const VER = '20261203sq3';
+  const VER = '20270101sq4';
 
   let videoModPromise = null;
   let imageModPromise = null;
@@ -32,6 +32,9 @@
     return capsPromise;
   }
 
+  /** The engine's own names of its stages, in the words the publishing screen knows. */
+  const STAGES = { reading: 'analyzing', planning: 'analyzing', encoding: 'compressing', skipped: 'finalizing', done: 'finalizing' };
+
   async function compressVideo(file, onProgress, overrides) {
     const mod = await loadVideoModule();
     const caps = await probeCapabilities();
@@ -42,7 +45,7 @@
     return mod.squashVideo(file, opts, (p) => {
       if (typeof onProgress === 'function') {
         const pct = Math.max(0, Math.min(100, Number(p && p.pct) || 0));
-        onProgress({ stage: (p && p.stage) || 'compressing', percent: pct });
+        onProgress({ stage: STAGES[p && p.stage] || 'compressing', percent: pct });
       }
     });
   }
