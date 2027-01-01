@@ -10,6 +10,9 @@
   const MAX_IDS_PER_REQ = 200;
   const MAX_EVENTS_PER_RES = 50;
   const MIN_INV_INTERVAL_MS = 5000;
+  const ANSWER_INV_MS = 10 * 60 * 1000;
+  /** What passes between users: posts, comments, shares, likes and deletions. Chat, calls and settings never do. */
+  const SHARED_KINDS = new Set([1, 5, 6, 7]);
   const inboundSyncBuckets = new Map();
   const INBOUND_SYNC_WINDOW_MS = 5000;
   const INBOUND_SYNC_MAX = 8;
@@ -174,7 +177,7 @@
 
   async function ingestEvent(event, meta = {}) {
     if (!isEventLike(event)) return false;
-    if (event.kind === 30078) return false;
+    if (!SHARED_KINDS.has(event.kind)) return false;
     if (event.kind !== 5 && isDeletedId(event.id)) {
       try { console.log('[DELETE-LIFECYCLE] FILTER_BLOCK', { id: event.id, source: 'p2p-event-sync' }); } catch (_) {}
       return false;
@@ -243,7 +246,7 @@
           return;
         }
         if (cursor.value?.id) {
-          if (isDeletedId(cursor.value.id)) {
+          if (!SHARED_KINDS.has(cursor.value.kind) || isDeletedId(cursor.value.id)) {
             cursor.continue();
             return;
           }
@@ -328,6 +331,10 @@
       console.warn('[SECURITY/RATE_DROP] type=p2p-event-inv peer=' + String(senderPubkey || '').slice(0, 8) + ' reason=sync_burst');
       return true;
     }
+    // The other side gets the list from here too; otherwise only the one who sends files would learn something new.
+    if (Date.now() - (state.lastInvSentAt.get(senderPubkey) || 0) > ANSWER_INV_MS) {
+      sendInventory(senderPubkey, channel).catch(() => {});
+    }
     if (!Array.isArray(msg.ids) || msg.ids.length === 0) return true;
     msg.ids = msg.ids.slice(0, MAX_IDS_PER_REQ);
 
@@ -360,7 +367,7 @@
     if (!database) return true;
 
     const records = (await loadRecords(database, msg.ids)).filter((r) => {
-      if (!r) return false;
+      if (!r || !SHARED_KINDS.has(r.kind)) return false;
       if (r.kind === 5) return true;
       return !isDeletedId(r.id);
     });

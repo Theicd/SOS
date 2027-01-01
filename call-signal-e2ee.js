@@ -17,7 +17,7 @@
     'wss://relay.snort.social',
     'wss://nos.lol',
     'wss://nostr-relay.xbytez.io',
-    'wss://nostr-02.uid.ovh',
+    'wss://nostr.satsmonitor.org',
   ];
   const WEB_RECOVERY_MAX_MS = 20000;
   const WEB_RECOVERY_INTERVAL_MS = 750;

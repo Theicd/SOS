@@ -15,7 +15,7 @@
   const TAG = 'sos-pair-v1';
   const HKDF_INFO = 'SOS|pair|v1';
   // Prefer relays that accept browser/mobile WSS; snort kept as secondary.
-  const DEFAULT_RELAYS = ['wss://nos.lol', 'wss://nostr-02.uid.ovh', 'wss://relay.snort.social'];
+  const DEFAULT_RELAYS = ['wss://nos.lol', 'wss://relay.snort.social', 'wss://nostr.satsmonitor.org'];
 
   /**
    * Dedicated NIP-01 WebSocket transport for MD2 kind 25060.

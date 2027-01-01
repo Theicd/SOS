@@ -393,7 +393,7 @@
       'wss://relay.snort.social',
       'wss://nos.lol',
       'wss://nostr-relay.xbytez.io',
-      'wss://nostr-02.uid.ovh',
+      'wss://nostr.satsmonitor.org',
     ];
   }
 
@@ -758,7 +758,7 @@
   })();
 
   // חלק משחק טריוויה – מוודא שסקריפט המשחק נטען פעם אחת בלבד לאחר שהאפליקציה מוכנה
-  if (!document.getElementById('triviaGameScript')) {
+  if (!window.__sosBackgroundPage && !document.getElementById('triviaGameScript')) {
     const triviaScript = document.createElement('script');
     triviaScript.src = './game-trivia.js';
     triviaScript.id = 'triviaGameScript';

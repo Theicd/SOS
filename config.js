@@ -46,7 +46,7 @@
     'wss://relay.snort.social',
     'wss://nos.lol',
     'wss://nostr-relay.xbytez.io',
-    'wss://nostr-02.uid.ovh',
+    'wss://nostr.satsmonitor.org',
   ];
   const SAFE_DEFAULT_P2P_RELAYS = [
     'wss://relay.snort.social',
@@ -54,6 +54,8 @@
     'wss://nostr-relay.xbytez.io',
     'wss://nostr.0x7e.xyz',
   ];
+  /** Refuses every connection since December 2026; also taken out of lists that browsers saved. */
+  const CLOSED_RELAYS = new Set(['wss://nostr-02.uid.ovh', 'wss://nostr-02.uid.ovh/']);
   const UNSAFE_RELAY_PATTERNS = new Set([
     'wss://relay.damus.io',
     'wss://relay.nostr.band',
@@ -82,7 +84,9 @@
     }
     try {
       const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed) && parsed.length) {
+      // A saved list that nobody changed follows the list of the site, also when a server is added to it.
+      const own = (relay) => !CLOSED_RELAYS.has(relay) && !(fallback || []).includes(relay);
+      if (Array.isArray(parsed) && parsed.length && parsed.some(own)) {
         return parsed;
       }
     } catch (err) {
@@ -105,7 +109,7 @@
     const flagged = [];
     (Array.isArray(relays) ? relays : []).forEach((relay) => {
       const trimmed = typeof relay === 'string' ? relay.trim() : '';
-      if (!trimmed || !trimmed.startsWith('wss://')) {
+      if (!trimmed || !trimmed.startsWith('wss://') || CLOSED_RELAYS.has(trimmed)) {
         return;
       }
       if (UNSAFE_RELAY_PATTERNS.has(trimmed)) {

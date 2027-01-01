@@ -2297,10 +2297,18 @@
   }
 
   // חלק timeout חכם (p2p-video-sharing.js) – לא בורחים אם זורמים בתים; stall → abort | HYPER CORE TECH
-  async function awaitPeerDownload(peer, hash, baseTimeoutMs, part) {
+  const LINE_WAIT_MS = 60000;
+  /**
+   * `notNeeded`: the file already arrived from somebody else. A request that still waits in line behind another file of
+   * the same user is not a failure of that user, and when it is given up it is never sent.
+   */
+  async function awaitPeerDownload(peer, hash, baseTimeoutMs, part, notNeeded) {
     const peerKey = String(peer || '').toLowerCase();
-    const downloadPromise = downloadFromPeer(peer, hash, part);
-    const start = Date.now();
+    const job = { inLine: false, dropped: false };
+    const isOver = () => !!notNeeded?.() || state.availableFiles.has(String(hash || '').toLowerCase());
+    const downloadPromise = downloadFromPeer(peer, hash, part, job);
+    const asked = Date.now();
+    let start = asked;
     const base = Math.max(3000, baseTimeoutMs || INITIAL_LOAD_TIMEOUT);
     let lastBytes = 0;
     let lastProgressAt = start;
@@ -2316,6 +2324,14 @@
     };
 
     while (true) {
+      if (job.inLine) {
+        start = lastProgressAt = Date.now();
+        if (isOver() || start - asked > LINE_WAIT_MS) {
+          job.dropped = true;
+          downloadPromise.catch(() => {});
+          throw new Error('not needed');
+        }
+      }
       const elapsed = Date.now() - start;
       const hardCap = hardCapForSize(state.activeDownload?.totalSize || 0);
       if (elapsed >= hardCap) {
@@ -2326,7 +2342,7 @@
       const slice = Math.min(1500, hardCap - elapsed);
       const raced = await Promise.race([
         downloadPromise.then((r) => ({ done: true, r })).catch((err) => ({ done: true, err })),
-        sleep(Math.max(400, slice)).then(() => ({ done: false })),
+        sleep(job.inLine ? 100 : Math.max(400, slice)).then(() => ({ done: false })),
       ]);
       if (raced.done) {
         if (raced.err) throw raced.err;
@@ -2334,6 +2350,7 @@
         return raced.r;
       }
 
+      if (job.inLine) continue;
       const bytes = getDownloadProgressBytes(hash, peerKey);
       refreshPipelineHint();
       if (bytes > lastBytes) {
@@ -2481,12 +2498,12 @@
   const requestFor = (hash, part) => JSON.stringify(part ? { type: 'request', hash, from: part.from, to: part.to } : { type: 'request', hash });
 
   /** `part`: the piece is returned as it came; the file is checked when all the pieces are together. */
-  async function downloadFromPeer(peerPubkey, hash, part) {
+  async function downloadFromPeer(peerPubkey, hash, part, job) {
     const key = String(hash || '').trim().toLowerCase();
-    if (part) return fetchFromPeer(peerPubkey, key, part);
+    if (part) return fetchFromPeer(peerPubkey, key, part, job);
     received.delete(key);
     trim(received, 200);
-    const result = await fetchFromPeer(peerPubkey, key);
+    const result = await fetchFromPeer(peerPubkey, key, null, job);
     if (await matchesHash(result && result.blob, key)) return result;
     if (wrongFiles.size > 500) wrongFiles.clear();
     wrongFiles.add(String(peerPubkey || '').toLowerCase() + ':' + key);
@@ -2495,7 +2512,7 @@
   }
 
   // חלק P2P (p2p-video-sharing.js) – הורדת קובץ מ-peer
-  async function fetchFromPeer(peerPubkey, hash, part) {
+  async function fetchFromPeer(peerPubkey, hash, part, job) {
     const peerKey = String(peerPubkey || '').toLowerCase();
     if (App.ChatConsent && App.ChatConsent.isBlocked(peerKey)) throw new Error('file not available');
     hash = String(hash || '').trim().toLowerCase();
@@ -2509,7 +2526,7 @@
           peer: peerKey.slice(0, 8),
           hash: (hash || '').slice(0, 12),
         });
-        const result = await downloadViaChatDc(peerKey, hash, chatDc, part);
+        const result = await downloadViaChatDc(peerKey, hash, chatDc, part, job);
         if (chatConn) chatConn.filesTransferred++;
         return result;
       } catch (err) {
@@ -2518,7 +2535,7 @@
           path: FEED_PATH.CHAT_DC,
           error: msg,
         });
-        if (/file not available/i.test(msg)) throw err;
+        if (/file not available|not needed/i.test(msg)) throw err;
       }
     }
 
@@ -2571,9 +2588,14 @@
     }
   }
 
-  function downloadViaChatDc(peerPubkey, hash, channel, part) {
+  function downloadViaChatDc(peerPubkey, hash, channel, part, job = {}) {
     const peerKey = String(peerPubkey || '').toLowerCase();
-    const run = () => downloadViaChatDcNow(peerKey, hash, channel, part);
+    job.inLine = true;
+    const run = () => {
+      job.inLine = false;
+      if (job.dropped || state.availableFiles.has(hash)) throw new Error('not needed');
+      return downloadViaChatDcNow(peerKey, hash, channel, part);
+    };
     const prev = chatDcDownloadChains.get(peerKey) || Promise.resolve();
     const next = prev.catch(() => {}).then(run);
     chatDcDownloadChains.set(peerKey, next.catch(() => {}));
@@ -2650,7 +2672,12 @@
     const pending = pendingChatDcDownloads.get(peerKey);
     if (!pending) return false;
 
+    // What is still arriving of a file that was given up does not belong to the one that is awaited now.
+    if ((msg.type === 'metadata' && msg.hash && msg.hash !== pending.hash) || (msg.type === 'complete' && !pending.began)) return true;
     if (msg.type === 'metadata') {
+      pending.began = true;
+      pending.chunks = [];
+      pending.receivedSize = 0;
       pending.totalSize = msg.size || 0;
       if (pending.part) pending.part.meta = msg;
       pending.mimeType = msg.mimeType || '';
@@ -2696,6 +2723,10 @@
     const peerKey = String(peerPubkey || '').toLowerCase();
     const pending = pendingChatDcDownloads.get(peerKey);
     if (!pending) return false;
+    if (!pending.began) {
+      armChatDcStallTimer(pending, peerKey);
+      return true;
+    }
 
     const onBytes = (byteLength) => {
       armChatDcStallTimer(pending, peerKey);
@@ -2754,6 +2785,26 @@
     return { from, to: Math.min(to, blob.size), blob: blob.slice(from, to) };
   }
 
+  const SEND_HIGH = CHUNK_SIZE * 16;
+  const SEND_LOW = CHUNK_SIZE * 8;
+  /**
+   * Waits until the channel sent what it holds, down to `low`. By the channel's own signal and not by a timer: in a tab
+   * that is not in front timers run once a second, and a video was sent to others 20 times slower.
+   */
+  function channelDrained(channel, low) {
+    if (channel.readyState !== 'open' || channel.bufferedAmount <= low) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        ['bufferedamountlow', 'close'].forEach((name) => channel.removeEventListener(name, done));
+        resolve();
+      };
+      const timer = setTimeout(done, 1000);
+      channel.bufferedAmountLowThreshold = low;
+      ['bufferedamountlow', 'close'].forEach((name) => channel.addEventListener(name, done));
+    });
+  }
+
   async function serveMediaBlobOnChannel(channel, hash, peerPubkey, path, msg) {
     const peerKey = String(peerPubkey || '').toLowerCase();
     const run = () => serveMediaBlobOnChannelInner(channel, hash, peerPubkey, path || FEED_PATH.CHAT_DC, msg);
@@ -2791,6 +2842,7 @@
     try {
       let metadataMsg = {
         type: 'metadata',
+        hash,
         size: fullSize,
         mimeType: fileData.mimeType,
       };
@@ -2807,8 +2859,8 @@
       while (offset < blob.size) {
         if (shouldDeferFeedMedia(peerKey)) throw new Error('chat-priority');
         if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
-        while (channel.bufferedAmount > CHUNK_SIZE * 8) {
-          await sleep(20);
+        while (channel.bufferedAmount > SEND_HIGH) {
+          await channelDrained(channel, SEND_LOW);
           if (shouldDeferFeedMedia(peerKey)) throw new Error('chat-priority');
           if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
         }
@@ -2820,14 +2872,14 @@
         chunkNum += 1;
       }
 
-      while (channel.bufferedAmount > 0) {
-        await sleep(50);
-        if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
-      }
       channel.send(JSON.stringify({
         type: 'complete',
         mimeType: fileData.mimeType,
       }));
+      while (channel.bufferedAmount > 0) {
+        await channelDrained(channel, 0);
+        if (!channel || channel.readyState !== 'open') throw new Error('channel closed');
+      }
       confirmUpload(hash);
       recordPeerSend(hash);
       p2pStats.shares.total++;
@@ -3733,8 +3785,8 @@
               const arrayBuffer = await chunk.arrayBuffer();
               
               // המתנה אם ה-buffer מלא
-              while (channel.bufferedAmount > CHUNK_SIZE * 4) {
-                await new Promise(resolve => setTimeout(resolve, 10));
+              while (channel.readyState === 'open' && channel.bufferedAmount > SEND_HIGH) {
+                await channelDrained(channel, SEND_LOW);
               }
 
               channel.send(arrayBuffer);
@@ -3765,16 +3817,14 @@
               }
             }
 
-            // המתנה שה-buffer יתרוקן לפני שליחת הודעת סיום
-            while (channel.bufferedAmount > 0) {
-              await new Promise(resolve => setTimeout(resolve, 50));
-            }
-
             // שליחת הודעת סיום
             channel.send(JSON.stringify({
               type: 'complete',
               mimeType: fileData.mimeType
             }));
+            while (channel.readyState === 'open' && channel.bufferedAmount > 0) {
+              await channelDrained(channel, 0);
+            }
 
             log('success', `✅ סיימתי לשלוח את כל הקובץ!`, {
               chunks: chunkNum,
@@ -3982,7 +4032,7 @@
           const part = i === 0 ? first : { from: i * PIECE_BYTES, to: (i + 1) * PIECE_BYTES };
           running.set(i, (running.get(i) || 0) + 1);
           try {
-            const { blob, mimeType: sentType } = await awaitPeerDownload(peer, key, INITIAL_LOAD_TIMEOUT, part);
+            const { blob, mimeType: sentType } = await awaitPeerDownload(peer, key, INITIAL_LOAD_TIMEOUT, part, () => stopped || complete() || done.has(i));
             const meta = part.meta || {};
             type = type || sentType || '';
             if (!Number.isInteger(meta.from)) {
@@ -4001,6 +4051,7 @@
             }
           } catch (err) {
             if (!done.has(i) && !queue.includes(i)) queue.unshift(i);
+            if (/not needed/.test(err.message)) return;
             if (/timeout/i.test(err.message) && !received.get(key)) gone.set(peer, Date.now() / 1000);
             log('info', 'הורדה ממשתמש לא הצליחה', { peer: peer.slice(0, 8), error: err.message });
             return;
@@ -4726,6 +4777,8 @@
     // חלק סטטיסטיקות – API לקבלת סטטיסטיקות P2P | HYPER CORE TECH
     getP2PStats,                         // קבלת כל הסטטיסטיקות לממשק
     lookUpHolders,
+    /** How many others are connected; 0 in a second tab, where the first one does the work. */
+    connectedUsers: () => (isP2PAllowed() ? Math.max(onlineNow().length, state.lastPeerCount || 0) : 0),
     recordP2PDownload,                   // רישום cache/blossom/p2p מנתיבים חיצוניים
     shouldPipelineNextFeedDownload,      // רמז לפיד: לפתוח קובץ נוסף כשאיטי | HYPER CORE TECH
     isActiveDownloadSlow,                // האם ההורדה הפעילה מתחת ל־50KB/s | HYPER CORE TECH

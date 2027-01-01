@@ -1040,11 +1040,21 @@ function buildPublicMediaCandidates(url, hash, mirrors) {
   groups.push(all.filter((u) => !taken.has(u)));
   const ordered = [].concat(...groups);
   // שרת שנכשל ב־503 / timeout לאחרונה — לסוף התור (יציב) | HYPER CORE TECH
-  return ordered.filter((u) => !isMediaHostPenalized(u)).concat(ordered.filter((u) => isMediaHostPenalized(u)));
+  // A server that did not have the last files is asked last, also after one that was slow.
+  const turn = (u) => (missesInRow.get(mediaUrlHost(u)) >= 3 ? 2 : isMediaHostPenalized(u) ? 1 : 0);
+  return [0, 1, 2].flatMap((n) => ordered.filter((u) => turn(u) === n));
 }
 
 /** Addresses that answered "no such file" in this visit. */
 const missingMediaUrls = new Set();
+const missesInRow = new Map(); // server -> how many of the last files it did not have
+
+function noteMissing(url) {
+  if (missingMediaUrls.has(url)) return;
+  missingMediaUrls.add(url);
+  const host = mediaUrlHost(url);
+  missesInRow.set(host, (missesInRow.get(host) || 0) + 1);
+}
 
 function probePublicMediaStatus(url) {
   if (typeof fetch !== 'function' || typeof AbortController === 'undefined') return Promise.resolve('transient');
@@ -1053,7 +1063,7 @@ function probePublicMediaStatus(url) {
   return fetch(url, { method: 'HEAD', mode: 'cors', cache: 'no-store', signal: ctrl.signal })
     .then((res) => {
       if (res.status === 404 || res.status === 410) {
-        missingMediaUrls.add(url);
+        noteMissing(url);
         return 'missing';
       }
       if (res.ok) return 'invalid';
@@ -1113,6 +1123,7 @@ async function resolvePublicFeedMedia(videoEl, url, hash, mirrors) {
       console.log('[videos] media candidate', { id8, idx, total: candidates.length, ref });
       const result = await tryPublicMediaCandidate(videoEl, candidate, timeoutMs);
       if (result === 'ok') {
+        missesInRow.delete(mediaUrlHost(candidate));
         videoEl.dataset.mediaSource = candidate;
         delete videoEl.dataset.sosResolving;
         armViewDrivenMediaPersist(videoEl, candidate, hash);
@@ -1144,6 +1155,7 @@ async function resolvePublicFeedMedia(videoEl, url, hash, mirrors) {
 }
 
 const SERVER_FILE_MAX_BYTES = 25 * 1024 * 1024;
+const PATIENT_FILE_MAX_BYTES = 80 * 1024 * 1024; // in the background, when nobody waits for the video
 const streamOnlyHosts = new Set();   // servers that do not let the page keep the file
 let slowUntil = 0;                   // on a slow connection videos are streamed, so that they are ready to watch sooner
 const SLOW_MS = 60000;
@@ -1152,23 +1164,29 @@ const streamedForSpeed = new Set();  // files that were too slow to wait for; no
 /**
  * The whole file from the server, once: the same copy is played, kept and shared with other users.
  * When it is not about to finish — on the first screen (`quick`) or on a slow connection — null, and the video is streamed.
+ * `patient`: nobody waits for it (background-keeper.js), so a slow or large file is finished and every address is tried.
  */
-async function downloadServerFileOnce(url, hash, mirrors, quick) {
+async function downloadServerFileOnce(url, hash, mirrors, quick, patient = false) {
+  const maxBytes = patient ? PATIENT_FILE_MAX_BYTES : SERVER_FILE_MAX_BYTES;
+  const stallMs = patient ? 30000 : 12000;
   if (!hash || !window.crypto?.subtle || typeof App.cacheMedia !== 'function' || isSaveDataRequested()) return null;
-  if (Date.now() < slowUntil) {
+  if (!patient && Date.now() < slowUntil) {
     streamedForSpeed.add(hash);
     return null;
   }
   for (const candidate of buildPublicMediaCandidates(url, hash, mirrors)) {
     if (missingMediaUrls.has(candidate)) continue;
     const host = mediaUrlHost(candidate);
-    if (/primal\.net$/i.test(host) || streamOnlyHosts.has(host)) return null;
+    if ((/primal\.net$/i.test(host) && !window.SosBackground?.fetchesFiles) || streamOnlyHosts.has(host)) {
+      if (patient) continue;
+      return null;
+    }
     const ctrl = new AbortController();
-    let timer = setTimeout(() => ctrl.abort(), quick ? 1200 : 12000);
+    let timer = setTimeout(() => ctrl.abort(), quick ? 1200 : stallMs);
     try {
       const res = await fetch(candidate, { mode: 'cors', signal: ctrl.signal });
       if (res.status === 404 || res.status === 410) {
-        missingMediaUrls.add(candidate);
+        noteMissing(candidate);
         continue;
       }
       if (!res.ok || !res.body) {
@@ -1176,7 +1194,7 @@ async function downloadServerFileOnce(url, hash, mirrors, quick) {
         continue;
       }
       const size = Number(res.headers.get('content-length') || 0);
-      if (size > SERVER_FILE_MAX_BYTES) {
+      if (size > maxBytes) {
         ctrl.abort();
         return null;
       }
@@ -1190,11 +1208,11 @@ async function downloadServerFileOnce(url, hash, mirrors, quick) {
         parts.push(value);
         got += value.length;
         clearTimeout(timer);
-        timer = setTimeout(() => ctrl.abort(), 12000);
+        timer = setTimeout(() => ctrl.abort(), stallMs);
         const spent = Date.now() - startedAt;
-        if (got > SERVER_FILE_MAX_BYTES || (spent > (quick ? 400 : 800) && (!size || (spent * (size - got)) / got > (quick ? 900 : 6000)))) {
+        if (got > maxBytes || (!patient && spent > (quick ? 400 : 800) && (!size || (spent * (size - got)) / got > (quick ? 900 : 6000)))) {
           ctrl.abort();
-          if (got <= SERVER_FILE_MAX_BYTES) {
+          if (got <= maxBytes) {
             slowUntil = Date.now() + SLOW_MS;
             streamedForSpeed.add(hash);
           }
@@ -1208,6 +1226,7 @@ async function downloadServerFileOnce(url, hash, mirrors, quick) {
       await App.cacheMedia(candidate, hash, blob, blob.type, { pinned: true });
       Promise.resolve(App.registerFileAvailability?.(hash, blob, blob.type)).catch(() => {});
       App.recordP2PDownload?.('blossom', hash);
+      missesInRow.delete(host);
       return blob;
     } catch (err) {
       if (err?.name === 'AbortError') {
@@ -1218,6 +1237,7 @@ async function downloadServerFileOnce(url, hash, mirrors, quick) {
       } else {
         streamOnlyHosts.add(host);
       }
+      if (patient) continue;
       return null;
     } finally {
       clearTimeout(timer);
@@ -2569,10 +2589,14 @@ App.feedKeeper = {
     return getDisplayVideos().filter((v) => v?.id && !seen.has(v.id)).slice(0, limit);
   },
   missingFiles: (video) => postFiles(video).filter((f) => !isOnDevice(f.hash)),
+  /** The videos on the screen come first. */
+  busy: () => !bootGate.released || isProcessingVideoQueue || isFeedHeavyWorkPaused(),
+  /** Asks once who holds these files, instead of once for each. */
+  whoHolds: (files) => App.lookUpHolders?.(files.map((f) => f.hash)),
   /** From other users first, and from the server only when nobody has it. Returns its size, or 0. */
-  async keep(file) {
-    const got = await App.downloadFromUsers?.(file.hash, file.type, file.url).catch(() => null)
-      || (file.type.startsWith('image/') ? await keepPicture(file) : await downloadServerFileOnce(file.url, file.hash, file.mirrors, false));
+  async keep(file, usersOnly = false) {
+    let got = await App.downloadFromUsers?.(file.hash, file.type, file.url).catch(() => null);
+    if (!got && !usersOnly) got = file.type.startsWith('image/') ? await keepPicture(file) : await downloadServerFileOnce(file.url, file.hash, file.mirrors, false, true);
     return isOnDevice(file.hash) ? got?.size || 1 : 0;
   },
   /** Files of posts that were already seen: the only ones that make room for new ones. */
