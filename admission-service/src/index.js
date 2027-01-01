@@ -100,6 +100,7 @@ export default {
         service: 'sos-first-group-admission',
         protocol: SERVICE_TAG,
         protocolVersion: 1,
+        communityIndex: 1,
         environment: String(env.SOS_ENV || 'local'),
         group: env.FIRST_GROUP_ID,
         rootPubkey: String(env.ROOT_PUBKEY || ''),

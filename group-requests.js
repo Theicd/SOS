@@ -80,6 +80,7 @@
 
   async function joinRows(items, rows) {
     const out = [];
+    const changed = new Map(); // community -> the keys that say they replaced its admin key
     const known = new Set(Array.from(rows.values()).filter((x) => x.group).map((x) => x.group.networkTag));
     const listed = new Map(App.GroupDirectory.all().map((g) => [g.networkTag, g]));
     const asked = new Map();
@@ -94,12 +95,18 @@
           known.add(g.networkTag);
           out.push({ requestId: body.requestId, from, createdAt, direct: true, status: 'PENDING', name: have.name, category: have.category, group: { name: have.name, url: have.url, adminPubkey: from, networkTag: g.networkTag } });
         }
+        if (have.admin !== from) changed.set(g.networkTag, { have, keys: ((changed.get(g.networkTag) || {}).keys || new Set()).add(from) });
         return;
       }
       // By sender too: someone who claims the address of another community never replaces its real request.
       const key = from + g.networkTag;
       asked.set(key, { from, createdAt: (asked.get(key) || { createdAt }).createdAt, body });
     });
+    // The site at the address we already know decides which key manages the community, not the message.
+    for (const { have, keys } of Array.from(changed.values()).slice(-VERIFY_MAX)) {
+      const g = await siteOf(new URL('.', have.url).href);
+      if (g && g.networkTag === have.networkTag && g.adminPubkey !== have.admin && keys.has(g.adminPubkey)) await App.GroupDirectory.update(have.id, { admin: g.adminPubkey });
+    }
     const list = Array.from(asked.values()).slice(-VERIFY_MAX);
     await Promise.all(list.map(async ({ from, createdAt, body }) => {
       const g = await siteOf(body.group.url);
@@ -119,6 +126,8 @@
     const self = me();
     const admin = root();
     if (!c || typeof c.listPrivate !== 'function' || !self || !admin) return [];
+    // The list is signed with the PIN, so a community that the main admin opened himself may have waited for it.
+    if (isMainAdmin()) await reportOpened().catch(() => {});
     const items = (await c.listPrivate(SCHEMA)).sort((a, b) => a.createdAt - b.createdAt);
     const rows = new Map();
     items.forEach(({ from, createdAt, body }) => {
@@ -182,7 +191,8 @@
     // Without a fresh index there is no telling whether the community is already in it.
     if (!(await D.load())) return join;
     const row = D.all().find((g) => g.networkTag === G.networkTag);
-    if (row) return setJoin(row.on ? 'LISTED' : 'SENT');
+    const moved = !!row && !!row.admin && row.admin !== G.adminPubkey; // the admin key was replaced
+    if (row && !moved) return setJoin(row.on ? 'LISTED' : 'SENT');
     const st = App.GroupControlState && App.GroupControlState.getVerifiedControlState(G.networkTag);
     if (!st || !st.verified) return setJoin('ACTIVATE');
     const url = 'https://' + window.location.host + window.location.pathname.replace(/[^/]*$/, '');
@@ -193,15 +203,15 @@
     try {
       saved = JSON.parse(localStorage.getItem(JOIN_KEY) || 'null');
     } catch (_e) {}
-    if (!saved || saved.tag !== G.networkTag || saved.url !== url || Date.now() - saved.at > JOIN_AGAIN_MS) {
+    if (!saved || saved.tag !== G.networkTag || saved.url !== url || (moved && saved.admin !== G.adminPubkey) || Date.now() - saved.at > JOIN_AGAIN_MS) {
       const res = await c.sendPrivate({ schema: SCHEMA, groupId: D.HOME.networkTag, type: 'JOIN', requestId, group: { name: G.name, url, adminPubkey: G.adminPubkey, networkTag: G.networkTag } }, [D.HOME.admin]);
       if (!res.ok) return join;
       try {
-        localStorage.setItem(JOIN_KEY, JSON.stringify({ tag: G.networkTag, url, at: Date.now() }));
+        localStorage.setItem(JOIN_KEY, JSON.stringify({ tag: G.networkTag, url, admin: G.adminPubkey, at: Date.now() }));
       } catch (_e) {}
-      return setJoin('SENT');
+      return setJoin(moved && row.on ? 'LISTED' : 'SENT');
     }
-    return setJoin('SENT');
+    return setJoin(moved && row.on ? 'LISTED' : 'SENT');
   }
 
   function setJoin(v) {

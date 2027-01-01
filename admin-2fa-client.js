@@ -494,6 +494,21 @@
   }
   if (typeof setInterval === 'function') setInterval(watch, 5000);
 
+  /**
+   * One part of the signed list of communities (group-directory.js). The PIN service signs it with its own key, so the
+   * admin key alone cannot change the list. Never opens the PIN window: without an active session nothing is signed.
+   */
+  async function signIndex(part, groups) {
+    const s = active();
+    if (!s) return fail('ADMIN_PIN_REQUIRED');
+    const r = await call('cosign', { sessionId: s.sessionId, index: { part, groups } });
+    if (r.result === 'COSIGNED' && r.event) {
+      touch();
+      return { ok: true, event: r.event };
+    }
+    return r.code === 'NO_EVENT' ? fail('OLD_SERVICE') : mapFailure(r);
+  }
+
   const api = Object.freeze({
     GROUP_ID,
     PROTOCOL,
@@ -522,6 +537,7 @@
     lockoutState,
     attest,
     publishAttested,
+    signIndex,
     message,
   });
 

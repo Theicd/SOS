@@ -3,8 +3,8 @@ import { Admin2fa } from './authority.js';
 
 /**
  * Admin co-sign key (env.ADMIN_COSIGN_SK, Cloudflare secret) and PIN pepper (env.ADMIN_PIN_PEPPER, secret).
- * The co-sign key signs exactly one thing: Admin 2FA attestations (admin-2fa-protocol.js format) for events that
- * passed an admin PIN session check. It must differ from the admission key. Neither value is ever returned or logged.
+ * The co-sign key signs exactly two things: Admin 2FA attestations (admin-2fa-protocol.js format) for events that
+ * passed an admin PIN session check, and the list of communities (signIndex), after the same check. It must differ from the admission key. Neither value is ever returned or logged.
  */
 const HEX64 = /^[0-9a-f]{64}$/i;
 let cache = { raw: null, sk: null, pk: '' };
@@ -57,4 +57,18 @@ export function signAttestation(env, draft) {
     throw Object.assign(new Error('bad attestation'), { code: 'SIGN_REFUSED' });
   }
   return finalizeEvent(draft, load(env).sk);
+}
+
+export const INDEX_KIND = 30078;
+export const INDEX_D = 'sos-groups-v3:';
+
+/** One of the 16 parts of the public list of communities (group-directory.js). `home`: the main admin's public key. */
+export function signIndex(env, part, groups, home, createdAt) {
+  if (!/^[0-9a-f]$/.test(part) || !Array.isArray(groups) || !/^[0-9a-f]{64}$/.test(home)) {
+    throw Object.assign(new Error('bad index'), { code: 'SIGN_REFUSED' });
+  }
+  return finalizeEvent(
+    { kind: INDEX_KIND, created_at: createdAt, tags: [['d', INDEX_D + part], ['t', 'sos-groups']], content: JSON.stringify({ v: 3, home, groups }) },
+    load(env).sk
+  );
 }

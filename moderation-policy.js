@@ -253,6 +253,7 @@
   function isUnapproved(author, state, createdAt) {
     if (!App.REQUIRE_ADMIN_APPROVAL || Number(createdAt) < App.APPROVAL_SINCE) return false;
     const MS = App.MembershipState || window.SosMembershipState;
+    if (MS && typeof MS.contentUntil === 'function' && Number(createdAt) <= MS.contentUntil(author)) return false;
     return !(MS && typeof MS.isApproved === 'function' && MS.isApproved(author, state));
   }
 

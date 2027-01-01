@@ -13,6 +13,9 @@
   const KIND = 30078;
   const D_TAG = 'sos-groups-v1';
   const D_PART = 'sos-groups-v2:';
+  /** The PIN service of the main community. Its signature says that the admin key and the PIN were both used. */
+  const SIGNER = '74c4bb0fb6b87b69cc2a95a80b4b5fa616cde3f917ef1894594606d30062edfa';
+  const D_PIN = 'sos-groups-v3:';
   const PARTS = '0123456789abcdef';
   const CACHE_KEY = 'sos_groups_v2';
   const PEERS_KEY = 'sos_peer_groups_v1';
@@ -66,6 +69,7 @@
 
   const rows = new Map(); // id -> entry
   const signed = new Map(); // d tag -> { at, ev, entries }
+  const partNow = (c) => signed.get(D_PIN + c) || signed.get(D_PART + c);
   let loadedAt = 0;
   let loading = null;
 
@@ -73,26 +77,32 @@
     rows.clear();
     const old = signed.get(D_TAG);
     SEED.map(validEntry).concat(old ? old.entries : []).forEach((e) => {
-      if (!signed.has(D_PART + partOf(e.id))) rows.set(e.id, e);
+      if (!partNow(partOf(e.id))) rows.set(e.id, e);
     });
     PARTS.split('').forEach((c) => {
-      const part = signed.get(D_PART + c);
+      const part = partNow(c);
       if (part) part.entries.forEach((e) => { if (partOf(e.id) === c) rows.set(e.id, e); });
     });
+    // Who manages the main community, for the other communities: it also changes when its admin key is replaced.
+    const home = Array.from(signed.values()).filter((x) => x.home).sort((a, b) => b.at - a.at)[0];
+    HOME.admin = (home && home.home) || ROOT;
     N.remember(RESERVED.concat(Array.from(rows.values(), (e) => e.name)));
   }
 
   function accept(ev) {
     const d = ((ev && ev.tags) || []).find((t) => t[0] === 'd');
-    if (!d || ev.kind !== KIND || ev.pubkey !== ROOT) return false;
-    if (d[1] !== D_TAG && !(d[1].length === D_PART.length + 1 && d[1].startsWith(D_PART) && PARTS.includes(d[1].slice(-1)))) return false;
+    if (!d || ev.kind !== KIND) return false;
+    const byPin = ev.pubkey === SIGNER;
+    const prefix = byPin ? D_PIN : D_PART;
+    if (!byPin && ev.pubkey !== ROOT) return false;
+    if ((byPin || d[1] !== D_TAG) && !(d[1].length === prefix.length + 1 && d[1].startsWith(prefix) && PARTS.includes(d[1].slice(-1)))) return false;
     const have = signed.get(d[1]);
     if (have && ev.created_at <= have.at) return false;
     try {
       if (!window.NostrTools.verifyEvent(ev)) return false;
       const body = JSON.parse(ev.content);
       if (!body || !Array.isArray(body.groups)) return false;
-      signed.set(d[1], { at: ev.created_at, ev, entries: body.groups.map(validEntry).filter(Boolean) });
+      signed.set(d[1], { at: ev.created_at, ev, entries: body.groups.map(validEntry).filter(Boolean), home: byPin && HEX64.test(String(body.home)) ? body.home : '' });
       return true;
     } catch (_e) {
       return false;
@@ -136,7 +146,7 @@
 
   async function fetchLatest() {
     if (!App.pool || !Array.isArray(App.relayUrls) || !App.relayUrls.length) return false;
-    const filter = { kinds: [KIND], authors: [ROOT], '#d': [D_TAG].concat(PARTS.split('').map((c) => D_PART + c)), limit: 60 };
+    const filter = { kinds: [KIND], authors: [ROOT, SIGNER], '#d': [D_TAG].concat(PARTS.split('').map((c) => D_PART + c), PARTS.split('').map((c) => D_PIN + c)), limit: 100 };
     const evs = await Promise.race([
       Promise.resolve(App.pool.querySync(App.relayUrls, filter)).catch(() => null),
       new Promise((r) => setTimeout(() => r(null), 6000)),
@@ -182,6 +192,18 @@
     return sent.some((r) => r.status === 'fulfilled') && accept(ev);
   }
 
+  /** The same part, signed by the PIN service. 'OLD_SERVICE': the service does not know the list yet. */
+  async function signWithPin(c, groupsOut) {
+    const C = App.Admin2faClient;
+    if (!C || !C.required()) return 'OLD_SERVICE';
+    const r = await C.signIndex(c, groupsOut);
+    if (!r.ok) return r.code;
+    const ev = r.event;
+    if (ev.pubkey !== SIGNER || !(ev.tags || []).some((t) => t[0] === 'd' && t[1] === D_PIN + c)) return 'ADMIN_2FA_DENIED';
+    const sent = await Promise.allSettled([].concat(App.pool.publish(App.relayUrls, ev)));
+    return sent.some((x) => x.status === 'fulfilled') && accept(ev) ? '' : 'PUBLISH_FAILED';
+  }
+
   let queue = Promise.resolve();
   /** `edit(next)` changes a copy of the rows; only the parts that changed are signed and sent. */
   function change(edit) {
@@ -196,9 +218,20 @@
       new Set([...rows.keys(), ...next.keys()]).forEach((id) => {
         if (JSON.stringify(rows.get(id)) !== JSON.stringify(next.get(id))) parts.add(partOf(id));
       });
+      const list16 = (c) => Array.from(next.values()).filter((e) => partOf(e.id) === c).map(wire);
+      const byPin = new Set([...parts, ...PARTS.split('').filter((c) => !signed.has(D_PIN + c))]);
+      for (const c of byPin) {
+        const bad = await signWithPin(c, list16(c));
+        if (bad === 'OLD_SERVICE') break;
+        if (!bad) continue;
+        rebuild();
+        saveCache();
+        return { ok: false, code: bad };
+      }
       if (!parts.size) return { ok: true, code: 'NOTHING_NEW' };
+      // Sites of communities that were not updated yet read only what the admin key itself signed.
       for (const c of parts) {
-        const list = Array.from(next.values()).filter((e) => partOf(e.id) === c).map(wire);
+        const list = list16(c);
         if (!(await sign(D_PART + c, list))) {
           rebuild();
           saveCache();
@@ -206,7 +239,6 @@
         }
       }
       rebuild();
-      // Sites that were not updated yet read only the old single list.
       await sign(D_TAG, open().filter((e) => e.on).slice(0, MAX_OLD_LIST).map(wire)).catch(() => false);
       saveCache();
       window.dispatchEvent(new CustomEvent('sos-group-index-changed'));
@@ -265,7 +297,7 @@
       const e = next.get(id);
       if (!e) return 'BAD_TARGET';
       if (patch.on === true && nameConflict(e, next)) return 'NAME_TAKEN';
-      next.set(id, validEntry(Object.assign({}, e, 'on' in patch ? { on: patch.on === true, isNew: false } : {}, 'category' in patch ? { category: patch.category } : {})));
+      next.set(id, validEntry(Object.assign({}, e, 'on' in patch ? { on: patch.on === true, isNew: false } : {}, 'category' in patch ? { category: patch.category } : {}, HEX64.test(String(patch.admin || '')) ? { admin: patch.admin } : {})));
       return '';
     });
   }
@@ -332,7 +364,10 @@
     return tags.some((t) => GROUP_TAG.test(t) && (rows.has(t) || /^sos-[0-9a-f]{16}$/.test(t)));
   }
 
-  App.GroupDirectory = Object.freeze({ HOME, groups, all: open, load, sync, add, update, nameConflict, isCutOff, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
+  /** The whole list as it is signed, part by part (for the page that replaces the main admin key). */
+  const parts = () => Object.fromEntries(PARTS.split('').map((c) => [c, Array.from(rows.values()).filter((e) => partOf(e.id) === c).map(wire)]));
+
+  App.GroupDirectory = Object.freeze({ HOME, parts, groups, all: open, load, sync, add, update, nameConflict, isCutOff, nameOwner, noteProfile, otherGroupOf, chip, isForeignEvent });
 
   readCache();
   function boot(n) {

@@ -1082,7 +1082,8 @@
       const prev = verified && verified.record ? verified.record : null;
       let occupied = false;
       controlEvents.forEach((row, id) => {
-        if (id !== String(event.id) && row.record.controlEpoch === record.controlEpoch) occupied = true;
+        // Records of an admin key that was replaced do not hold a place in the new chain.
+        if (id !== String(event.id) && row.record.controlEpoch === record.controlEpoch && row.record.rootAdminPubkey === record.rootAdminPubkey) occupied = true;
       });
       if (occupied) return { ok: false, code: 'EPOCH_OCCUPIED' };
       authorizeTransition(prev, record, event.pubkey);

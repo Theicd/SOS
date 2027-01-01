@@ -69,7 +69,7 @@
     if (pk === c.state.rootAdminPubkey) return true;
     const m = members.get(keyOf(tag, pk));
     if (!m || m.status === 'BLOCKED' || (c.state.blockedPubkeys || []).indexOf(pk) !== -1) return false;
-    if (Number(createdAt) < App.APPROVAL_SINCE) return true;
+    if (Number(createdAt) < App.APPROVAL_SINCE || Number(createdAt) <= (m.until || 0)) return true;
     return m.status === 'ACTIVE' || ((c.state.capabilities || {})[pk] || []).length > 0;
   }
 
@@ -154,10 +154,11 @@
       const mine = second.events.filter((ev) => tagsOf(ev).indexOf(n.tag) !== -1);
       const state = GCS.readOtherGroup(n.control.concat(mine.filter((ev) => ev.kind === KIND.CONTROL)), n.tag, n.admin) || n.state;
       controls.set(n.tag, { at, state });
-      const found = MS.readOtherGroup(mine.filter((ev) => ev.kind === KIND.MEMBER), state);
+      const kept = new Map();
+      const found = MS.readOtherGroup(mine.filter((ev) => ev.kind === KIND.MEMBER), state, kept);
       n.list.forEach((pk) => {
         members.delete(keyOf(n.tag, pk));
-        members.set(keyOf(n.tag, pk), { at, status: found.get(pk) || 'UNKNOWN' });
+        members.set(keyOf(n.tag, pk), Object.assign({ at, status: found.get(pk) || 'UNKNOWN' }, kept.has(pk) ? { until: kept.get(pk) } : {}));
       });
     });
     save();

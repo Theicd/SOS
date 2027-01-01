@@ -2,6 +2,8 @@
  * פתיחת קהילה חדשה, בלי בקשה מראש: שם ולוגו, חיבור GitHub, מפתח, והקמה אוטומטית ב-GitHub של פותח הקהילה.
  * הקהילה עולה מיד. לאינדקס של SOS היא נכנסת אחרי שהמנהל שלה נכנס אליה והמנהל הראשי אישר (group-requests.js).
  * open-group.html?update=<חשבון>/<מאגר> — עדכון קבוצה קיימת לגרסה האחרונה, באותו חיבור. לכאן שולחת הכרטיסייה באתר הקבוצה.
+ * open-group.html?newkey=<חשבון>/<מאגר> — החלפת מפתח המנהל (admin-key-change.js). מי שמחזיק ב-GitHub של הקהילה קובע מי מנהל אותה,
+ * ולכן זה עובד גם כשהמפתח הישן אבד או נגנב.
  * מפתח המנהל נוצר בדפדפן ואינו נשמר ואינו נשלח. אסימון GitHub נשאר בזיכרון הדף בלבד ומבוטל בסוף.
  */
 (function initOpenGroup() {
@@ -32,6 +34,7 @@
   let secretText = '';
   let config = null;
   let browserNeeded = false;
+  let change = null; // replacing the admin key of an existing community
 
   const tr = (s) => (window.SosLang ? window.SosLang.t(s) : s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,10 +48,10 @@
   /** Which of the four opening stages each screen belongs to. */
   const STAGE = { stepName: 0, stepGithub: 1, stepResume: 1, stepKey: 2, stepRun: 3, stepDone: 4 };
   const show = (id) => {
-    ['stepBlocked', 'stepResume', 'stepIntro', 'stepName', 'stepGithub', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone'].forEach((s) => { $(s).hidden = s !== id; });
-    $('journey').hidden = !(id in STAGE);
+    ['stepBlocked', 'stepResume', 'stepIntro', 'stepName', 'stepGithub', 'stepKey', 'stepUpdate', 'stepUpdateStart', 'stepUpdating', 'stepUpdated', 'stepRun', 'stepDone', 'stepKeyStart', 'stepKeyPin', 'stepKeyRun', 'stepKeyDone'].forEach((s) => { $(s).hidden = s !== id; });
+    $('journey').hidden = !(id in STAGE) || !!change;
     if (id in STAGE) stage(STAGE[id]);
-    $('inApp').hidden = !(browserNeeded && ['stepIntro', 'stepGithub', 'stepUpdateStart', 'stepResume'].indexOf(id) !== -1);
+    $('inApp').hidden = !(browserNeeded && ['stepIntro', 'stepGithub', 'stepUpdateStart', 'stepResume', 'stepKeyStart'].indexOf(id) !== -1);
     document.body.classList.toggle('update', id.indexOf('stepUpdat') === 0);
     document.body.classList.toggle('open', id.indexOf('stepUpdat') !== 0);
     document.body.classList.toggle('busy', id === 'stepUpdating');
@@ -108,6 +111,7 @@
   }
   const runMeter = meter('run');
   const upMeter = meter('up');
+  const kcMeter = meter('kc');
 
   // ---------------------------------------------------------------- טלפון
 
@@ -122,8 +126,10 @@
   function linkHere() {
     const url = new URL(location.origin + location.pathname);
     const grant = store.get('localStorage', GRANT_KEY);
-    const target = new URLSearchParams(location.search).get('update');
+    const now = new URLSearchParams(location.search);
+    const target = now.get('update');
     if (target) url.searchParams.set('update', target);
+    else if (now.has('newkey')) url.searchParams.set('newkey', now.get('newkey'));
     else if (grant && grant.root) url.searchParams.set('go', 'root');
     else {
       if (grant && grant.requestId) url.searchParams.set('go', grant.requestId);
@@ -136,7 +142,7 @@
   function offerBrowser() {
     if (testServer || !insideApp()) return;
     browserNeeded = true;
-    if (!$('stepIntro').hidden || !$('stepUpdateStart').hidden || !$('stepResume').hidden || !$('stepGithub').hidden) $('inApp').hidden = false;
+    if (!$('stepIntro').hidden || !$('stepUpdateStart').hidden || !$('stepResume').hidden || !$('stepGithub').hidden || !$('stepKeyStart').hidden) $('inApp').hidden = false;
     if (/Android/i.test(navigator.userAgent)) {
       const u = linkHere();
       $('openChrome').href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=com.android.chrome;end';
@@ -490,7 +496,7 @@
     const had = JSON.parse((await readFile(repo, APP_DIR + '/app.json')) || 'null');
     if (had && had.base === info.sha256 && had.name === name && had.site === site && had.logo === logoSha) return;
     if (!window.SosCommunityApp) {
-      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './community-app.js?v=20270101h'; s.onload = ok; s.onerror = no; document.head.append(s); });
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './community-app.js?v=20270101i'; s.onload = ok; s.onerror = no; document.head.append(s); });
     }
     const saved = await appKey(group.networkTag);
     const made = await window.SosCommunityApp.make({
@@ -612,7 +618,8 @@
 
   $('create').addEventListener('click', () => {
     $('create').disabled = true;
-    if (testServer) createOnTestServer();
+    if (change) keyWasSaved();
+    else if (testServer) createOnTestServer();
     else run();
   });
   $('retry').addEventListener('click', run);
@@ -744,6 +751,272 @@
   });
   $('updateRetry').addEventListener('click', runUpdate);
 
+  // ---------------------------------------------------------------- החלפת מפתח המנהל
+
+  const PIN_SIGNER = '74c4bb0fb6b87b69cc2a95a80b4b5fa616cde3f917ef1894594606d30062edfa';
+  const MAIN_TAG = 'israel-network';
+
+  /** `target`: account/repository, or '' when the owner lost the key and came here without the dashboard. */
+  function askNewKey(target) {
+    const m = UPDATE_TARGET.exec(target || '');
+    change = { target: m ? target : '' };
+    $('pageTitle').textContent = 'מפתח המנהל';
+    document.title = 'מפתח המנהל · SOS';
+    $('pageSub').textContent = '';
+    $('keyOwner').textContent = m ? m[1] : '';
+    $('keyOwnerLine').hidden = !m;
+    $('keyStart').disabled = false;
+    $('keyStart').onclick = async () => {
+      $('keyStart').disabled = true;
+      if (!(await connectGitHub({ newkey: change.target, stolen: $('keyStolen').checked }, m ? m[1] : ''))) $('keyStart').disabled = false;
+    };
+    show('stepKeyStart');
+    offerBrowser();
+  }
+  $('replaceKey').addEventListener('click', () => askNewKey(''));
+  $('replaceKeyHere').addEventListener('click', () => askNewKey(login + '/' + repo));
+
+  /** The public key that manages this copy now. The main community has no group file of its own. */
+  async function currentAdmin() {
+    if (change.main) {
+      const text = new TextDecoder().decode(fromBase64((await gh('GET', '/repos/' + SOURCE + '/contents/config.js')).data.content));
+      const keys = text.match(/'[0-9a-f]{64}'/g) || [];
+      if (keys.length !== 1) throw new Stop('לא הצלחנו לקרוא את ההגדרות של האתר');
+      return { adminPubkey: keys[0].slice(1, -1), networkTag: MAIN_TAG, name: 'SOS010' };
+    }
+    const text = await readConfig(repo);
+    const g = /networkTag/.test(text) ? JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) : null;
+    if (!g || !/^[0-9a-f]{64}$/.test(g.adminPubkey) || !/^sos-[a-z0-9-]{4,48}$/.test(g.networkTag)) throw new Stop('לא מצאנו קהילה במאגר ' + login + '/' + repo);
+    return g;
+  }
+
+  async function backToKey(params, flow) {
+    askNewKey(flow.newkey);
+    $('keyStolen').checked = flow.stolen === true;
+    if (!params.get('code')) return say('לא אישרת את החיבור ל-GitHub, ולכן המפתח לא הוחלף');
+    $('keyStart').disabled = true;
+    say('מתחבר ל-GitHub…', true);
+    try {
+      await exchangeCode(params.get('code'), flow.verifier);
+      login = String((await gh('GET', '/user')).data.login || '');
+      const m = UPDATE_TARGET.exec(flow.newkey);
+      if (m && login.toLowerCase() !== m[1].toLowerCase()) {
+        throw new Stop('התחברת ל-GitHub עם החשבון ' + login + ', אבל הקהילה שייכת לחשבון ' + m[1] + '. התנתק מ-GitHub, התחבר עם החשבון הנכון ונסה שוב');
+      }
+      change.main = login.toLowerCase() === String(HOSTING.sourceOwner).toLowerCase();
+      if (change.main) repo = HOSTING.sourceRepo;
+      else if (m) repo = m[2];
+      else {
+        const found = await findRepo();
+        if (!found.exists) throw new Stop('לא מצאנו קהילה בחשבון ' + login);
+        repo = found.name;
+      }
+      const g = await currentAdmin();
+      const sk = NT.generateSecretKey();
+      Object.assign(change, { stolen: flow.stolen === true, group: g, sk, admin: NT.getPublicKey(sk), memo: {} });
+      secretText = NT.nip19.nsecEncode(sk);
+      config = { name: cleanName(g.name) }; // for the file name and the text of the saved key
+      $('keyGroupName').textContent = config.name;
+      $('keyText').value = secretText;
+      $('keySaved').checked = false;
+      $('create').disabled = true;
+      $('create').textContent = tr(change.main ? 'המשך' : 'החלפת המפתח');
+      say('');
+      show('stepKey');
+    } catch (e) {
+      revokeToken();
+      say(e instanceof Stop ? e.message : 'החיבור ל-GitHub נכשל. נסה שוב');
+      $('keyStart').disabled = false;
+    }
+  }
+
+  function keyWasSaved() {
+    if (!change.main) return runKeyChange();
+    $('newRoot').value = change.admin;
+    show('stepKeyPin');
+    return waitForService();
+  }
+
+  const loadScript = (src) => new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => no(new Error('script'));
+    document.head.append(s);
+  });
+  let rules = null;
+  /** The same files that check the signatures in every SOS site. */
+  function loadRules() {
+    if (!rules) {
+      rules = (async () => {
+        window.SOS_ACCESS_CONTROL_V2 = true;
+        // This page belongs to no community, so every community is read as "another one".
+        window.NostrApp.NETWORK_TAG = 'sos-key-change';
+        for (const f of ['nostr-event-integrity.js', 'group-control-state.js', 'membership-state.js', 'admin-key-change.js']) await loadScript('./' + f + '?v=20270101i');
+      })();
+      rules.catch(() => { rules = null; });
+    }
+    return rules;
+  }
+
+  const pinProblem = () => {
+    const a = $('newPin').value;
+    if (!/^[0-9]{6}$/.test(a)) return a ? 'יש להזין 6 ספרות' : ' ';
+    const step = Number(a[1]) - Number(a[0]);
+    if (Array.from(a).every((c, i) => !i || Number(c) - Number(a[i - 1]) === step) && Math.abs(step) < 2) return 'הקוד פשוט מדי. בחרו קוד אחר';
+    return $('newPin2').value && $('newPin2').value !== a ? 'הקודים אינם זהים' : $('newPin2').value ? '' : ' ';
+  };
+  function checkPin() {
+    const bad = pinProblem();
+    $('pinNote').textContent = bad.trim();
+    $('pinNote').hidden = !bad.trim();
+    $('pinGo').disabled = !!bad || !change.serviceReady;
+  }
+  ['newPin', 'newPin2'].forEach((id) => $(id).addEventListener('input', checkPin));
+  $('copyRoot').addEventListener('click', () => copy(change.admin, $('newRoot')));
+  $('pinGo').addEventListener('click', () => {
+    change.pin = $('newPin').value;
+    $('newPin').value = $('newPin2').value = '';
+    runKeyChange();
+  });
+
+  /** The PIN service must know the new key before anything is signed with it. */
+  async function waitForService() {
+    say('מחכים לשינוי ב-Cloudflare…', true);
+    await loadRules();
+    while (!$('stepKeyPin').hidden && !change.serviceReady) {
+      const h = await window.SosAdminKeyChange.health(window.NostrApp.FIRST_GROUP_ADMISSION_URL);
+      if (h && String(h.rootPubkey).toLowerCase() === change.admin) {
+        if (h.communityIndex !== 1) return say('צריך קודם לעדכן את הקוד של השירות ב-Cloudflare');
+        change.serviceReady = true;
+        say('Cloudflare מוכן', true);
+        checkPin();
+      } else await sleep(POLL_MS);
+    }
+    return undefined;
+  }
+
+  /** Writes the new public key in the site. `edit`: path -> new text, or null to leave the file as it is. */
+  async function commitFiles(branch, message, paths, edit) {
+    const base = '/repos/' + login + '/' + repo;
+    const head = (await gh('GET', base + '/git/ref/heads/' + branch)).data.object.sha;
+    const root = (await gh('GET', base + '/git/commits/' + head)).data.tree.sha;
+    const tree = [];
+    for (const path of paths((await gh('GET', base + '/git/trees/' + root)).data.tree.map((t) => t.path))) {
+      const file = (await gh('GET', base + '/contents/' + path, null, [404])).data;
+      let body = file && file.content;
+      // A big file comes without its content.
+      if (file && file.sha && !body) body = (await gh('GET', base + '/git/blobs/' + file.sha)).data.content;
+      const text = body ? new TextDecoder().decode(fromBase64(body)) : '';
+      const next = text && edit(path, text);
+      if (next && next !== text) tree.push({ path, mode: '100644', type: 'blob', content: next });
+    }
+    if (!tree.length) return 0;
+    const made = (await gh('POST', base + '/git/trees', { base_tree: root, tree })).data.sha;
+    const commit = (await gh('POST', base + '/git/commits', { message, tree: made, parents: [head] })).data.sha;
+    await gh('PATCH', base + '/git/refs/heads/' + branch, { sha: commit });
+    return tree.length;
+  }
+
+  async function writeAdmin(branch) {
+    const old = change.group.adminPubkey;
+    if (!change.main) {
+      const done = await commitFiles(branch, 'New admin key', () => [CONFIG_FILE], (_p, text) => text.split(old).join(change.admin));
+      if (!done && (await readConfig(repo)).indexOf(change.admin) === -1) throw new Stop('לא הצלחנו לרשום את המפתח החדש באתר');
+      return;
+    }
+    const v = 'k' + Date.now().toString(36);
+    const stamp = new Date().toISOString();
+    let version = '';
+    await commitFiles(branch, 'New admin key', (all) => ['app-version.json', 'config.js', 'group-directory.js', 'admission-service/wrangler.toml'].concat(all.filter((p) => /\.html$/.test(p))), (path, text) => {
+      if (path === 'app-version.json') {
+        return text.replace(/("version": ")([\d.]*?)(\d+)(")/, (_m, a, b, c, d) => { version = b + (Number(c) + 1); return a + version + d; }).replace(/("buildTime": ")[^"]*/, (_m, a) => a + stamp);
+      }
+      if (!/\.html$/.test(path)) return text.split(old).join(change.admin);
+      // A new address for the changed files, so no browser keeps the old key.
+      const page = text.replace(/((?:\.\/|")(?:config|group-directory)\.js\?v=)[^&"]*/g, (_m, a) => a + v);
+      return path === 'videos.html' && version ? page.replace(/(<meta name="sos-version" content=")[^"]*/, (_m, a) => a + version) : page;
+    });
+    if ((await currentAdmin()).adminPubkey !== change.admin) throw new Stop('לא הצלחנו לרשום את המפתח החדש באתר');
+  }
+
+  const KEY_ERRORS = {
+    RELAYS: 'אין מספיק שרתים שעונים כרגע. שום דבר לא השתנה. נסה שוב בעוד כמה דקות',
+    PUBLISH: 'השרתים לא קיבלו את כל הרשומות. לחץ "נסה שוב" וזה ימשיך מאותו מקום',
+    CHECK: 'לא כל הרשומות הגיעו לשרתים. לחץ "נסה שוב" וזה ימשיך מאותו מקום',
+    READ: 'לא הצלחנו לקרוא את הגדרות הקהילה מהשרתים. שום דבר לא השתנה. נסה שוב בעוד כמה דקות',
+    PIN_WRONG: 'למפתח הזה כבר נקבע קוד אחר',
+  };
+
+  async function runKeyChange() {
+    show('stepKeyRun');
+    $('kcRetry').hidden = true;
+    say('');
+    kcMeter.reset();
+    keepAwake(true);
+    ['kcVersion', 'kcMove', 'kcSite', 'kcLive'].forEach((id) => mark(id, ''));
+    const base = '/repos/' + login + '/' + repo;
+    let now = '';
+    try {
+      now = 'kcVersion'; mark(now, 'run'); kcMeter.step(2, 10, 'שלב 1 מתוך 4', 10);
+      const info = await gh('GET', base, null, [404]);
+      if (info.status === 404 || (!change.main && !isFork(info.data))) throw new Stop('המאגר ' + login + '/' + repo + ' הוא לא עותק של SOS');
+      const branch = info.data.default_branch || 'main';
+      // The newest files know what to do with a key that was replaced.
+      if (!change.main && (await gh('POST', base + '/merge-upstream', { branch }, [409, 422])).status !== 200) {
+        throw new Stop('באתר של הקהילה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקהילה ממשיכה לעבוד');
+      }
+      const page = await gh('GET', base + '/pages', null, [404]);
+      const url = page.data && /^https:\/\/[^\s"'<>]+$/.test(page.data.html_url || '') ? page.data.html_url : siteFor(repo);
+      const site = url.endsWith('/') ? url : url + '/';
+      let index;
+      if (change.main && !change.index) {
+        if (!(await window.SosCommunityIndex.load())) throw Object.assign(new Error('index'), { code: 'RELAYS' });
+        change.index = window.NostrApp.GroupDirectory.parts();
+      }
+      if (change.main) index = change.index;
+      mark(now, 'done');
+
+      now = 'kcMove'; mark(now, 'run'); kcMeter.step(10, 12, 'שלב 2 מתוך 4', 30);
+      await loadRules();
+      const App = window.NostrApp;
+      await window.SosAdminKeyChange.run({
+        tag: change.group.networkTag, old: change.group.adminPubkey, stolen: change.stolen, sk: change.sk, relays: App.relayUrls.slice(), memo: change.memo, index,
+        pin: change.main ? { url: App.FIRST_GROUP_ADMISSION_URL, signer: PIN_SIGNER, code: change.pin } : null,
+        progress: (p) => kcMeter.step(10 + p * 50, 12 + p * 50, 'שלב 2 מתוך 4', 30),
+      });
+      mark(now, 'done');
+
+      now = 'kcSite'; mark(now, 'run'); kcMeter.step(62, 70, 'שלב 3 מתוך 4', 10);
+      await writeAdmin(branch);
+      if (!change.main) await stepApp(site, branch);
+      mark(now, 'done');
+
+      now = 'kcLive'; mark(now, 'run'); kcMeter.step(70, 97, 'שלב 4 מתוך 4', 60);
+      const live = await waitForBuild(base, (await gh('GET', base + '/git/ref/heads/' + branch)).data.object.sha);
+      mark(now, 'done');
+      revokeToken();
+      kcMeter.done();
+      change.sk.fill(0);
+      $('kcTitle').textContent = live ? 'המפתח הוחלף' : 'המפתח הוחלף, והאתר יתעדכן בדקות הקרובות';
+      $('kcServer').hidden = !change.memo.hasServer;
+      const back = new URL(change.main ? 'https://' + location.host + '/videos.html' : site);
+      back.searchParams.set('updated', String(Date.now()));
+      $('kcOpen').href = back.href;
+      show('stepKeyDone');
+    } catch (e) {
+      mark(now, 'fail');
+      kcMeter.stop('נעצר');
+      $('kcRetry').hidden = !token;
+      console.warn('[KEY-CHANGE]', (e && (e.code || e.message)) || e);
+      say(e instanceof Stop ? e.message : KEY_ERRORS[e && e.code] || 'משהו השתבש. לחץ "נסה שוב"');
+    } finally {
+      keepAwake(false);
+    }
+  }
+  $('kcRetry').addEventListener('click', runKeyChange);
+  $('kcCopy').addEventListener('click', () => copy(secretText, null, 'המפתח הועתק'));
+
   // ---------------------------------------------------------------- כניסה לדף
 
   async function backToUpdate(params, flow) {
@@ -778,6 +1051,7 @@
       return say('החיבור ל-GitHub לא הושלם. נסה שוב');
     }
     if (flow.update) return backToUpdate(params, flow);
+    if ('newkey' in flow) return backToKey(params, flow);
     if (flow.resume) return backToResume(params, flow);
     $('groupName').value = flow.name;
     $('groupAbout').value = flow.about || '';
@@ -872,6 +1146,7 @@
     }
     if (params.has('state')) return backFromGitHub(params);
     if (params.has('update')) return askUpdate(params.get('update'));
+    if (params.has('newkey')) return askNewKey(params.get('newkey'));
     if (params.has('go')) takeGrant(params);
     const open = unfinished();
     if (open) {

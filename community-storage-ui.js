@@ -104,14 +104,17 @@
       '<button type="button" class="gap-btn quiet" data-act-storage="disconnect">ניתוק</button></div></section>';
   }
 
+  const repoOf = () => (GROUP ? (App.GroupUpdate ? App.GroupUpdate.target() : GROUP.repo) : HOSTING.sourceOwner + '/' + HOSTING.sourceRepo);
+
   function draw() {
     if (!root || !root.isConnected) return;
-    const repo = GROUP ? (App.GroupUpdate ? App.GroupUpdate.target() : GROUP.repo) : HOSTING.sourceOwner + '/' + HOSTING.sourceRepo;
+    const repo = repoOf();
     const own = CS().relay();
     const open = App.connectedRelays ? App.connectedRelays(App.relayUrls) : [];
     const settled = Date.now() - shown > 6000;
     root.innerHTML =
       list('האתר', [row(host(window.location.origin)), ...(repo ? [row('github.com/' + repo, '', 'https://github.com/' + repo)] : [])]) +
+      (repo ? '<section class="gap-section" id="sosGapKey"><h3>מפתח המנהל</h3><div class="gap-actions"><button type="button" class="gap-btn quiet" data-act-storage="key">החלפת מפתח המנהל</button></div></section>' : '') +
       list('שרתי הודעות', (App.relayUrls || []).filter((u) => u !== own).map((u) => row(host(u), chip(open.indexOf(u) !== -1 ? true : settled ? false : null)))) +
       list('שרתי קבצים', FILE_SERVERS.map((u) => row(host(u), chip(alive.has(u) ? alive.get(u) : null)))) +
       ownHtml();
@@ -121,6 +124,11 @@
     const b = ev.target.closest('[data-act-storage]');
     if (!b) return undefined;
     if (b.dataset.actStorage === 'connect') return goConnect();
+    if (b.dataset.actStorage === 'key') {
+      const url = new URL('./open-group.html', HOSTING.connectPage);
+      url.searchParams.set('newkey', repoOf());
+      return window.location.assign(window.SosLang ? window.SosLang.carry(url.href) : url.href);
+    }
     return tools.run('ניתוק השרת', () => CS().set(''), 'לנתק את השרת? הקהילה תמשיך לעבוד עם השרתים הציבוריים. השרת עצמו יישאר בחשבון Cloudflare שלכם.');
   }
 

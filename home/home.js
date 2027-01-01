@@ -8,7 +8,7 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
   const t = JSON.parse($('#texts').textContent);
   const lang = document.documentElement.lang;
-  const V = '20261230b';
+  const V = '20270101j';
   const PER_PAGE = 8;
 
   // The language of this page is the choice for everything that is opened from it.

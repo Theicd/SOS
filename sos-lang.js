@@ -14,7 +14,7 @@
   const KEY = 'sos-ui-lang';
   const UI = ['he', 'en'];
   const RTL = ['he', 'ar', 'fa', 'yi', 'ur'];
-  const VERSION = '20270101h';
+  const VERSION = '20270101i';
   const doc = root.document;
   const nav = root.navigator || {};
   const HE = /[\u0590-\u05FF]/;

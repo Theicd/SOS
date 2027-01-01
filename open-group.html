@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <script src="./sos-lang.js?v=20270101h" data-flip></script>
+  <script src="./sos-lang.js?v=20270101j" data-flip></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://*.workers.dev wss:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -46,7 +46,7 @@
     .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     .sr:focus-visible+*,label.pick:has(+.sr:focus-visible){outline:2px solid var(--cyan)}
     label.field,span.field{display:block;margin:14px 0 6px;color:var(--soft)}
-    input[type=text],textarea{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:16px}
+    input[type=text],input[type=password],textarea{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:16px}
     input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     input[type=file]{width:100%;color:var(--soft);font:inherit;font-size:.92rem}
     input[type=file]::file-selector-button{font:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:12px;padding:10px 14px;margin-inline-end:10px;cursor:pointer}
@@ -179,6 +179,7 @@
         <li>מקום בטוח לשמור בו את מפתח הניהול</li>
       </ul>
       <button type="button" id="begin" class="primary">מתחילים</button>
+      <button type="button" id="replaceKey">החלפת מפתח מנהל לקהילה קיימת</button>
       <p class="note" style="margin:14px 0 0">לוקח בערך עשר דקות. הקהילה עולה לאוויר מיד, ומופיעה בשאר הקהילות אחרי אישור של SOS010.</p>
     </section>
 
@@ -230,7 +231,60 @@
       <h2>כבר יש לך קהילה בחשבון הזה</h2>
       <p>בכל חשבון GitHub אפשר לפתוח קהילה אחת.</p>
       <button type="button" id="update" class="primary">עדכון לגרסה האחרונה</button>
+      <button type="button" id="replaceKeyHere">החלפת מפתח המנהל</button>
       <a class="btn" id="existingSite" target="_blank" rel="noopener">כניסה לקהילה</a>
+    </section>
+
+    <section id="stepKeyStart" hidden>
+      <h2>החלפת מפתח המנהל</h2>
+      <p>נוצר מפתח חדש, והמפתח הקודם מפסיק לנהל את הקהילה. החברים, החסומים והמחיקות נשמרים.</p>
+      <label class="check"><input type="checkbox" id="keyStolen"> המפתח נגנב: לבטל גם את ההרשאות של שאר המנהלים</label>
+      <button type="button" id="keyStart" class="primary">המשך ל-GitHub</button>
+      <p class="note" id="keyOwnerLine" style="margin:12px 0 0">מתחברים עם חשבון GitHub של הקהילה: <b id="keyOwner" dir="ltr" style="white-space:nowrap"></b></p>
+    </section>
+
+    <section id="stepKeyPin" hidden>
+      <h2>קוד מנהל חדש</h2>
+      <label class="field" for="newPin">6 ספרות</label>
+      <input type="password" id="newPin" inputmode="numeric" autocomplete="new-password" maxlength="6" dir="ltr">
+      <label class="field" for="newPin2">שוב אותו קוד</label>
+      <input type="password" id="newPin2" inputmode="numeric" autocomplete="new-password" maxlength="6" dir="ltr">
+      <p id="pinNote" class="warn" role="status" hidden></p>
+      <h2 style="margin-top:20px">ב-Cloudflare</h2>
+      <ol class="how">
+        <li>נכנסים ל-<b dir="ltr">Workers</b> ופותחים את <b dir="ltr">sos-first-group-admission</b>.</li>
+        <li>ב-<b dir="ltr">Settings</b>, תחת <b dir="ltr">Variables</b>, עורכים את <b dir="ltr">ROOT_PUBKEY</b>.</li>
+        <li>מדביקים את הערך הזה ולוחצים <b dir="ltr">Deploy</b>.</li>
+      </ol>
+      <textarea id="newRoot" rows="2" readonly aria-label="ROOT_PUBKEY"></textarea>
+      <button type="button" id="copyRoot">העתקה</button>
+      <a class="btn" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">פתיחת Cloudflare</a>
+      <button type="button" id="pinGo" class="primary" disabled>המשך</button>
+    </section>
+
+    <section id="stepKeyRun" hidden>
+      <h2>מחליפים את המפתח</h2>
+      <p class="note">השאר את הדף פתוח.</p>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות ההחלפה" id="kcMeter"><span></span></div>
+      <p class="meter-line"><span id="kcLabel"></span><span id="kcPct" dir="ltr"></span></p>
+      <ol class="steps">
+        <li id="kcVersion">בודקים את האתר של הקהילה</li>
+        <li id="kcMove">מעבירים את ניהול הקהילה למפתח החדש</li>
+        <li id="kcSite">רושמים את המפתח החדש באתר</li>
+        <li id="kcLive">מחכים שהאתר יעלה</li>
+      </ol>
+      <button type="button" id="kcRetry" class="primary" hidden>נסה שוב</button>
+    </section>
+
+    <section id="stepKeyDone" hidden>
+      <h2 id="kcTitle">המפתח הוחלף</h2>
+      <ol class="how">
+        <li>נכנסים לקהילה ויוצאים מהחשבון הישן.</li>
+        <li>מתחברים עם המפתח החדש ששמרת.</li>
+      </ol>
+      <button type="button" id="kcCopy">העתקת המפתח החדש</button>
+      <a class="btn primary" id="kcOpen" target="_blank" rel="noopener">כניסה לקהילה</a>
+      <p class="note" id="kcServer" style="margin:12px 0 0" hidden>השרת ב-Cloudflare מחובר למפתח הישן. מחברים אותו שוב בלוח הבקרה, בלשונית "אחסון".</p>
     </section>
 
     <section id="stepUpdateStart" hidden>
@@ -294,9 +348,9 @@
   <script src="./vendor/nostr.bundle.min.js"></script>
   <script src="./config.js?v=20270101c&pkg=899p&ap=2&g=1"></script>
   <script src="./group-names.js?v=1"></script>
-  <script src="./group-directory.js?v=20261230n"></script>
+  <script src="./group-directory.js?v=20270101j"></script>
   <script src="./community-index.js?v=20261230b"></script>
   <script src="./nsfw-check.js?v=20261227nsfw6"></script>
-  <script src="./open-group.js?v=20270101h"></script>
+  <script src="./open-group.js?v=20270101j"></script>
 </body>
 </html>

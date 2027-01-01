@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Admin2fa, configure, Membership, Moderation, Policy, strictVerify, validateBeforeAttestation } from './authority.js';
-import { cosignPubkey, pepperBytes, signAttestation } from './cosign-keys.js';
+import { cosignPubkey, pepperBytes, signAttestation, signIndex } from './cosign-keys.js';
 
 /**
  * Server-authoritative admin PIN + co-sign (one instance per group: idFromName('admin-pin:' + groupId)).
@@ -29,6 +29,9 @@ const MAX_PARAMS_CHARS = 200000;
 // Instance-wide ceiling on PIN comparisons, on top of the per-principal lockout.
 const GUESS_WINDOW_MS = 60000;
 const GUESS_WINDOW_MAX = 30;
+/** What a row of the communities list may hold (group-directory.js checks the values again on every client). */
+const INDEX_FIELDS = { networkTag: 60, name: 40, url: 300, category: 20, requestId: 32, admin: 64 };
+const INDEX_MAX_ROWS = 1000;
 const ACTIONS = new Set(['params', 'session', 'enroll', 'verify', 'cosign', 'lock']);
 
 const enc = new TextEncoder();
@@ -77,6 +80,20 @@ export function delayForFailures(n) {
 
 function capsOf(state, pk) {
   return state && state.capabilities && Array.isArray(state.capabilities[pk]) ? state.capabilities[pk] : [];
+}
+
+function indexRows(groups) {
+  if (!Array.isArray(groups) || groups.length > INDEX_MAX_ROWS) throw fail('INVALID', 'BAD_INDEX');
+  return groups.map((g) => {
+    if (!g || typeof g !== 'object' || Array.isArray(g)) throw fail('INVALID', 'BAD_INDEX');
+    const row = {};
+    Object.keys(g).forEach((k) => {
+      if (k === 'on' || k === 'isNew') row[k] = g[k] === true;
+      else if (INDEX_FIELDS[k] && typeof g[k] === 'string' && g[k].length <= INDEX_FIELDS[k]) row[k] = g[k];
+      else throw fail('INVALID', 'BAD_INDEX');
+    });
+    return row;
+  });
 }
 
 function strictContent(ev) {
@@ -367,6 +384,13 @@ export class AdminPinAuthority extends DurableObject {
 
     // cosign
     await this.requireSession(principal, params.sessionId, nowMs);
+    if (params.index !== undefined) {
+      // The list of communities belongs to the main admin alone, and needs the PIN like every other admin action.
+      if (principal !== root) throw fail('UNAUTHORIZED', 'NOT_ADMIN');
+      const { part, groups: rows } = params.index || {};
+      if (!/^[0-9a-f]$/.test(String(part))) throw fail('INVALID', 'BAD_INDEX');
+      return out('COSIGNED', { event: signIndex(this.env, String(part), indexRows(rows), root, this.indexTime(part, nowMs)) });
+    }
     const ev = params.event;
     if (!ev || typeof ev !== 'object') throw fail('INVALID', 'NO_EVENT');
     if (Admin2fa().PRIVILEGED_EVENT_KINDS.indexOf(ev.kind) === -1) throw fail('INVALID', 'KIND_NOT_COSIGNABLE');
@@ -399,6 +423,13 @@ export class AdminPinAuthority extends DurableObject {
       })
     );
     return out('COSIGNED', { attestation, stepUp, operations });
+  }
+
+  /** Two changes in the same second still have an order. */
+  indexTime(part, nowMs) {
+    this.indexAt = this.indexAt || {};
+    this.indexAt[part] = Math.max(Math.floor(nowMs / 1000), (this.indexAt[part] || 0) + 1);
+    return this.indexAt[part];
   }
 
   /** Test-only shape check; never returns salts, verifiers or session ids. */

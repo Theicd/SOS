@@ -399,6 +399,8 @@
       inviteEventId: body.inviteEventId || null,
       createdAt: Number(body.createdAt) || event.created_at,
       isRootCheckpoint: isRootCheckpointTransition(body.transition),
+      // Removed by the main admin, but what was published until this moment stays (the admin key was replaced).
+      contentUntil: isRootCheckpointTransition(body.transition) && body.status === STATUS.REMOVED && Number.isInteger(body.contentUntil) ? body.contentUntil : 0,
     });
   }
 
@@ -802,6 +804,7 @@
       transition: lastMeta.transition,
       inviteEventId: lastMeta.inviteEventId,
       createdAt: lastMeta.createdAt,
+      contentUntil: lastMeta.contentUntil || 0,
       carriedForward: live.carriedForward,
     });
     bucket.record = record;
@@ -849,6 +852,13 @@
   }
   function isConflictMember(pubkey) {
     return getMemberState(pubkey) === STATUS.CONFLICT;
+  }
+
+  /** Until when the content of a removed member stays, or 0. */
+  function contentUntil(pubkey) {
+    const bucket = members.get(memberKey(pubkey));
+    const r = bucket && bucket.record;
+    return r && r.status === STATUS.REMOVED ? r.contentUntil || 0 : 0;
   }
 
   function inBlockedPubkeys(pubkey, controlState) {
@@ -1114,7 +1124,7 @@
    * The state of members of another group (pubkey -> status), by the same rules, from that group's signed events and its
    * control record. Nothing is stored and this group's members are not touched.
    */
-  function readOtherGroup(eventList, controlState) {
+  function readOtherGroup(eventList, controlState, kept) {
     const out = new Map();
     const own = membershipBoundKey || resolveGroupId();
     if (!controlState || !controlState.groupId || controlState.groupId === own) return out;
@@ -1129,7 +1139,9 @@
       bindMembershipStore(controlState.groupId);
       found.forEach((events, pk) => {
         ensureMemberBucket(pk).events = events;
-        out.set(pk, reconstructMember(pk, controlState).status);
+        const r = reconstructMember(pk, controlState);
+        out.set(pk, r.status);
+        if (kept && r.record && r.record.contentUntil && r.status === STATUS.REMOVED) kept.set(pk, r.record.contentUntil);
       });
       members.clear();
     } finally {
@@ -1445,6 +1457,7 @@
     ingestMembershipEvents,
     rebuildFromEvents,
     readOtherGroup,
+    contentUntil,
     reconstructMember,
     recomputeAll,
     clearTips,

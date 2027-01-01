@@ -52,7 +52,7 @@
   async function show() {
     if (current.id && !App.hasFeedPost(current.id) && !App.deletedEventIds?.has(current.id)) {
       const found = await App.pool.querySync(App.relayUrls, { ids: [current.id] });
-      const post = (found || []).find((ev) => ev.id === current.id && ev.kind === 1 && ev.pubkey === admin()
+      const post = (found || []).find((ev) => ev.id === current.id && ev.kind === 1
         && (ev.tags || []).some((t) => t[0] === 't' && t[1] === tag()) && App.strictVerifyNostrEvent(ev));
       if (post) await App.showGroupPosts([{ event: post, group: '' }]);
     }
