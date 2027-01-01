@@ -80,14 +80,41 @@
   const PAGE_START_SEC = Math.floor(Date.now() / 1000);
   const REPLAY_SLACK_SEC = 15;
   let lastGestureAt = 0;
+  const HIDDEN_PAGE = window.__sosBackgroundPage === true; // the closed Android app: answers the others, never calls them
+
+  // People whose phone answered that its app can be woken. They are asked also when they were not seen for a while.
+  const WAKES_KEY = 'sos_chat_wakes_v1';
+  const WAKES_KEEP_MS = 30 * 86400000;
+  const WAKE_AGAIN_MS = 10 * 60000;
+  const WAKE_WAIT_MS = 25000;
+  const wakeFailedAt = new Map();
+  let wakes = {};
+  try { wakes = JSON.parse(localStorage.getItem(WAKES_KEY) || '{}') || {}; } catch (_) { wakes = {}; }
+  const appWakes = (() => {
+    if (HIDDEN_PAGE) return true;
+    try { return window.SosNativeShell?.wakesForPeople?.() === true; } catch (_) { return false; }
+  })();
+  function noteWakes(k) {
+    wakeFailedAt.delete(k);
+    if (Date.now() - (wakes[k] || 0) < 86400000) return;
+    wakes[k] = Date.now();
+    const keep = Object.entries(wakes).filter(([, at]) => Date.now() - at < WAKES_KEEP_MS).sort((a, b) => b[1] - a[1]).slice(0, 300);
+    wakes = Object.fromEntries(keep);
+    try { localStorage.setItem(WAKES_KEY, JSON.stringify(wakes)); } catch (_) {}
+  }
+  /** Worth asking for a direct link although this person's app looks closed. */
+  function mayWake(peer) {
+    const k = String(peer || '').toLowerCase();
+    return Date.now() - (wakes[k] || 0) < WAKES_KEEP_MS && Date.now() - (wakeFailedAt.get(k) || 0) > WAKE_AGAIN_MS;
+  }
 
   /** True when a person is using this page and the link was not moved to another page since they last touched it. */
   function pageInUse(k) {
-    if (window.__sosP2pHeadless || document.visibilityState !== 'visible') return false;
+    if (HIDDEN_PAGE || window.__sosP2pHeadless || document.visibilityState !== 'visible') return false;
     const s = k ? peers.get(k) : null;
     return !(s && s.movedAt) || lastGestureAt > s.movedAt;
   }
-  function pageTag(k) { return { pid: PAGE_ID, use: pageInUse(k) ? 1 : 0 }; }
+  function pageTag(k) { return { pid: PAGE_ID, use: pageInUse(k) ? 1 : 0, app: appWakes ? 1 : undefined }; }
   function cleanPid(d) { return d && typeof d.pid === 'string' && /^[0-9a-f]{12}$/.test(d.pid) ? d.pid : ''; }
 
   // חלק מצב (chat-p2p-datachannel.js) – per-peer connections | HYPER CORE TECH
@@ -523,6 +550,13 @@
     try { if (typeof App.onChatDataChannelClosed === 'function') App.onChatDataChannelClosed(k); } catch (_) {}
   }
 
+  /** The closed app lets go of a link that nobody uses. The other side asks again when it is needed. */
+  function rest(peer) {
+    const k = String(peer || '').toLowerCase();
+    const s = getPS(k);
+    if (s && s.dc) release(k, s);
+  }
+
   /** The other person moved to another of their pages. */
   function onMoved(k) {
     const s = getPS(k);
@@ -749,14 +783,15 @@
   }
 
   // חלק offer נכנס (chat-p2p-datachannel.js) – רק responder מטפל ב-offers (אין עוד glare) | HYPER CORE TECH
-  async function onOffer(peer,offer,late) {
+  async function onOffer(peer,offer,late,early) {
     const k=peer.toLowerCase(), s=ensPS(k);
     if(!mayConnect(k)) return;
     const pid=cleanPid(offer);
     if(typeof offer.to==='string'&&offer.to&&offer.to!==PAGE_ID) return; // meant for another page of this account
     if(!amInitiator(k)&&!late&&!offer.to&&!pageInUse(k)) {
       if(s.passiveT) clearTimeout(s.passiveT);
-      s.passiveT=setTimeout(()=>{ s.passiveT=null; onOffer(k,offer,true).catch(()=>{}); },PASSIVE_DELAY_MS);
+      s.earlyCands=[]; // the addresses of this offer arrive before it is answered
+      s.passiveT=setTimeout(()=>{ s.passiveT=null; const early=s.earlyCands; s.earlyCands=null; onOffer(k,offer,true,early).catch(()=>{}); },PASSIVE_DELAY_MS);
       return;
     }
     const open=s.status==='connected'&&s.dc&&s.dc.readyState==='open';
@@ -778,7 +813,7 @@
     s.lastOfferId=oid||s.lastOfferId;
     if(s.dc){s.dc.onopen=null;s.dc.onclose=null;s.dc.onerror=null;s.dc.onmessage=null;}
     if(s.pc){s.pc.onconnectionstatechange=null;s.pc.oniceconnectionstatechange=null;try{s.pc.close();}catch{}}
-    s.init=false; s.remoteCandsBuf=[]; clearPhaseTimer(s); clearGraceTimer(s);
+    s.init=false; s.remoteCandsBuf=Array.isArray(early)?early.slice(0,256):[]; clearPhaseTimer(s); clearGraceTimer(s);
     { const t=trk(k); if(t) t.resetAttempt(); }
     const pc=createPC(k);
     await pc.setRemoteDescription({type:offer.type,sdp:offer.sdp});
@@ -823,7 +858,9 @@
 
   // חלק ICE נכנס (chat-p2p-datachannel.js) – אם אין remote description, שומר בבאפר ומחיל אחרי setRemoteDescription | HYPER CORE TECH
   async function onCands(peer,cands) {
-    const s=getPS(peer.toLowerCase()); if(!s||!s.pc) return;
+    const s=getPS(peer.toLowerCase());
+    if(s&&s.passiveT&&s.earlyCands) s.earlyCands.push(...cands.filter(Boolean));
+    if(!s||!s.pc) return;
     { const e=ev(peer); e.remoteCandidates=(e.remoteCandidates||0)+cands.filter(Boolean).length; }
     if(!s.pc.remoteDescription) { s.remoteCandsBuf.push(...cands.filter(Boolean)); return; }
     for(const c of cands){ if(!c) continue; try{await s.pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){console.warn('[DC] ICE:',e);} }
@@ -871,7 +908,8 @@
     return Promise.resolve(App.SosCryptoSigner.nip04Decrypt(author, content));
   }
 
-  async function handleSig(event) {
+  /** `woke`: the phone was woken by this signal, so it is older than the page that answers it. */
+  async function handleSig(event, woke) {
     const eventId = event && event.id ? String(event.id).slice(0, 8) : '';
     sigTrace('SIG_EVENT_OBSERVED', 'id=' + eventId);
     if (!event || typeof event !== 'object' || !event.pubkey) { sigTrace('SIG_DROPPED', 'reason=MALFORMED id=' + eventId); return; }
@@ -884,7 +922,7 @@
     if (!pTag || hex64(pTag[1]) !== local) { sigTrace('SIG_DROPPED', 'reason=TARGET_MISMATCH id=' + eventId); return; }
     sigTrace('SIG_TARGET_MATCH', 'local=' + local.slice(0, 8) + ' id=' + eventId);
     // some relays replay the last hour; signals from before this page opened belong to links that are gone
-    if (!subReady && (Number(event.created_at) || 0) < PAGE_START_SEC - REPLAY_SLACK_SEC) { sigTrace('SIG_DROPPED', 'reason=REPLAYED id=' + eventId); return; }
+    if (!subReady && woke !== true && (Number(event.created_at) || 0) < PAGE_START_SEC - REPLAY_SLACK_SEC) { sigTrace('SIG_DROPPED', 'reason=REPLAYED id=' + eventId); return; }
     const author = hex64(event.pubkey);
     if (!author || author === local) { sigTrace('SIG_DROPPED', 'reason=SELF_ENDPOINT id=' + eventId); return; }
     const Session = window.SosAccountSession;
@@ -954,7 +992,7 @@
       // need-offer: תוכן אופציונלי; אין יצירת PC לפני throttle ב-nudgeInitiator | HYPER CORE TECH
       if (data != null && (typeof data !== 'object' || Array.isArray(data))) return;
     }
-    if (data && !Array.isArray(data)) data.age = evAge;
+    if (data && !Array.isArray(data)) { data.age = evAge; if (data.app === 1) noteWakes(peer); }
     const s = ensPS(peer);
     if (event.id && s.seen.has(event.id)) return;
     if (event.id) {
@@ -983,8 +1021,11 @@
   // חלק הודעות P2P (chat-p2p-datachannel.js) – קבלה ושליחה + keepalive ping/pong | HYPER CORE TECH
   const CHAT_FILE_TYPES = ['file-complete-ack','file-resend-request','file-ready','file-offer','p2p-secure-file-offer','chunk-meta','chunk-ack','ack','file-resend-failed'];
 
+  const QUIET_MSG = /^\{"type":"(ping|pong|chat_presence|p2p-event-|peer-exchange|p2p-secure-cap)/;
+
   function onMsg(peer,raw) {
     ev(peer).lastPeerRxAt = Date.now();
+    { const s = getPS(peer.toLowerCase()); if (s && !(typeof raw === 'string' && QUIET_MSG.test(raw.slice(0, 40)))) s.usedAt = Date.now(); }
     try {
       if (raw instanceof ArrayBuffer || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(raw)) || (typeof Blob !== 'undefined' && raw instanceof Blob)) {
         const s = getPS(peer.toLowerCase());
@@ -1196,6 +1237,7 @@
   // חלק reconnect (chat-p2p-datachannel.js) – חיבור מחדש אוטומטי | HYPER CORE TECH
   function maybeReconn(k) {
     k=k.toLowerCase(); const s=ensPS(k);
+    if(HIDDEN_PAGE) return; // the person who wants the link asks again
     if(s.reconnT) return; if(s.reconnN>=MAX_RECONN) return;
     { const t=trk(k); if(t&&t.failure&&t.failure.code==='NETWORK_ENVIRONMENT_BLOCKED'){ console.log(`[DC] skip reconn network-blocked peer=${k.slice(0,8)}`); return; } }
     try {
@@ -1237,7 +1279,7 @@
       sigFilters=[{kinds:[SIG_KIND],'#p':sigTargets,since:Math.floor(Date.now()/1000)-SIG_SINCE_SEC}];
       sigOpenedAt=Date.now();
       sigSub=App.pool.subscribeMany(App.relayUrls,sigFilters,{
-        onevent:handleSig, oneose:()=>{lastSigAt=Date.now();subReady=true;sigTrace('SIG_SUBSCRIPTION_ACTIVE', 'local=' + localEndpointPub().slice(0, 8));console.log('[DC] ✅ sub ready');}
+        onevent:(e)=>handleSig(e), oneose:()=>{lastSigAt=Date.now();subReady=true;sigTrace('SIG_SUBSCRIPTION_ACTIVE', 'local=' + localEndpointPub().slice(0, 8));console.log('[DC] ✅ sub ready');}
       }); lastSigAt=Date.now();
     } catch(e){ console.warn('[DC] sub fail:',e); }
   }
@@ -1406,7 +1448,9 @@
     if (isHealthy(k)) return { ok: true, reused: true, state: 'DC_OPEN', waitedMs: 0 };
     if (!isValidPeerKey(k) || !C) return { ok: false, failure: 'UNKNOWN_P2P_FAILURE', negotiationStarted: false, waitedMs: 0 };
     const pollMs = o.pollMs || 100;
-    const capMs = o.maxTotalMs || (C.deadline('ANSWER_WAIT', 'hard') + C.deadline('ICE_CONNECT', 'hard') + C.deadline('DC_OPEN', 'hard'));
+    const wakeable = mayWake(k); // a phone whose app is closed needs a moment to wake up
+    const answerMs = wakeable ? Math.max(WAKE_WAIT_MS, C.deadline('ANSWER_WAIT', 'hard')) : C.deadline('ANSWER_WAIT', 'hard');
+    const capMs = o.maxTotalMs || (answerMs + C.deadline('ICE_CONNECT', 'hard') + C.deadline('DC_OPEN', 'hard'));
     let softActed = false;
     const t = trk(k);
     while (true) {
@@ -1424,13 +1468,14 @@
         if (!softActed && e.publishOk === true && waited >= C.deadline('ANSWER_WAIT', 'soft')) {
           softActed = true;
           const off = C.decidePeerOffline(Object.assign(failureEvidence(k), { answerDeadlineExpired: true }));
-          if (off.decision === 'OFFLINE_LIKELY' && o.allowEarlyOffline !== false) {
+          if (off.decision === 'OFFLINE_LIKELY' && !wakeable && o.allowEarlyOffline !== false) {
             const code = t.fail('PEER_OFFLINE', { detail: 'soft_offline' });
             return { ok: false, failure: code, negotiationStarted: false, phase: 'ANSWER_WAIT', waitedMs: waited };
           }
           if (!amInitiator(k)) { try { await requestOfferFromInitiator(k); } catch (_) {} }
         }
-        if (waited >= C.deadline('ANSWER_WAIT', 'hard')) {
+        if (waited >= answerMs) {
+          wakeFailedAt.set(k, Date.now());
           const code = failPeer(k, null, 'answer_deadline');
           return { ok: false, failure: code, negotiationStarted: false, phase: 'ANSWER_WAIT', waitedMs: waited };
         }
@@ -1495,11 +1540,12 @@
     return { active: !!sigSub, local: String(localEndpointPub() || '').slice(0, 8) };
   }
 
-  App.dataChannel={ pageId: PAGE_ID, remotePageId: (p) => (getPS(String(p || '')) || {}).remotePid || '', connect, forceConnect, drop, send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
+  App.dataChannel={ pageId: PAGE_ID, remotePageId: (p) => (getPS(String(p || '')) || {}).remotePid || '', connect, forceConnect, drop, rest, mayWake, ingestRelaySignal: (e) => handleSig(e, true), send, sendJson, isConnected:isConn, isHealthy, getDiagnostics, waitForOpen, getStatus:status, init:lazyInit, resumeStandby, getChatPC, getChatDC, subscribeIncomingMessages, ingestSignal: ingestLocalSignal, amInitiator, ensureSignalSubscription, _peers:peers, verifyIncomingRelayEvent: verifyIncomingP2pRelayEvent };
   hookMeshReceiver();
 
   // חלק lazy trigger (chat-p2p-datachannel.js) – אתחול כשפותחים צ'אט / headless | HYPER CORE TECH
   function setupLazy(){
+    if(HIDDEN_PAGE) return; // background-chat.js starts it
     const btn=document.getElementById('chatToggle')||document.querySelector('[data-chat-toggle]');
     if(btn) btn.addEventListener('click',lazyInit,{once:true});
     if(App.pool&&App.publicKey&&!App.guestMode) setTimeout(lazyInit,15000);

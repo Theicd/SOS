@@ -271,9 +271,14 @@
     }
   }
 
+  /** The closed app gives files only on Wi-Fi with enough battery. A chat file may have woken it on mobile data. */
+  function notNow() {
+    try { return window.__sosBackgroundPage === true && window.SosBackground?.mayWorkInBackground?.() === false; } catch (_) { return false; }
+  }
+
   /** Files pass between users all the time, also while SO-CALL is open. Only a call and a file of the chat itself come first. */
   function shouldDeferFeedMedia(peerKey) {
-    return window.__sosHistSyncActive === true || isInCall() || hasChatFileTransfer(peerKey);
+    return window.__sosHistSyncActive === true || isInCall() || notNow() || hasChatFileTransfer(peerKey);
   }
 
   function abortFeedChatDcForPeer(peerKey, reason) {
@@ -473,7 +478,7 @@
   
   // בדיקה אם מותר לבצע פעולות P2P (רק למנהיג)
   function isP2PAllowed() {
-    return state.isLeader;
+    return state.isLeader && !notNow();
   }
 
   const logState = {
@@ -3684,7 +3689,7 @@
   // חלק P2P (p2p-video-sharing.js) – טיפול בבקשת קובץ
   async function handleFileRequest(peerPubkey, data) {
     const { offer, hash, connectionId } = data;
-    if ((App.ChatConsent && App.ChatConsent.isBlocked(peerPubkey)) || isInCall()) return;
+    if ((App.ChatConsent && App.ChatConsent.isBlocked(peerPubkey)) || isInCall() || notNow()) return;
 
     log('request', `🔧 מטפל בבקשת קובץ`, {
       peer: peerPubkey.slice(0, 16) + '...',

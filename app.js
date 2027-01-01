@@ -113,7 +113,7 @@
 
   async function publishLoginActivity() {
     // חלק מדדי שימוש (app.js) – שולח אירוע kind 1050 עם תג login כדי להזין את לוח הגידול | HYPER CORE TECH
-    if (App._loginMetricPublished) {
+    if (App._loginMetricPublished || window.__sosBackgroundPage) { // the closed Android app is not a visit
       return;
     }
     if (

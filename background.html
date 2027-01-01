@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <!-- The hidden page of the Android app: no screen, no calls and no chat. It only keeps the next posts and shares them. -->
+  <!-- The hidden page of the Android app: no screen and no calls. It keeps the next posts and shares them, and receives a file that a contact sends. -->
   <script>window.__sosBackgroundPage = true;</script>
   <script src="./sos-lang.js?v=20261230n"></script>
   <script src="./group-config.js"></script>
@@ -42,10 +42,10 @@
   <script src="./pinned-post.js?v=20261230o" defer></script>
   <script src="./p2p-event-sync.js?v=20270101c" defer></script>
   <script src="./guest-p2p-key-vault.js?v=20261228b" defer></script>
-  <script src="./p2p-video-sharing.js?v=20270101d" defer></script>
+  <script src="./p2p-video-sharing.js?v=20270101e" defer></script>
   <script src="./p2p-peer-exchange.js?v=20260916sec18" defer></script>
   <script src="./p2p-metadata-transfer.js" defer></script>
-  <script src="./app.js?v=20270101c&pkg=899s26&k=1" defer></script>
+  <script src="./app.js?v=20270101e&pkg=899s26&k=1" defer></script>
   <script src="./sos-crypto-signer.js?v=20261019&pkg=899s38" defer></script>
   <script src="./sos-crypto-worker-vault.js?v=20261019&pkg=899s38" defer></script>
   <script src="./feed-seal.js?v=20261206vid4" defer></script>
@@ -63,5 +63,24 @@
   <script src="./sos-account-session.js?v=20261029rev2&pkg=899s60" defer></script>
   <script src="./relay-health.js?v=20260929cr1" defer></script>
   <script src="./background-keeper.js?v=20270101d" defer></script>
+  <script src="./background-chat.js?v=20270101e" defer></script>
+  <!-- Loaded only when a person sends a file or asks for a direct link while the app is closed -->
+  <template id="chatScripts">
+    <script src="./media-file-e2ee.js?v=20260916media1"></script>
+    <script src="./media-server-e2ee.js?v=20261016&pkg=899s34"></script>
+    <script src="./chat-state.js?v=20261231g"></script>
+    <script src="./chat-e2ee.js?v=20260929cb1"></script>
+    <script src="./chat-secure-epoch.js?v=20260916media1"></script>
+    <script src="./chat-consent.js?v=20261224e1"></script>
+    <script src="./chat-file-safety.js?v=1"></script>
+    <script src="./chat-service.js?v=20270101e"></script>
+    <script src="./chat-file-transfer-state.js?v=20261016&pkg=899s34"></script>
+    <script src="./chat-file-transfer-service.js?v=20260917chatrec1"></script>
+    <script src="./p2p-connection-state.js?v=899"></script>
+    <script src="./chat-p2p-file.js?v=20270101e"></script>
+    <script src="./chat-media-renderer.js?v=20261224c1"></script>
+    <script src="./chat-p2p-secure-v2.js?v=20261019&pkg=899s47"></script>
+    <script src="./chat-p2p-datachannel.js?v=20270101e"></script>
+  </template>
 </body>
 </html>

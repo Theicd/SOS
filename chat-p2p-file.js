@@ -127,6 +127,7 @@
     const row = typeof App.getChatPresence === 'function' ? App.getChatPresence(presencePeer) : null;
     if (!row || !row.lastPresenceAt) return false;
     if (row.online === true) return false;
+    if (App.dataChannel?.mayWake?.(endpoint)) return false; // the closed app of this person wakes up and answers
     const ttl = Number(App.PRESENCE_ONLINE_TTL_MS) || 90000;
     return (Date.now() - Number(row.lastPresenceAt)) > ttl;
   }
@@ -1736,6 +1737,7 @@
             console.warn('[SECURITY/PARSE_REJECT] kind=dc type=p2p-secure-file-offer reason=no_module');
             return;
           }
+          recentIncomingFileOffers.set(peerKey, Date.now()); // the first pieces may arrive while the offer is still being opened: they wait
           App.P2pSecureV2.decryptFileOfferFromDc(peerKey, msg).then(async (offer) => {
             const Session = window.SosAccountSession;
             if (Session && typeof Session.classifyP2pSignalAuthor === 'function') {
@@ -2222,6 +2224,8 @@
         qaNote('offer-ignored-completed', { fileId });
         return;
       }
+      // the servers repeat the offers of the last minutes to a page that has just opened
+      if ((App.getChatMessages?.(senderKey) || []).some((m) => m && m.id === `p2p-recv-${fileId}`)) return;
       const DC = App.dataChannel;
       if (offerData.page && DC && offerData.page !== DC.pageId && typeof App.sendP2PSignal === 'function') {
         if (relayCopyAsked.has(fileId)) return;
@@ -2256,6 +2260,9 @@
         logicalMessageId: typeof offerLogical === 'string' ? offerLogical.slice(0, 180) : '',
         snapshotId: typeof offerSnapshot === 'string' ? offerSnapshot.slice(0, 80) : '',
       };
+      // the number of a piece may arrive just before its file is known, and the piece itself just after
+      const waiting = lastChunkMeta.get(senderKey);
+      if (waiting && waiting.fileId === fileId) transfer.expectedChunk = waiting.index;
       activeTransfers.set(fileId, transfer);
       qaNote('offer-reserved', { fileId });
 

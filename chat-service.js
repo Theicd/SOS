@@ -2867,6 +2867,7 @@
 
   // חלק המתנה לקאש (chat-service.js) – ממתין לטעינת lastSyncTs לפני סנכרון | HYPER CORE TECH
   async function handlePoolReady() {
+    if (window.__sosBackgroundPage === true) return; // the closed app shows message notifications by itself
     const pool = ensurePoolReady();
     if (!pool) {
       return;
