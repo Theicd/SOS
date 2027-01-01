@@ -1,4 +1,6 @@
-﻿plugins {
+﻿import java.util.Properties
+
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
@@ -6,6 +8,13 @@
 val hasGoogleServices = file("google-services.json").exists()
 if (hasGoogleServices) {
     apply(plugin = "com.google.gms.google-services")
+}
+
+// The key that signs the published app. It stays on the computer of the project's owner, outside the project folder.
+// Without it the app is built with Android's ordinary test key, which cannot update the published one.
+val sosKey = Properties().apply {
+    val file = rootDir.resolve("../../SOS-KEY/sos-key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -16,9 +25,9 @@ android {
         applicationId = "com.sos010.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 151
-        versionName = "1.0.150"
-        buildConfigField("String", "SOS_START_URL", "\"https://sos010.com/videos.html?shell=150\"")
+        versionCode = 152
+        versionName = "1.0.151"
+        buildConfigField("String", "SOS_START_URL", "\"https://sos010.com/videos.html?shell=151\"")
         buildConfigField("boolean", "HAS_FCM", hasGoogleServices.toString())
         buildConfigField("boolean", "SECURE_CALL_FAST_VERIFIER", "true")
         // F6J-R1: native security stack is always compiled; dark rollout = limited install + no WebView migration entry yet
@@ -29,19 +38,21 @@ android {
     }
 
     signingConfigs {
-        create("upload") {
-            storeFile = file("keystore/sos-upload.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (sosKey.containsKey("storePassword")) {
+            create("upload") {
+                storeFile = rootDir.resolve("../../SOS-KEY/sos.keystore")
+                storePassword = sosKey.getProperty("storePassword")
+                keyAlias = sosKey.getProperty("keyAlias")
+                keyPassword = sosKey.getProperty("storePassword")
+            }
         }
     }
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("upload")
+            signingConfig = signingConfigs.getByName("debug")
         }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("upload")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }

@@ -1,11 +1,11 @@
 {
-    "url": "https://sos010.com/downloads/SOS-1.0.150.apk",
+    "url": "https://sos010.com/downloads/SOS-1.0.151.apk",
     "published": true,
     "releasedAt": "2027-01-01",
-    "version": "1.0.150",
-    "sha256": "3E736F0EC820073A5F930F2CBD4B20C667978F96C20DC99E789C5532E21D868A",
+    "version": "1.0.151",
+    "sha256": "275681DF2A59A8202F45370B44E4CE14D3136D3E3DC6DDDA024EF833619AB1D0",
     "channel": "production",
-    "note": "The production APK is the tracked file downloads/SOS-1.0.150.apk. Download it from the site.",
-    "versionCode": 151,
-    "file": "SOS-1.0.150.apk"
+    "note": "The production APK is the tracked file downloads/SOS-1.0.151.apk. Download it from the site.",
+    "versionCode": 152,
+    "file": "SOS-1.0.151.apk"
 }
