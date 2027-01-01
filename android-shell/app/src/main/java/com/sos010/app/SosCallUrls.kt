@@ -9,10 +9,10 @@ object SosCallUrls {
             "video", "v", "v-offer" -> "video"
             else -> "voice"
         }
-        return "https://sos010.com/videos.html?incomingCall=$type"
+        return SosCommunity.page("videos.html?incomingCall=$type")
     }
 
-    fun warmPage(): String = BuildConfig.SOS_START_URL
+    fun warmPage(): String = SosCommunity.startUrl
 
     /** Bundled minimal verifier — never videos.html / feed / WebTorrent. */
     fun verifierAssetUrl(): String =

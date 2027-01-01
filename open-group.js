@@ -429,6 +429,109 @@
     await gh('PATCH', base + '/git/refs/heads/main', { sha: commit });
   }
 
+  // ---------------------------------------------------------------- the community's Android app
+
+  const APP_DIR = 'android-app';
+  const KEY_REPO = 'sos-app-key';
+  const APP_WAIT_MS = 5 * 60 * 1000;
+  const fromBase64 = (s) => Uint8Array.from(atob(String(s).replace(/\s/g, '')), (c) => c.charCodeAt(0));
+
+  async function readFile(name, path) {
+    const r = await gh('GET', '/repos/' + login + '/' + name + '/contents/' + path, null, [404]);
+    return r.status === 200 && r.data && r.data.content ? new TextDecoder().decode(fromBase64(r.data.content)) : '';
+  }
+
+  /**
+   * The key that signs the app waits in a private repository of the community's owner: without it nobody, SOS included,
+   * can publish an update for this app. A repository that is not private never receives a key.
+   */
+  async function appKey(tag) {
+    const file = 'key-' + tag + '.json';
+    const path = '/repos/' + login + '/' + KEY_REPO;
+    const info = await gh('GET', path, null, [404]);
+    if (info.status === 404) {
+      const made = await gh('POST', '/user/repos', { name: KEY_REPO, private: true, description: 'Signing key of the community app. Keep this repository private and do not delete it.' });
+      if (!made.data || made.data.private !== true) throw new Error('key repository');
+      return { key: null, file, path };
+    }
+    if (info.data.private !== true) throw new Error('key repository is public');
+    const text = await readFile(KEY_REPO, file);
+    return { key: text ? JSON.parse(text) : null, file, path };
+  }
+
+  /** The newest SOS app, which every community's app is made of. */
+  async function baseApp() {
+    const get = async (url) => {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('base app');
+      return res;
+    };
+    const info = await (await get('./apk-version.json')).json();
+    if (!/^SOS-[\d.]+\.apk$/.test(info.file || '') || !(Number(info.versionCode) >= 151)) throw new Error('base app version');
+    return {
+      info,
+      load: async () => {
+        const data = await (await get('./downloads/' + info.file)).arrayBuffer();
+        if ((await window.SosCommunityApp.sha256(data)) !== String(info.sha256).toLowerCase()) throw new Error('base app file');
+        return data;
+      },
+    };
+  }
+
+  /** Puts the app of this community in its site, when there is a new version or the name, the logo or the address changed. */
+  async function makeApp(site, branch, still) {
+    const base = '/repos/' + login + '/' + repo;
+    const text = await readConfig(repo);
+    const group = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    const name = cleanName(group.name);
+    const pic = group.logo ? (await gh('GET', base + '/contents/' + LOGO_FILE, null, [404])).data : null;
+    const logoSha = (pic && pic.sha) || '';
+    const { info, load } = await baseApp();
+    const had = JSON.parse((await readFile(repo, APP_DIR + '/app.json')) || 'null');
+    if (had && had.base === info.sha256 && had.name === name && had.site === site && had.logo === logoSha) return;
+    if (!window.SosCommunityApp) {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './community-app.js?v=20270101h'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    }
+    const saved = await appKey(group.networkTag);
+    const made = await window.SosCommunityApp.make({
+      base: await load(), name, tag: group.networkTag, url: site, logo: pic && pic.content ? 'data:image/png;base64,' + pic.content.replace(/\s/g, '') : '', key: saved.key,
+    });
+    const json = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o, null, 2) + '\n')));
+    // First the key, so there is never an app whose key was lost.
+    if (!saved.key) await gh('PUT', saved.path + '/contents/' + saved.file, { message: 'Signing key', content: json(made.key) });
+    const file = (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'community') + '-' + info.version + '.apk';
+    const app = {
+      version: info.version, versionCode: info.versionCode, file, package: made.pkg, sha256: await window.SosCommunityApp.sha256(made.apk),
+      name, site, logo: logoSha, base: info.sha256,
+    };
+    const blob = (await gh('POST', base + '/git/blobs', { content: window.SosCommunityApp.toB64(made.apk), encoding: 'base64' })).data.sha;
+    const head = (await gh('GET', base + '/git/ref/heads/' + branch)).data.object.sha;
+    const root = (await gh('GET', base + '/git/commits/' + head)).data.tree.sha;
+    const list = (await gh('GET', base + '/git/trees/' + root)).data.tree;
+    const dir = list.find((t) => t.path === APP_DIR && t.type === 'tree');
+    const old = dir ? (await gh('GET', base + '/git/trees/' + dir.sha)).data.tree.filter((t) => /\.apk$/.test(t.path) && t.path !== file) : [];
+    const tree = [
+      { path: APP_DIR + '/' + file, mode: '100644', type: 'blob', sha: blob },
+      { path: APP_DIR + '/app.json', mode: '100644', type: 'blob', content: JSON.stringify(app, null, 2) + '\n' },
+      ...old.map((t) => ({ path: APP_DIR + '/' + t.path, mode: '100644', type: 'blob', sha: null })),
+    ];
+    const next = (await gh('POST', base + '/git/trees', { base_tree: root, tree })).data.sha;
+    const commit = (await gh('POST', base + '/git/commits', { message: 'Android app ' + info.version, tree: next, parents: [head] })).data.sha;
+    if (still()) await gh('PATCH', base + '/git/refs/heads/' + branch, { sha: commit });
+  }
+
+  /** The site must go up even when its app could not be made; the next update tries again. */
+  async function stepApp(site, branch) {
+    let waiting = true;
+    try {
+      await Promise.race([makeApp(site, branch, () => waiting), sleep(APP_WAIT_MS).then(() => { throw new Error('too slow'); })]);
+    } catch (e) {
+      console.warn('[COMMUNITY-APP] not made:', (e && e.message) || e);
+    } finally {
+      waiting = false;
+    }
+  }
+
   async function stepPages() {
     await gh('POST', '/repos/' + login + '/' + repo + '/pages', { source: { branch: 'main', path: '/' } }, [409]);
   }
@@ -468,7 +571,7 @@
     let now = '';
     try {
       now = 'runCopy'; mark(now, 'run'); runMeter.step(2, 35, 'שלב 1 מתוך 4', 20); await stepCopy(); mark(now, 'done');
-      now = 'runConfig'; mark(now, 'run'); runMeter.step(35, 45, 'שלב 2 מתוך 4', 4); await stepConfig(); mark(now, 'done');
+      now = 'runConfig'; mark(now, 'run'); runMeter.step(35, 45, 'שלב 2 מתוך 4', 25); await stepConfig(); await stepApp(siteFor(repo), 'main'); mark(now, 'done');
       store.set('localStorage', RESUME_KEY, { config, logo, at: Date.now() });
       now = 'runPages'; mark(now, 'run'); runMeter.step(45, 50, 'שלב 3 מתוך 4', 3); await stepPages(); mark(now, 'done');
       now = 'runLive'; mark(now, 'run'); runMeter.step(50, 97, 'שלב 4 מתוך 4', 60); const ready = await stepLive(); mark(now, 'done');
@@ -587,10 +690,11 @@
       const site = page.data && /^https:\/\/[^\s"'<>]+$/.test(page.data.html_url || '') ? page.data.html_url : siteFor(repo);
       mark(now, 'done');
 
-      now = 'upMerge'; mark(now, 'run'); upMeter.step(12, 30, 'שלב 2 מתוך 3', 5);
+      now = 'upMerge'; mark(now, 'run'); upMeter.step(12, 30, 'שלב 2 מתוך 3', 25);
       const r = await gh('POST', base + '/merge-upstream', { branch }, [409, 422]);
       if (r.status !== 200) throw new Stop('באתר של הקהילה נעשו שינויים ידניים בקבצים, והם מתנגשים עם הגרסה החדשה. שום דבר לא השתנה, והקהילה ממשיכה לעבוד');
       const none = !!(r.data && r.data.merge_type === 'none');
+      await stepApp(site.endsWith('/') ? site : site + '/', branch);
       mark(now, 'done');
 
       now = 'upLive'; mark(now, 'run'); upMeter.step(30, 97, 'שלב 3 מתוך 3', 60);

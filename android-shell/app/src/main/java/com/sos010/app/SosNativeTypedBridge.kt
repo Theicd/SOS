@@ -554,6 +554,7 @@ object SosNativeTypedBridge {
                 return false
             }
 
+            if (!SosCommunity.isMain()) return SosCommunity.isOwnHost(host)
             if (host == "sos010.com") return true
             if (host.endsWith(".sos010.com")) {
                 val prefix = host.removeSuffix(".sos010.com")

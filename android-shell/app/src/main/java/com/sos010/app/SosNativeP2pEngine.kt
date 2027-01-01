@@ -550,7 +550,7 @@ object SosNativeP2pEngine {
                                     app,
                                     SosContactCache.displayName(app, peer, "משתמש"),
                                     preview,
-                                    "https://sos010.com/videos.html?chat=$peer",
+                                    SosCommunity.page("videos.html?chat=$peer"),
                                     "chat-$peer",
                                     eventId = eventId,
                                     peerKey = peer,

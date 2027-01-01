@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <script src="./group-config.js"></script>
     <script src="./group-boot.js?v=20261230m"></script>
-    <script src="./sos-lang.js?v=20261230n"></script>
+    <script src="./sos-lang.js?v=20270101h"></script>
     <!-- Open Graph קודם לכל – וואטסאפ קורא רק את תחילת ה-head | HYPER CORE TECH -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SOS010" />
@@ -65,6 +65,7 @@
 
           /**
            * דף הבית (/he/ או /en/) מוצג רק למי שמגיע לכתובת הראשית של SOS010 בפעם הראשונה.
+           * הוא נפתח תמיד באנגלית; עברית היא /he/ והכפתור שבראש הדף.
            * מי שכבר נכנס פעם, קהילות אחרות, האפליקציה, קישורים עם פרמטרים וכפתורים בתוך האתר ממשיכים לפיד כמו תמיד.
            */
           const isFirstVisit = () => {
@@ -79,7 +80,7 @@
           let first = false;
           try { first = isFirstVisit(); } catch (e) {}
           if (first) {
-            window.location.replace(window.location.origin + '/' + (window.SosLang ? window.SosLang.lang : 'en') + '/');
+            window.location.replace(window.location.origin + '/en/');
             return;
           }
 
@@ -718,9 +719,9 @@
     <script src="./live-stream-ui.js?v=20261230n"></script>
     <script src="./chat-ui.js?v=20270101d"></script>
     <!-- חלק PWA (index.html) – טעינת מודולי התקנה והתראות Push | HYPER CORE TECH -->
-    <script src="./pwa-installer.js?v=20270101f&u=1"></script>
+    <script src="./pwa-installer.js?v=20270101h&u=1"></script>
     <script src="./push-client.js"></script>
-    <script src="./push-trigger.js"></script>
+    <script src="./push-trigger.js?v=20270101h"></script>
     <script src="./navigation.js"></script>
     <script src="./compose.js?v=20270101d"></script>
     <!-- חלק רקעים (index.html) – מודול בורר רקעים -->

@@ -31,8 +31,8 @@ class SosPairingNostrTransport(
         const val TAG = "sos-pair-v1"
         val DEFAULT_RELAYS = listOf(
             "wss://nos.lol",
-            "wss://nostr-02.uid.ovh",
             "wss://relay.snort.social",
+            "wss://nostr.satsmonitor.org",
         )
 
         private fun safeHost(url: String): String = try {

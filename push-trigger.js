@@ -96,6 +96,8 @@
     return t === 'chat-message' || t === 'chat';
   }
 
+  const SITE = window.SOS_GROUP ? new URL('./', document.baseURI).href : 'https://sos010.com/';
+
   /**
    * Fail-closed sanitizer for private-chat notification payloads.
    * Drops any accidental private-content fields; forces generic title/body.
@@ -104,7 +106,7 @@
     const src = payload && typeof payload === 'object' ? payload : {};
     const peer = String(src.peerPubkey || defaults?.peerPubkey || '').toLowerCase();
     const eventId = src.eventId != null ? String(src.eventId) : (defaults?.eventId != null ? String(defaults.eventId) : '');
-    const openUrl = defaults?.url || (peer ? `https://sos010.com/videos.html?chat=${peer}` : 'https://sos010.com/videos.html');
+    const openUrl = defaults?.url || (peer ? `${SITE}videos.html?chat=${peer}` : SITE + 'videos.html');
     const relativeUrl = defaults?.relativeUrl || (peer ? `./videos.html?chat=${peer}` : './videos.html');
     const tag = src.tag || defaults?.tag || (peer ? `chat-${peer}` : 'chat');
 
@@ -196,7 +198,7 @@
         App.sendFcmToPubkey(targetPubkey, {
           title: safePayload.title || 'SOS',
           body: safePayload.body || GENERIC_CHAT_BODY,
-          url: safePayload.url || safePayload.data?.url || 'https://sos010.com/videos.html',
+          url: safePayload.url || safePayload.data?.url || SITE + 'videos.html',
           tag: safePayload.tag || safePayload.type || 'sos',
           data: Object.assign({}, safePayload.data || { type: safePayload.type || 'general' }, {
             eventId: safePayload.eventId || safePayload.data?.eventId || '',
@@ -252,7 +254,7 @@
       peerPubkey: self,
       eventId: parsed.eventId,
       tag: self ? `chat-${self}` : 'chat',
-      url: self ? `https://sos010.com/videos.html?chat=${self}` : undefined,
+      url: self ? `${SITE}videos.html?chat=${self}` : undefined,
       relativeUrl: self ? `./videos.html?chat=${self}` : undefined,
     });
     // hasAttachment intentionally unused for body text (generic only).
@@ -282,7 +284,7 @@
     }
 
     const from = String(message.from || '').toLowerCase();
-    const openUrl = `https://sos010.com/videos.html?chat=${from}`;
+    const openUrl = `${SITE}videos.html?chat=${from}`;
     const eventId = message.logicalMessageId || message.id || message.eventId || '';
     const tag = `chat-${eventId || from}`;
     const title = GENERIC_CHAT_TITLE;

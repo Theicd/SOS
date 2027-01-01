@@ -204,11 +204,30 @@
   }
 
   // PUBLIC STABLE install target (initial Android install) — the one tracked APK on the site.
-  const NATIVE_APK_VERSION = '1.0.149';
+  const NATIVE_APK_VERSION = '1.0.150';
   const NATIVE_APK_FILE = `SOS-${NATIVE_APK_VERSION}.apk`;
   const NATIVE_APK_URL = (typeof localStorage !== 'undefined' && localStorage.getItem('sos_apk_url'))
     || `https://sos010.com/downloads/${NATIVE_APK_FILE}`;
-  const APK_VERSION_URL = './apk-version.json';
+  // A community other than the main one has an app of its own, with its name and logo (open-group.js makes it).
+  const COMMUNITY = window.SOS_GROUP || null;
+  const APK_VERSION_URL = COMMUNITY ? './android-app/app.json' : './apk-version.json';
+
+  /** What the community's site says about its app, in the form of apk-version.json. null when it has none yet. */
+  function communityRelease(data) {
+    const file = String((data && data.file) || '');
+    if (!/^[\w.-]+\.apk$/.test(file) || !/^com\.sos010\.c[0-9a-f]{16}$/.test(data.package || '')) return null;
+    return { version: data.version, versionCode: data.versionCode, file, url: new URL('./android-app/' + file, document.baseURI).href, published: true };
+  }
+  let communityApp = null;
+  function loadCommunityApp() {
+    if (!COMMUNITY) return Promise.resolve(null);
+    if (!communityApp) {
+      communityApp = fetch(APK_VERSION_URL, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+        .then((d) => { const v = d && validateApkUpdateRelease(communityRelease(d)); return v && v.ok ? v.release : null; })
+        .catch(() => { communityApp = null; return null; });
+    }
+    return communityApp;
+  }
 
   function isApkReleasePublished(data) {
     return !!(data && data.published === true);
@@ -270,13 +289,16 @@
     };
   }
 
-  function startNativeApkInstall() {
+  function startNativeApkInstall(own) {
     // Initial install only — always PUBLIC STABLE, not remote update metadata.
-    pwaToast(`מוריד את אפליקציית SOS ${NATIVE_APK_VERSION}…`);
+    const NATIVE_APK_VERSION_NOW = own ? own.version : NATIVE_APK_VERSION;
+    const NATIVE_APK_FILE_NOW = own ? own.file : NATIVE_APK_FILE;
+    const NATIVE_APK_URL_NOW = own ? own.url : NATIVE_APK_URL;
+    pwaToast(own ? `מוריד את האפליקציה…` : `מוריד את אפליקציית SOS ${NATIVE_APK_VERSION}…`);
     try {
       const link = document.createElement('a');
-      link.href = NATIVE_APK_URL;
-      link.setAttribute('download', NATIVE_APK_FILE);
+      link.href = NATIVE_APK_URL_NOW;
+      link.setAttribute('download', NATIVE_APK_FILE_NOW);
       link.rel = 'noopener';
       link.style.display = 'none';
       document.body.appendChild(link);
@@ -284,9 +306,9 @@
       setTimeout(() => link.remove(), 1000);
     } catch (err) {
       console.error('[PWA] APK download failed, fallback navigate', err);
-      window.location.href = NATIVE_APK_URL;
+      window.location.href = NATIVE_APK_URL_NOW;
     }
-    return { outcome: 'apk_download', url: NATIVE_APK_URL, file: NATIVE_APK_FILE, version: NATIVE_APK_VERSION };
+    return { outcome: 'apk_download', url: NATIVE_APK_URL_NOW, file: NATIVE_APK_FILE_NOW, version: NATIVE_APK_VERSION_NOW };
   }
 
   // חלק מדריך דסקטופ (pwa-installer.js) – כשאין beforeinstallprompt | HYPER CORE TECH
@@ -381,6 +403,15 @@
       pwaToast('SOS כבר מותקן במכשיר');
       ensurePushAfterInstall();
       return { outcome: 'already_installed', platform: 'native' };
+    }
+    if (COMMUNITY) {
+      // Its own app, never the app of another community. Until it has one: an icon on the home screen from the browser.
+      loadCommunityApp().then((own) => {
+        if (own) startNativeApkInstall(own);
+        else if (getDeferredPrompt()) installPwaDesktop();
+        else showChromeInstallGuide();
+      });
+      return { outcome: 'community_app' };
     }
     return startNativeApkInstall();
   }
@@ -993,7 +1024,7 @@
       <img src="./icons/sos-logo-mobile.png?v=20261206logo1" alt="SOS" class="pwa-update-toast__logo">
       <div class="pwa-update-toast__content">
         <span class="pwa-update-toast__title">עדכון אפליקציה זמין</span>
-        <span class="pwa-update-toast__subtitle">גרסה ${remoteVer}. אם כתוב שהחבילה מתנגשת — הסירו את SOS ואז התקינו שוב.</span>
+        <span class="pwa-update-toast__subtitle">${COMMUNITY ? `גרסה ${remoteVer}` : `גרסה ${remoteVer}. אם כתוב שהחבילה מתנגשת — הסירו את SOS ואז התקינו שוב.`}</span>
       </div>
       <div class="pwa-update-toast__actions">
         <button type="button" class="pwa-update-toast__later">אח״כ</button>
@@ -1081,7 +1112,7 @@
       const res = await fetch(`${APK_VERSION_URL}?_=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
-      const validated = validateApkUpdateRelease(data);
+      const validated = validateApkUpdateRelease(COMMUNITY ? communityRelease(data) : data);
       if (!validated.ok) {
         if (validated.reason === 'unpublished') {
           console.log('[PWA] APK release unpublished/qa — no update toast');
@@ -1203,6 +1234,7 @@
     promptPwaInstall: promptInstall,
     installPwaDesktop,
     installAndroidApk,
+    loadCommunityApp,
     showIOSInstallGuide,
     showDesktopInstallGuide,
     showChromeInstallGuide,

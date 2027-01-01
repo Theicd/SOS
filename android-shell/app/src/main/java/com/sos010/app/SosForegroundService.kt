@@ -40,6 +40,7 @@ class SosForegroundService : Service() {
             SosDebugLog.i("fgs", "onStartCommand activityAlive=${MainActivity.isActivityAlive}")
         }
         handler.post { SosRelayWatcher.ensureStarted(this) }
+        SosBackgroundPage.update(applicationContext)
         return START_STICKY
     }
 

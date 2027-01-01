@@ -113,6 +113,13 @@
       });
     });
 
+    // In a community with its own app the card speaks about that app
+    if (window.SOS_GROUP && typeof App.loadCommunityApp === 'function') {
+      const sub = root.querySelector('[data-install-target="android"] .pwa-install-chooser__option-sub');
+      sub.textContent = 'אפליקציה עם השם והלוגו של הקהילה';
+      App.loadCommunityApp().then((own) => { if (!own) sub.textContent = 'קיצור דרך למסך הבית'; });
+    }
+
     document.body.appendChild(root);
     requestAnimationFrame(() => root.classList.add('pwa-install-chooser--visible'));
   }

@@ -181,6 +181,8 @@ class IncomingCallActivity : AppCompatActivity() {
         warmed = true
         SosDebugLog.i("call", "ring UI warm peer=redacted (defer full UI until answer)")
         // PART G: RING before full Home. Do NOT boot videos.html until Answer.
+        // Only the empty web engine is started, so that the page opens faster after Answer.
+        prewarmEngine(applicationContext)
     }
 
     private fun onAnswer() {
@@ -212,6 +214,8 @@ class IncomingCallActivity : AppCompatActivity() {
         } catch (err: Exception) {
             SosDebugLog.i("call", "answer start Main failed ${err.message}")
         }
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
         MainActivity.bringHostToFront(applicationContext, peer, callType, openUrl)
         // לא finish מיד – בשיאומי כרטיסיית CallStyle מחזירה לשולחן אם המסך נעלם מהר | HYPER CORE TECH
         Handler(Looper.getMainLooper()).postDelayed({
@@ -272,6 +276,33 @@ class IncomingCallActivity : AppCompatActivity() {
         const val EXTRA_AUTO_ANSWER = "auto_answer"
 
         private val avatarExecutor = Executors.newSingleThreadExecutor()
+        private var engine: android.webkit.WebView? = null
+
+        private fun prewarmEngine(app: Context) {
+            if (engine != null) return
+            try {
+                engine = android.webkit.WebView(app).also {
+                    // Without this the whole app falls, also the service that listens for calls, when Android frees the page process
+                    it.webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onRenderProcessGone(
+                            view: android.webkit.WebView?,
+                            detail: android.webkit.RenderProcessGoneDetail?
+                        ): Boolean {
+                            try { view?.destroy() } catch (_: Exception) {}
+                            if (engine === view) engine = null
+                            return true
+                        }
+                    }
+                    it.loadUrl("about:blank")
+                }
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try { engine?.destroy() } catch (_: Exception) {}
+                    engine = null
+                }, 60_000L)
+            } catch (_: Exception) {
+                engine = null
+            }
+        }
 
         fun launch(
             context: Context,

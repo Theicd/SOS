@@ -21,6 +21,9 @@
     }
   }
 
+  /** The app of a community opens only the community's own address. */
+  const SITE = window.SOS_GROUP ? new URL('./', document.baseURI).href : 'https://sos010.com/';
+
   function nativeShowNotification(title, body, openUrl, tag, eventId, peerKey) {
     const bridge = getBridge();
     if (!bridge) return false;
@@ -29,7 +32,7 @@
         bridge.showChatNotification(
           String(title || 'SOS'),
           String(body || 'יש לך עדכון חדש'),
-          openUrl ? String(openUrl) : 'https://sos010.com/videos.html',
+          openUrl ? String(openUrl) : SITE + 'videos.html',
           tag ? String(tag) : 'sos',
           eventId ? String(eventId) : '',
           peerKey ? String(peerKey) : ''
@@ -40,7 +43,7 @@
       bridge.showNotification(
         String(title || 'SOS'),
         String(body || 'יש לך עדכון חדש'),
-        openUrl ? String(openUrl) : 'https://sos010.com/videos.html',
+        openUrl ? String(openUrl) : SITE + 'videos.html',
         tag ? String(tag) : 'sos'
       );
       return true;
@@ -253,7 +256,7 @@
           pubkey,
           title: payload.title || 'SOS',
           body: payload.body || 'יש לך עדכון חדש',
-          url: payload.url || 'https://sos010.com/videos.html',
+          url: payload.url || SITE + 'videos.html',
           tag: payload.tag || payload.type || 'sos',
           data: payload.data || {},
         }),
@@ -268,7 +271,7 @@
     if (typeof original !== 'function' || original.__sosNativePatched) return;
 
     App.showLocalNotification = async function patchedShowLocalNotification(title, options = {}) {
-      const url = (options && options.data && options.data.url) || options.url || 'https://sos010.com/videos.html';
+      const url = (options && options.data && options.data.url) || options.url || SITE + 'videos.html';
       const tag = options.tag || options.type || 'sos';
       const eventId = (options && options.data && (options.data.eventId || options.data.id)) || options.eventId || '';
       const peerKey = (options && options.data && (options.data.peerPubkey || options.data.pubkey)) || options.peerKey || '';

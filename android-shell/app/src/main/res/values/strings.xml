@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SOS</string>
-    <string name="app_name_sos_call">So-Call</string>
+    <string name="app_name">The Square</string>
+    <string name="app_name_sos_call">SO-CALL010</string>
     <string name="so_call_splash_from">from</string>
     <string name="so_call_splash_htc">HTC</string>
     <string name="app_name_sos_emergency">SOS חירום</string>

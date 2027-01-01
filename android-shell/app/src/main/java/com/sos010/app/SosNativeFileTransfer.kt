@@ -162,7 +162,7 @@ object SosNativeFileTransfer {
                 context,
                 "קובץ P2P",
                 "התקבל: ${rx.name}",
-                "https://sos010.com/videos.html",
+                SosCommunity.page("videos.html"),
                 "p2p-file-$peer",
                 eventId = rx.fileId,
                 peerKey = peer,

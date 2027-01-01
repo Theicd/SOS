@@ -98,6 +98,17 @@
         </LinearLayout>
     </RelativeLayout>
 
+    <!-- After Answer: the caller stays on the screen until the call page is ready -->
+    <include
+        android:id="@+id/callConnecting"
+        layout="@layout/activity_incoming_call"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:elevation="21dp"
+        android:focusable="true"
+        android:visibility="gone" />
+
     <!-- חיווי בחירת קובץ – רקע חזק + ספינר/טקסט בלי מסגרת | HYPER CORE TECH -->
     <FrameLayout
         android:id="@+id/filePickLoading"

@@ -131,6 +131,7 @@ object SosNativeCallVerifier {
         val peer = payload.optString("sender")
         val media = payload.optString("media")
         if (!SosSecureCallSessionStore.markRinged(app, sessionId)) return
+        SosIncomingCallSession.noteNewCall(app, sessionId)
         SosSecureCallSessionStore.rememberActiveSession(app, sessionId)
         SosSecureCallSessionStore.mark(app, sessionId, SosSecureCallSessionStore.STATE_VERIFIED_RINGING)
         saveMeta(app, sessionId, peer, media)

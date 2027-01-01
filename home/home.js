@@ -73,8 +73,6 @@
   const dialog = $('#modal');
   const video = $('#video');
   const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
-  let apk = '../downloads/SOS-1.0.149.apk';
-  fetch('../apk-version.json').then((r) => (r.ok ? r.json() : null)).then((v) => { if (v && v.published === true && /^https:\/\/sos010\.com\/downloads\/[\w.-]+\.apk$/.test(v.url || '')) apk = v.url; }).catch(() => {});
 
   function link(text, href) {
     const go = $('#go');
@@ -85,8 +83,7 @@
   function setDevice(d) {
     $$('.options button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.device === d)));
     $('#deviceInfo').textContent = { android: t.android, ios: t.ios, desktop: t.computer }[d];
-    if (d === 'android') link(t.getApk, apk);
-    else link(t.toFeed, '../videos.html');
+    link(t.pick, '#communities'); // installing is done inside a community, so the icon is the community's
   }
   $$('[data-device]').forEach((b) => b.addEventListener('click', () => setDevice(b.dataset.device)));
 
@@ -114,7 +111,7 @@
   }
   $$('[data-action]').forEach((b) => b.addEventListener('click', () => show(b.dataset.action)));
   dialog.addEventListener('close', () => video.pause());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog || e.target.closest('.close,[data-close]')) dialog.close(); });
+  dialog.addEventListener('click', (e) => { if (e.target === dialog || e.target.closest('.close,[data-close],#go[href="#communities"]')) dialog.close(); });
 
   // ---------------------------------------------------------------- communities
   const cards = $('#cards');

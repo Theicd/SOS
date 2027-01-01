@@ -117,8 +117,49 @@ object SosSessionStore {
             .remove(KEY_LAST_URL_AT)
             .remove(KEY_P2P_STANDBY)
             .remove(KEY_P2P_PEERS)
+            .remove("last_heard_sec")
+            .remove("announced")
             .apply()
         SosPendingCallStore.clear(context)
+    }
+
+    /** @return true when the list changed */
+    fun setRelays(context: Context, csv: String?): Boolean {
+        val list = csv.orEmpty().split(',', ' ', '\n')
+            .map { it.trim().trimEnd('/') }
+            .filter { it.startsWith("wss://") && it.length < 200 }
+            .distinct()
+            .take(6)
+        if (list.isEmpty()) return false
+        val next = list.joinToString(",")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString("relays_csv", "") == next) return false
+        prefs.edit().putString("relays_csv", next).apply()
+        return true
+    }
+
+    fun getRelays(context: Context): List<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("relays_csv", "").orEmpty().split(',').filter { it.startsWith("wss://") }
+
+    /** The last moment (seconds) at which this phone surely heard the servers. */
+    fun setLastHeard(context: Context, sec: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("last_heard_sec", sec).apply()
+    }
+
+    fun getLastHeard(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_heard_sec", 0L)
+
+    /** @return false when this message was already announced, also before a restart of the app */
+    @Synchronized
+    fun markAnnounced(context: Context, eventId: String): Boolean {
+        if (eventId.isBlank()) return true
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = eventId.take(16)
+        val seen = prefs.getString("announced", "").orEmpty().split(',').filter { it.isNotEmpty() }
+        if (key in seen) return false
+        prefs.edit().putString("announced", (seen + key).takeLast(300).joinToString(",")).apply()
+        return true
     }
 
     fun setP2pStandbyEnabled(context: Context, enabled: Boolean) {

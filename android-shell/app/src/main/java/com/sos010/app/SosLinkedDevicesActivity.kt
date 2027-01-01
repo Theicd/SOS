@@ -132,6 +132,8 @@ class SosLinkedDevicesActivity : AppCompatActivity(), SosLinkedDeviceOrchestrato
         } else if (pendingQrText.isNullOrBlank()) {
             statusView.text = "מוכן לסריקה"
             detailView.text = "לחצו על סריקת QR וכוונו למסך המחשב."
+            // The only reason to open this screen is to scan
+            if (savedInstanceState == null) statusView.post { onScanCameraClicked() }
         }
     }
 

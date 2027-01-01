@@ -2,7 +2,7 @@
 (function initServiceWorker(self) {
   
   // חלק הגדרות Cache (service-worker.js) – שמות ורשימת קבצים לשמירה | HYPER CORE TECH
-  const CACHE_NAME = 'sos-cache-v20270101feed49'; // Files reach the closed app straight from the person
+  const CACHE_NAME = 'sos-cache-v20270101feed51'; // Files reach the closed app straight from the person
   const PRECACHE_URLS = [
     './',
     './videos.html',
@@ -194,7 +194,7 @@
     if (url.origin !== self.location.origin) return;
     
     // APK / הורדות – תמיד מהרשת, בלי cache של SW | HYPER CORE TECH
-    if (url.pathname.includes('/downloads/') || url.pathname.endsWith('.apk')) return;
+    if (url.pathname.includes('/downloads/') || url.pathname.includes('/android-app/') || url.pathname.endsWith('.apk')) return;
 
     // קובץ גרסה – תמיד מהרשת כדי לזהות דיפלוי חדש | HYPER CORE TECH
     if (url.pathname.endsWith('/app-version.json') || url.pathname.endsWith('app-version.json')) return;

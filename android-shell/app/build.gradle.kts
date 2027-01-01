@@ -16,13 +16,15 @@ android {
         applicationId = "com.sos010.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 132
-        versionName = "1.0.131"
-        buildConfigField("String", "SOS_START_URL", "\"https://sos010.com/videos.html?shell=131\"")
+        versionCode = 151
+        versionName = "1.0.150"
+        buildConfigField("String", "SOS_START_URL", "\"https://sos010.com/videos.html?shell=150\"")
         buildConfigField("boolean", "HAS_FCM", hasGoogleServices.toString())
         buildConfigField("boolean", "SECURE_CALL_FAST_VERIFIER", "true")
         // F6J-R1: native security stack is always compiled; dark rollout = limited install + no WebView migration entry yet
         buildConfigField("boolean", "F6J_ROLLOUT_CANDIDATE", "true")
+        // Phones only. Without the emulator libraries the file is a third of the size.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,6 +45,8 @@ android {
             isMinifyEnabled = false
         }
     }
+
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         buildConfig = true

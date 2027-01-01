@@ -14,6 +14,7 @@ object SosIncomingCallSession {
     private const val KEY_ACTIVE_TYPE = "active_type"
     private const val KEY_ACTIVE_AT = "active_at"
     private const val KEY_ACTIVE_PHASE = "active_phase"
+    private const val KEY_ANSWERED_SESSION = "answered_session"
     private const val KEY_HANDLED_OFFERS = "handled_offers_json"
     private const val KEY_ENDED_JSON = "ended_calls_json"
     private const val PHASE_RINGING = "ringing"
@@ -53,9 +54,25 @@ object SosIncomingCallSession {
             .putString(KEY_ACTIVE_PEER, pk)
             .putString(KEY_ACTIVE_TYPE, type)
             .putString(KEY_ACTIVE_PHASE, PHASE_ANSWERED)
+            .putString(KEY_ANSWERED_SESSION, SosSecureCallSessionStore.activeSessionHash(context).orEmpty())
             .putLong(KEY_ACTIVE_AT, System.currentTimeMillis())
             .apply()
         SosNativeCallVerifier.noteAnswered(context, pk)
+    }
+
+    /**
+     * An Answer belongs to one call only. A verified call with another session has to ring,
+     * also when the earlier call was cut off by closing the app and was never marked as ended.
+     */
+    fun noteNewCall(context: Context, sessionId: String?) {
+        if (!isAnsweredPhase(context)) return
+        val hash = SosSecureCallSessionStore.hashSessionId(sessionId) ?: return
+        val answered = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ANSWERED_SESSION, "").orEmpty()
+        if (answered == hash) return
+        android.util.Log.i("IncomingCall", "ANSWER_OF_OLDER_CALL_CLEARED")
+        SosDebugLog.i("call", "ANSWER_OF_OLDER_CALL_CLEARED")
+        clearActive(context)
     }
 
     fun markDeclined(context: Context, peer: String?) {
@@ -233,6 +250,7 @@ object SosIncomingCallSession {
             .remove(KEY_ACTIVE_TYPE)
             .remove(KEY_ACTIVE_AT)
             .remove(KEY_ACTIVE_PHASE)
+            .remove(KEY_ANSWERED_SESSION)
             .apply()
     }
 

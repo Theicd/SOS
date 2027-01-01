@@ -130,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         hostRef = java.lang.ref.WeakReference(this)
         isActivityAlive = true
+        SosBackgroundPage.stop()
         val warmBg = isBackgroundWarmIntent(intent)
         // חימום ברקע – isHostAlive נשאר false כדי ש-FCM/Relay/צלצול ימשיכו | HYPER CORE TECH
         isHostAlive = !warmBg
@@ -220,7 +221,7 @@ class MainActivity : AppCompatActivity() {
                 flushOpenChatList()
             } else if (this::webView.isInitialized) {
                 webPageReady = false
-                webView.loadUrl(offlineAwareStartUrl(BuildConfig.SOS_START_URL))
+                webView.loadUrl(offlineAwareStartUrl(SosCommunity.startUrl))
             }
             return
         }
@@ -238,7 +239,7 @@ class MainActivity : AppCompatActivity() {
             CallSoundHelper.stopAll()
             hideSoCallSplash(force = true)
             SosSessionStore.clearLastUrl(applicationContext)
-            SosSessionStore.setLastUrl(applicationContext, BuildConfig.SOS_START_URL)
+            SosSessionStore.setLastUrl(applicationContext, SosCommunity.startUrl)
             returnToHomeFeed()
             if (intent.getBooleanExtra(EXTRA_START_IN_BACKGROUND, false)) {
                 moveTaskToBack(true)
@@ -307,6 +308,7 @@ class MainActivity : AppCompatActivity() {
         isHostAlive = true
         SosDebugLog.i("life", "onResume foreground")
         SosDebugLog.snapshotFlags("onResume")
+        mainHandler.postDelayed({ checkWakePermissions() }, 2_500L)
         if (openedFromCallIntent ||
             pendingCallAction == CALL_ACTION_ANSWER ||
             SosIncomingCallSession.isAnsweredPhase(this)
@@ -498,6 +500,7 @@ class MainActivity : AppCompatActivity() {
         // כרטיסייה נסגרה – התראות דרך FGS/Relay; P2P רק on-demand | HYPER CORE TECH
         SosP2pStandby.onActivityDestroyed(applicationContext)
         SosForegroundService.scheduleRestart(applicationContext, 800L)
+        SosBackgroundPage.update(applicationContext)
         super.onDestroy()
     }
 
@@ -533,7 +536,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resolveStartUrl(intent: Intent?): String {
         val data = intent?.data
-        if (data != null && data.scheme == "https" && data.host?.endsWith("sos010.com") == true) {
+        if (data != null && data.scheme == "https" && SosCommunity.isOwnHost(data.host)) {
             return stripChatParam(data.toString())
         }
         val openUrl = intent?.getStringExtra(EXTRA_OPEN_URL)
@@ -549,13 +552,13 @@ class MainActivity : AppCompatActivity() {
         // פתיחה מאייקון Sos-Call – דף בית + פתיחת שיחות אחרי טעינה | HYPER CORE TECH
         if (wantsOpenChatList(intent)) {
             SosSessionStore.clearLastUrl(applicationContext)
-            return BuildConfig.SOS_START_URL
+            return SosCommunity.startUrl
         }
 
         // פתיחה מאייקון / MAIN – תמיד דף הבית, בלי sticky chat מהתרעה קודמת | HYPER CORE TECH
         if (isLauncherHomeIntent(intent)) {
             SosSessionStore.clearLastUrl(applicationContext)
-            return BuildConfig.SOS_START_URL
+            return SosCommunity.startUrl
         }
 
         if (intent?.getBooleanExtra(EXTRA_WARM_FOR_CALL, false) == true) {
@@ -564,7 +567,7 @@ class MainActivity : AppCompatActivity() {
 
         val remembered = SosSessionStore.getLastUrl(this)
         if (remembered.isNotBlank()) return remembered
-        return BuildConfig.SOS_START_URL
+        return SosCommunity.startUrl
     }
 
     private fun stripChatParam(url: String): String {
@@ -647,20 +650,58 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSoCallSplash() {
+        if (holdSoCallSplashForCall) showCallConnecting() else showSoCallLogo()
+    }
+
+    private fun showSoCallLogo() {
         soCallSplash?.visibility = View.VISIBLE
         soCallSplash?.bringToFront()
+        if (this::loading.isInitialized) loading.visibility = View.GONE
+    }
+
+    /** After Answer the caller stays on the screen with "connecting", as on the ringing screen. */
+    private fun showCallConnecting() {
+        val panel = findViewById<View>(R.id.callConnecting) ?: return showSoCallLogo()
+        val peer = (intent?.getStringExtra(EXTRA_CALL_PEER) ?: SosIncomingCallSession.activePeer(this))
+            ?.trim()?.lowercase().orEmpty()
+        if (peer.length != 64) return showSoCallLogo()
+        val video = SosIncomingCallSession.activeCallType(this) == "video"
+        val name = SosContactCache.displayName(this, peer, getString(R.string.call_someone))
+        panel.findViewById<android.widget.TextView>(R.id.incomingCallerName).text = name
+        panel.findViewById<android.widget.TextView>(R.id.incomingCallLabel).text =
+            getString(if (video) R.string.incoming_video_call else R.string.incoming_voice_call)
+        panel.findViewById<android.widget.TextView>(R.id.incomingCallSub).text = getString(R.string.call_connecting)
+        panel.findViewById<View>(R.id.ringingActions).visibility = View.INVISIBLE
+        panel.findViewById<View>(R.id.inCallActions).visibility = View.GONE
+        val letter = panel.findViewById<android.widget.TextView>(R.id.incomingAvatarLetter)
+        val image = panel.findViewById<android.widget.ImageView>(R.id.incomingAvatarImage)
+        val frame = panel.findViewById<View>(R.id.incomingAvatarFrame)
+        frame.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        frame.clipToOutline = true
+        letter.text = name.take(1).ifBlank { "S" }.uppercase()
+        val url = SosContactCache.get(this, peer)?.picture.orEmpty()
+        val picture = if (url.isBlank()) null else SosContactCache.getCachedBitmap(url)
+        image.setImageBitmap(picture)
+        image.visibility = if (picture != null) View.VISIBLE else View.GONE
+        letter.visibility = if (picture != null) View.GONE else View.VISIBLE
+        panel.visibility = View.VISIBLE
+        panel.bringToFront()
         if (this::loading.isInitialized) loading.visibility = View.GONE
     }
 
     /** Call Answer cold-start: keep splash until Web notifies call UI ready. */
     private fun beginSoCallSplashForCall(reason: String) {
         holdSoCallSplashForCall = true
-        showSoCallSplash()
+        showCallConnecting()
         SosDebugLog.i("call", "CALL_COLD_SPLASH_HOLD reason=$reason")
         if (!callSplashFallbackPosted) {
             callSplashFallbackPosted = true
             mainHandler.postDelayed({
-                if (holdSoCallSplashForCall && soCallSplash?.visibility == View.VISIBLE) {
+                if (holdSoCallSplashForCall) {
                     SosDebugLog.i("call", "CALL_COLD_SPLASH_HIDE reason=timeout")
                     holdSoCallSplashForCall = false
                     hideSoCallSplash(force = true)
@@ -685,6 +726,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hideSoCallSplash(force: Boolean = false) {
+        findViewById<View>(R.id.callConnecting)?.visibility = View.GONE
         val splash = soCallSplash ?: return
         if (splash.visibility != View.VISIBLE && !force) return
         splash.visibility = View.GONE
@@ -748,7 +790,7 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             webPageReady = false
-            webView.loadUrl(offlineAwareStartUrl(BuildConfig.SOS_START_URL))
+            webView.loadUrl(offlineAwareStartUrl(SosCommunity.startUrl))
         }
     }
 
@@ -1148,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
         if (!this::webView.isInitialized || !webPageReady) return false
         val current = webView.url?.lowercase().orEmpty()
         if (current.isBlank() || current.startsWith("about:")) return false
-        return current.contains("sos010.com") || current.contains("videos.html")
+        return SosCommunity.isOwnHost(Uri.parse(current).host) || current.contains("videos.html")
     }
 
     private fun injectPendingDeepLink() {
@@ -1447,10 +1489,10 @@ class MainActivity : AppCompatActivity() {
     /** הכתובת שכבר בקאש — לא כתובת חדשה עם ?shell= אחר | HYPER CORE TECH */
     private fun emergencySiteUrl(): String {
         val remembered = SosSessionStore.getLastUrl(this)
-        return if (remembered.contains("sos010.com") && remembered.contains("videos")) {
+        return if (SosCommunity.isOwnHost(Uri.parse(remembered).host) && remembered.contains("videos")) {
             remembered
         } else {
-            BuildConfig.SOS_START_URL
+            SosCommunity.startUrl
         }
     }
 
@@ -1535,6 +1577,33 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            /**
+             * Android took the memory of the page. Without this the whole app is killed with it,
+             * also the service that listens for calls.
+             */
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: android.webkit.RenderProcessGoneDetail?
+            ): Boolean {
+                Log.w(TAG, "PAGE_PROCESS_GONE crash=${detail?.didCrash()} visible=$isHostAlive")
+                SosDebugLog.w("webview", "page process gone crash=${detail?.didCrash()} visible=$isHostAlive")
+                webPageReady = false
+                // The call lived in this page. Closed in the middle of it, the next call has to ring and not open by itself.
+                if (!isHostAlive && SosIncomingCallSession.isAnsweredPhase(this@MainActivity)) {
+                    SosIncomingCallSession.markRemoteEnded(
+                        applicationContext,
+                        SosIncomingCallSession.activePeer(this@MainActivity)
+                    )
+                }
+                try {
+                    (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                    webView.destroy()
+                } catch (_: Exception) {
+                }
+                if (isHostAlive && !isFinishing) recreate() else finish()
+                return true
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url ?: return false
                 if (isAllowedAppHost(url.host)) return false
@@ -1674,7 +1743,6 @@ class MainActivity : AppCompatActivity() {
                 injectNativeFlag()
                 injectNativeFilePickScript()
                 injectNativeVideoFixScript()
-                injectExistingKeyImportFixScript()
                 injectWarmForCall()
                 injectWarmForP2p()
                 injectPendingDeepLink()
@@ -2198,30 +2266,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** F6J-R2-FIX1: existing-key import → session bind → exit Guest (typed-only safe). */
-    private fun injectExistingKeyImportFixScript() {
-        if (!this::webView.isInitialized) return
-        try {
-            val script = assets.open("sos-native-existing-key-import-fix.js").bufferedReader().use { it.readText() }
-            webView.evaluateJavascript(script, null)
-            Log.i(TAG, "injected sos-native-existing-key-import-fix.js")
-        } catch (e: Exception) {
-            Log.e(TAG, "failed to inject sos-native-existing-key-import-fix.js", e)
-            SosDebugLog.e("webview", "existing-key-import-fix inject failed: ${e.message}")
-        }
-    }
-
     private fun isAllowedAppHost(host: String?): Boolean {
-        if (host.isNullOrBlank()) return false
-        val h = host.lowercase()
-        return h == "sos010.com" || h.endsWith(".sos010.com")
+        return SosCommunity.isOwnHost(host)
     }
 
     private fun isAllowedApkUpdateHost(host: String?): Boolean {
         if (host.isNullOrBlank()) return false
         val h = host.lowercase()
-        return h == "sos010.com" ||
-            h.endsWith(".sos010.com") ||
+        return SosCommunity.isOwnHost(h) ||
             h == "github.com" ||
             h == "raw.githubusercontent.com" ||
             h.endsWith(".github.com")
@@ -2321,6 +2373,91 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         } catch (_: Exception) {
+        }
+    }
+
+    /** Xiaomi keeps its own list of permissions, outside Android's. @return null when it cannot be read */
+    private fun miuiAllowed(op: Int): Boolean? = try {
+        val ops = getSystemService(APP_OPS_SERVICE) as android.app.AppOpsManager
+        val m = android.app.AppOpsManager::class.java.getMethod(
+            "checkOpNoThrow", Integer.TYPE, Integer.TYPE, String::class.java
+        )
+        (m.invoke(ops, op, android.os.Process.myUid(), packageName) as Int) == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (_: Throwable) {
+        null
+    }
+
+    private var wakePermissionDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /**
+     * Xiaomi, Oppo, Vivo, Huawei and others stop apps in the background, and do not let a call open its
+     * screen on a locked phone, unless the owner allows it. Android has no dialog for that, so the right
+     * settings screen is opened, one after the other, until everything a call needs is allowed.
+     */
+    private fun checkWakePermissions() {
+        try {
+            if (isFinishing || !isHostAlive || wakePermissionDialog?.isShowing == true) return
+            if (openedFromCallIntent || SosIncomingCallSession.isAnsweredPhase(this)) return
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            // One question at a time: the battery question comes first.
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) return
+            val prefs = getSharedPreferences("sos_native_session", MODE_PRIVATE)
+            if (System.currentTimeMillis() < prefs.getLong("wake_perm_later", 0L)) return
+
+            fun screen(pkg: String, cls: String): Intent? =
+                Intent().setClassName(pkg, cls).takeIf { packageManager.resolveActivity(it, 0) != null }
+
+            val miuiAutostart = screen(
+                "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"
+            )
+            val hebrew = java.util.Locale.getDefault().language in listOf("iw", "he")
+            var target: Intent? = null
+            var text = ""
+            if (miuiAutostart != null) {
+                val auto = miuiAllowed(10008)
+                val lock = miuiAllowed(10020)
+                val popup = miuiAllowed(10021)
+                SosDebugLog.i("perm", "miui autostart=$auto lockscreen=$lock popup=$popup")
+                val askedOnce = prefs.getBoolean("autostart_asked_v1", false)
+                if (auto == false || (auto == null && !askedOnce)) {
+                    target = miuiAutostart
+                    text = if (hebrew) "כדי ששיחות יצלצלו גם כשהמסך כבוי, הפעילו את SOS ברשימה שתיפתח."
+                    else "To let calls ring while the screen is off, turn on SOS in the list that opens."
+                } else if (lock == false || popup == false) {
+                    target = screen(
+                        "com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                    )?.putExtra("extra_pkgname", packageName)
+                    text = if (hebrew) "כדי ששיחה תיפתח על מסך נעול, אשרו במסך שייפתח:\n\n• הצגה במסך הנעילה\n• פתיחת חלונות חדשים בזמן ריצה ברקע"
+                    else "To let a call open on a locked screen, allow in the next screen:\n\n• Show on Lock screen\n• Open new windows while running in the background"
+                }
+            } else if (!prefs.getBoolean("autostart_asked_v1", false)) {
+                target = listOf(
+                    "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                    "com.oplus.safecenter" to "com.oplus.safecenter.permission.startup.StartupAppListActivity",
+                    "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                    "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                    "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                ).mapNotNull { (p, c) -> screen(p, c) }.firstOrNull()
+                text = if (hebrew) "כדי ששיחות יצלצלו גם כשהמסך כבוי, הפעילו את SOS ברשימה שתיפתח."
+                else "To let calls ring while the screen is off, turn on SOS in the list that opens."
+            }
+            val open = target ?: return
+            wakePermissionDialog = androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage(text)
+                .setPositiveButton(if (hebrew) "המשך" else "Continue") { _, _ ->
+                    prefs.edit().putBoolean("autostart_asked_v1", true).apply()
+                    try {
+                        startActivity(open)
+                    } catch (err: Exception) {
+                        SosDebugLog.w("perm", "settings screen failed: ${err.message}")
+                    }
+                }
+                .setNegativeButton(if (hebrew) "אחר כך" else "Later") { _, _ ->
+                    prefs.edit().putLong("wake_perm_later", System.currentTimeMillis() + 3L * 86_400_000L).apply()
+                }
+                .show()
+        } catch (err: Exception) {
+            SosDebugLog.w("perm", "wake permissions check failed: ${err.message}")
         }
     }
 
@@ -2496,6 +2633,10 @@ class MainActivity : AppCompatActivity() {
         @JvmField
         @Volatile
         var isActivityAlive: Boolean = false
+
+        /** The app's own page exists, also when it is only hidden behind another app. */
+        fun hasOpenPage(): Boolean = hostRef?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
+
 
         /** elapsedRealtime at Native Answer click — for CALL_COLD_* msFromAnswer markers. */
         @JvmField
@@ -2738,6 +2879,18 @@ class MainActivity : AppCompatActivity() {
         fun startBackgroundCallDecline(context: Context, peer: String, callType: String) {
             val app = context.applicationContext
             SosNativeCallVerifier.sendDecline(app, peer, callType)
+            // The page behind the ring screen shows the same call. Close it there too, without a second message to the caller.
+            val act = hostRef?.get() ?: return
+            val peerJs = JSONObject.quote(peer.trim().lowercase())
+            act.runOnUiThread {
+                try {
+                    act.webView.evaluateJavascript(
+                        "try{window.NostrApp&&NostrApp.closeDeclinedCallFromNative&&NostrApp.closeDeclinedCallFromNative($peerJs)}catch(e){}",
+                        null
+                    )
+                } catch (_: Exception) {
+                }
+            }
         }
 
         fun startBackgroundCallHangup(context: Context, peer: String, callType: String) {

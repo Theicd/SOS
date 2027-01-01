@@ -101,7 +101,7 @@ class SosJsBridge(
         return try {
             val uri = android.net.Uri.parse(raw)
             val host = uri.host?.lowercase().orEmpty()
-            uri.scheme == "https" && (host == "sos010.com" || host.endsWith(".sos010.com"))
+            uri.scheme == "https" && SosCommunity.isOwnHost(host)
         } catch (_: Exception) {
             false
         }
@@ -123,8 +123,7 @@ class SosJsBridge(
             uri.scheme == "https" &&
                 uri.userInfo.isNullOrEmpty() &&
                 (
-                    host == "sos010.com" ||
-                        host.endsWith(".sos010.com") ||
+                    SosCommunity.isOwnHost(host) ||
                         host.endsWith(".workers.dev")
                     )
         } catch (_: Exception) {
@@ -337,14 +336,36 @@ class SosJsBridge(
         val appCtx = context.applicationContext
         val incoming = SosSessionStore.normalizeHexPubkey(privkey)
         if (incoming.isEmpty()) return
-        if (incoming == SosSessionStore.getPrivkey(appCtx)) return
+        if (incoming == SosSessionStore.getPrivkey(appCtx) && SosSecureIdentityStore.hasSecureIdentity(appCtx)) return
         SosSessionStore.setPrivkey(appCtx, incoming)
         // Best-effort seal into secure store (same account). Failures do not expose K.
         // Does NOT bind native session (SET_USER_PRIVKEY_AUTO_GRANTS_NATIVE_SESSION=false).
         try {
             val pub = SosNostrCrypto.pubkeyFromPriv(incoming)
-            SosSecureIdentityStore.writeIdentitySameAccount(appCtx, incoming, pub)
+            val sealed = SosSecureIdentityStore.writeIdentitySameAccount(appCtx, incoming, pub)
+            if (sealed is SosSecureIdentityStore.WriteResult.Err) {
+                // Another account signed in on this phone (or the old copy cannot be read): keep the current one.
+                SosSecureIdentityStore.clearSecureIdentity(appCtx)
+                SosSecureIdentityStore.writeIdentitySameAccount(appCtx, incoming, pub)
+            }
         } catch (_: Exception) {
+        }
+    }
+
+    /** The person already pressed Answer on the phone's call screen. */
+    @JavascriptInterface
+    fun isCallAnswered(): Boolean = try {
+        SosIncomingCallSession.isAnsweredPhase(context.applicationContext)
+    } catch (_: Exception) {
+        false
+    }
+
+    /** The servers this community works with, so that alerts are listened for where they are sent. */
+    @JavascriptInterface
+    fun setRelayUrls(csv: String?) {
+        if (!isTrustedWebViewContext()) return
+        if (SosSessionStore.setRelays(context.applicationContext, csv)) {
+            SosRelayWatcher.relaysChanged(context.applicationContext)
         }
     }
 
@@ -368,6 +389,17 @@ class SosJsBridge(
         SosSessionStore.setP2pPeers(context.applicationContext, peersCsv)
         // שומרים רשימה בלבד – בלי להרים Native לכל ה-peers | HYPER CORE TECH
     }
+
+    /** For background-keeper.js, when the app is open behind another one. */
+    @JavascriptInterface
+    fun mayWorkInBackground(): Boolean = !MainActivity.isHostAlive && SosBackgroundPage.mayWork(context)
+
+    /** This app answers a contact also while it is closed; others learn it from the signals of this page. */
+    @JavascriptInterface
+    fun wakesForPeople(): Boolean = SosSessionStore.isP2pStandbyEnabled(context.applicationContext)
+
+    @JavascriptInterface
+    fun backgroundWorking(on: Boolean) = SosBackgroundPage.working(context, on)
 
     /** העברת קובץ פעילה – WakeLock + pump ל-WebView במסך כבוי | HYPER CORE TECH */
     @JavascriptInterface
@@ -423,6 +455,10 @@ class SosJsBridge(
             SosNativeAdminConfirmationOrchestrator.onLogout()
         } catch (_: Exception) {
         }
+        try {
+            SosSecureIdentityStore.clearSecureIdentity(context.applicationContext)
+        } catch (_: Exception) {
+        }
         SosSessionStore.clear(context.applicationContext)
         SosContactCache.clear(context.applicationContext)
         SosRelayWatcher.stopAll()
@@ -433,7 +469,7 @@ class SosJsBridge(
      * Returns opaque capability once. No getCurrentCapability getter.
      * Account must match secure identity pubkey.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun bindNativeSessionAuthority(requestJson: String?): String {
         return try {
             if (!isTrustedWebViewContext()) {
@@ -470,7 +506,7 @@ class SosJsBridge(
     /**
      * F6D — revoke native session (logout / account switch). Never returns capability.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun revokeNativeSessionAuthority(requestJson: String?): String {
         return try {
             val req = try {
@@ -493,7 +529,7 @@ class SosJsBridge(
     /**
      * F6D — public revalidate only (no capability). Used on resume.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun revalidateNativeSessionAuthority(): String {
         return try {
             SosNativeSessionAuthority.production(context.applicationContext).revalidatePublicJson().toString()
@@ -656,6 +692,16 @@ class SosJsBridge(
             "video", "v" -> "video"
             else -> "voice"
         }
+        // At once and not in the posted part: the page asks right after this whether the call was answered.
+        try {
+            val app = context.applicationContext
+            if (sid.isNotEmpty() && !SosSecureCallSessionStore.isTombstoned(app, sid)
+                && !SosSecureCallSessionStore.hasRingedSession(app, sid)
+            ) {
+                SosIncomingCallSession.noteNewCall(app, sid)
+            }
+        } catch (_: Exception) {
+        }
         mainHandler.post {
             try {
                 if (sid.isNotEmpty() && SosSecureCallSessionStore.isTombstoned(context.applicationContext, sid)) {
@@ -730,6 +776,14 @@ class SosJsBridge(
             } catch (_: Exception) {
             }
         }
+    }
+
+    /** True when the call that rings or runs now is another one, so a hang-up of [sessionId] must not touch it. */
+    @JavascriptInterface
+    fun isOtherSecureCallActive(sessionId: String?): Boolean {
+        val hash = SosSecureCallSessionStore.hashSessionId(sessionId) ?: return false
+        val active = SosSecureCallSessionStore.activeSessionHash(context.applicationContext) ?: return false
+        return active != hash
     }
 
     /** Authenticated disconnect / dismiss after secure unwrap. */
@@ -830,7 +884,7 @@ class SosJsBridge(
      * F6C capability negotiation — typed crypto bridge v1.
      * Does not expose secrets.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun getNativeTypedCryptoCapabilitiesJson(): String {
         return try {
             if (!isTrustedWebViewContext()) {
@@ -840,7 +894,7 @@ class SosJsBridge(
                     .put("nativeTypedCrypto", false)
                     .toString()
             }
-            typedBridge().capabilitiesJson()
+            JSONObject().put("ok", false).put("nativeTypedCrypto", false).put("errorCode", "NOT_AVAILABLE").toString()
         } catch (_: Exception) {
             JSONObject().put("ok", false).put("errorCode", "NOT_AVAILABLE").toString()
         }
@@ -850,7 +904,7 @@ class SosJsBridge(
      * F6C typed crypto request dispatcher (strict allowlist).
      * Request/response JSON never contain K/nsec.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun nativeTypedCryptoRequest(requestJson: String?): String {
         return try {
             typedBridge().dispatch(requestJson).json
@@ -866,7 +920,7 @@ class SosJsBridge(
      * F6G — request typed admin op once. Native owns confirm+sign.
      * No approve/cancel JavascriptInterface. No approval token returned.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun requestNativeAdminTypedOperation(requestJson: String?): String {
         return try {
             SosNativeAdminConfirmationOrchestrator.requestTypedAdminOperation(
@@ -885,7 +939,7 @@ class SosJsBridge(
     /**
      * Safe public auth-state ack from injected repair (fingerprint only; no K).
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun notifyTypedAuthRepair(pubkeyOrFp: String?): String {
         val raw = pubkeyOrFp?.trim()?.lowercase().orEmpty().replace(Regex("[^0-9a-f]"), "")
         val fp = when {
@@ -897,7 +951,7 @@ class SosJsBridge(
         return JSONObject().put("ok", true).put("fp", fp).toString()
     }
 
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun getSecureWebIdentityJson(): String {
         return try {
             val app = context.applicationContext
@@ -930,7 +984,7 @@ class SosJsBridge(
      * Never returns K. WebView cannot read the key back.
      * Untrusted navigated content cannot write (F6 write-path URL guard).
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun writeSecureWebIdentity(pubkey: String?, privkey: String?): String {
         return try {
             // Trust check BEFORE parse/normalize/storage.
@@ -964,7 +1018,7 @@ class SosJsBridge(
      * Validates K, seals via SosSecureIdentityStore, binds native session to derived P.
      * Never returns K/nsec. nsec must be decoded in JS before calling (hex only).
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun importExistingSecureIdentity(requestJson: String?): String {
         return try {
             if (!isTrustedIdentityWriteContext()) {
@@ -1029,7 +1083,7 @@ class SosJsBridge(
      * F6H release entry — opens sealed migration / linked-device recovery UI.
      * No secrets. Trusted-origin optional (UI only; seal path still gated).
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun openSealedMigrationUi(): String {
         return try {
             mainHandler.post {
@@ -1046,14 +1100,15 @@ class SosJsBridge(
         }
     }
 
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun getIdentityStorageCapabilitiesJson(): String {
         return try {
             JSONObject()
-                .put("nativeSecureWebIdentity", true)
-                .put("version", 1)
-                .put("nativeTypedCrypto", true)
-                .put("nativeTypedCryptoVersion", SosNativeTypedBridge.PROTOCOL_VERSION)
+                // The page signs for itself (posts, likes, uploads, live, sharing). The native side only
+                // keeps a copy for the barcode, calls and background work.
+                .put("nativeSecureWebIdentity", false)
+                .put("version", 0)
+                .put("nativeTypedCrypto", false)
                 .put("returnsPrivateKey", false)
                 .put("writeOnlyImport", true)
                 .toString()
@@ -1066,7 +1121,7 @@ class SosJsBridge(
      * Native-side giftwrap auth without exposing K to WebView (F6C call path).
      * Uses SosNativeCallVerifier internal authority.
      */
-    @JavascriptInterface
+    // Not given to the page: the page signs for itself.
     fun nativeAuthenticatePendingSecureWraps(): String {
         return try {
             SosNativeCallVerifier.processPending(context.applicationContext)
@@ -1109,7 +1164,7 @@ class SosJsBridge(
     @JavascriptInterface
     fun clearRememberedChatUrl() {
         SosSessionStore.clearLastUrl(context.applicationContext)
-        SosSessionStore.setLastUrl(context.applicationContext, BuildConfig.SOS_START_URL)
+        SosSessionStore.setLastUrl(context.applicationContext, SosCommunity.startUrl)
     }
 
     /** מונע פתיחה חוזרת של שיחה ב־resume אחרי שיצאנו ממנה | HYPER CORE TECH */
