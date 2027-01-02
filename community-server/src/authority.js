@@ -48,7 +48,12 @@ export function rebuild(env, events) {
     A.clearAttestations();
     A.ingestAttestations(of(ATTESTATION));
   }
-  G.ingestControlEvents(of(CONTROL), { groupId: App.NETWORK_TAG, persist: false });
+  // Only the chain of this admin counts. Anybody can send a chain of his own, and after the admin key was replaced
+  // the old one is here too; together they would look like two admins who disagree.
+  const mine = (e) => {
+    try { return JSON.parse(e.content).rootAdminPubkey === String(env.ADMIN); } catch (_e) { return false; }
+  };
+  G.ingestControlEvents(of(CONTROL).filter(mine), { groupId: App.NETWORK_TAG, persist: false });
   const state = G.getStatus(App.NETWORK_TAG) === 'VERIFIED' ? G.getVerifiedControlState(App.NETWORK_TAG) : null;
   const admins = new Set([String(env.ADMIN)]);
   const members = new Set(admins);

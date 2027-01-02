@@ -19,7 +19,17 @@ export class Hub extends DurableObject {
     this.store = new Store(ctx.storage.sql);
     this.room = Number(env.HUB_MB || 800) * MB;
     this.store.run('CREATE TABLE IF NOT EXISTS want (hash TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL, tries INTEGER NOT NULL) WITHOUT ROWID');
-    this.setWho(this.store.meta('who') || { verified: false, admins: [String(env.ADMIN)], members: [String(env.ADMIN)], blocked: [] });
+    const nobody = { verified: false, admins: [String(env.ADMIN)], members: [String(env.ADMIN)], blocked: [] };
+    const who = this.store.meta('who') || nobody;
+    // The admin key of the community was replaced: nobody is approved by the old one any more, and what the new one
+    // signed is read again from the public servers. The records and the files that are here stay.
+    const newAdmin = !who.admins.includes(String(env.ADMIN));
+    if (newAdmin) {
+      this.store.setMeta('history', null);
+      this.store.setMeta('stale', 1);
+      this.store.setMeta('who', nobody);
+    }
+    this.setWho(newAdmin ? nobody : who);
     this.stale = !!this.store.meta('stale');
     this.rebuiltAt = 0;
     this.loaded = false; // the signed rules are in memory
@@ -28,7 +38,7 @@ export class Hub extends DurableObject {
     this.messages = 0;
     ctx.getWebSockets().forEach((ws) => this.subs.set(ws, this.savedSubs(ws)));
     ctx.blockConcurrencyWhile(async () => {
-      if (await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(Date.now() + 1000);
+      if (newAdmin || await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(Date.now() + 1000);
     });
   }
 

@@ -140,12 +140,22 @@
         text('RELAYS', (App.relayUrls || []).slice(0, 5).join(',')),
       ],
     };
-    // The storage is created once; an update of the code must not ask for it again.
-    if (!before || !before.migration_tag) about.migrations = { new_tag: 'v1', new_sqlite_classes: ['Hub', 'Files'] };
-    const form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify(about)], { type: 'application/json' }));
-    form.append('server.js', new Blob([code], { type: 'application/javascript+module' }), 'server.js');
-    await cf('PUT', path, form);
+    const put = (firstTime) => {
+      const form = new FormData();
+      const meta = firstTime ? Object.assign({ migrations: { new_tag: 'v1', new_sqlite_classes: ['Hub', 'Files'] } }, about) : about;
+      form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      form.append('server.js', new Blob([code], { type: 'application/javascript+module' }), 'server.js');
+      return cf('PUT', path, form);
+    };
+    // The storage is created once; an update of the code must not ask for it again. Cloudflare does not always say
+    // whether it is there, and refuses the wrong choice without changing anything, so then the other one is right.
+    const firstTime = !before;
+    try {
+      await put(firstTime);
+    } catch (e) {
+      if (e.status !== 400 && e.status !== 412) throw e;
+      await put(!firstTime);
+    }
     await cf('POST', path + '/subdomain', { enabled: true, previews_enabled: false });
   }
 
